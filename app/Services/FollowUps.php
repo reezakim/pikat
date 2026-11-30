@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\BorrowingItemStatus;
+use App\Enums\FollowUpStatus;
+use App\Enums\OperationalStatus;
+use App\Exceptions\WorkflowException;
+use App\Models\Asset;
+use App\Models\Borrowing;
+use App\Models\BorrowingItem;
+use App\Models\FollowUp;
+use App\Models\FollowUpMessage;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Kerusakan dan tindak lanjut. Tidak ada data yang dihapus.
+ *
+ * Urutan kunci sama dengan BorrowingWorkflow: transaksi, item, aset, lalu kasus.
+ */
+class FollowUps
+{
+    public function __construct(private AuditLogger $audit) {}
+
+    /** Dipanggil inspect() saat hasilnya rusak, di dalam transaksinya. Aman diulang. */
+    public function open(BorrowingItem $item, Asset $asset, User $actor, string $notes): FollowUp
+    {
+        $followUp = FollowUp::query()->firstOrCreate(['borrowing_item_id' => $item->id], [
+            'asset_id' => $asset->id,
+            'student_id' => $item->borrower_id,
+            'status' => FollowUpStatus::Open,
+            'damage_notes' => $notes,
+            'checkout_condition' => $item->checkoutInspection()->first()?->condition_status,
+            'return_condition' => $asset->condition_status,
+        ]);
+
+        if ($followUp->wasRecentlyCreated) {
+            $this->audit->record('followup.opened', $followUp, $actor, null, ['asset' => $asset->inventory_number, 'borrowing_item_id' => $item->id]);
+        }
+
+        return $followUp;
+    }
+
+    /** Toolman meneruskan laporan ke Kaprog. */
+    public function forward(FollowUp $followUp, User $actor, ?string $note = null): FollowUp
+    {
+        Gate::forUser($actor)->authorize('forward', $followUp);
+
+        return DB::transaction(function () use ($followUp, $actor, $note): FollowUp {
+            $followUp = $this->lock($followUp, [FollowUpStatus::Open], 'Laporan ini sudah diteruskan atau sudah selesai.');
+            $followUp->update([
+                'status' => FollowUpStatus::Forwarded,
+                'forwarded_by' => $actor->id,
+                'forwarded_at' => now(),
+                'forward_note' => filled($note) ? trim($note) : null,
+            ]);
+            $this->auditStatus('followup.forwarded', $followUp, $actor, FollowUpStatus::Open);
+
+            return $followUp;
+        });
+    }
+
+    /** Kaprog atau Admin mengirim pesan. Isinya tidak masuk audit log. */
+    public function sendMessage(FollowUp $followUp, User $actor, ?string $body): FollowUpMessage
+    {
+        Gate::forUser($actor)->authorize('handle', $followUp);
+
+        $body = $this->required($body, 'Isi pesan wajib diisi.');
+
+        return DB::transaction(function () use ($followUp, $actor, $body): FollowUpMessage {
+            $followUp = $this->lock($followUp, FollowUpStatus::withKaprog(), 'Kasus ini tidak sedang ditangani Kaprog.');
+            $before = $followUp->status;
+            $message = $followUp->messages()->create(['sender_id' => $actor->id, 'body' => $body]);
+            $followUp->update(['status' => FollowUpStatus::Notified]);
+            $this->auditStatus('followup.message_sent', $followUp, $actor, $before, ['message_id' => $message->id]);
+
+            return $message;
+        });
+    }
+
+    /** Tutup tanpa perbaikan: aset tidak dapat dipakai, kewajiban pada transaksinya selesai. */
+    public function writeOff(FollowUp $followUp, User $actor, ?string $reason): FollowUp
+    {
+        Gate::forUser($actor)->authorize('handle', $followUp);
+
+        $reason = $this->required($reason, 'Alasan penutupan wajib diisi.');
+
+        return DB::transaction(function () use ($followUp, $actor, $reason): FollowUp {
+            $borrowing = Borrowing::query()->lockForUpdate()->findOrFail($followUp->borrowingItem()->value('borrowing_id'));
+            BorrowingItem::query()->lockForUpdate()->findOrFail($followUp->borrowing_item_id);
+            $asset = Asset::query()->lockForUpdate()->findOrFail($followUp->asset_id);
+            $followUp = $this->lock($followUp, FollowUpStatus::withKaprog(), 'Kasus ini tidak sedang ditangani Kaprog.');
+            $before = $followUp->status;
+
+            $followUp->update([
+                'status' => FollowUpStatus::WrittenOff,
+                'resolved_at' => now(),
+                'resolved_by' => $actor->id,
+                'closing_reason' => $reason,
+            ]);
+            $asset->update(['operational_status' => OperationalStatus::Unusable]);
+            $this->completeItem($followUp, $borrowing);
+            $this->auditStatus('followup.written_off', $followUp, $actor, $before, ['asset' => $asset->inventory_number]);
+
+            return $followUp;
+        });
+    }
+
+    /**
+     * Menutup kasus aset yang kondisinya sudah kembali layak. Aman dipanggil berulang.
+     *
+     * Dipanggil AssetRegistry setelah lockBorrowings(), di dalam transaksinya.
+     */
+    public function resolve(Asset $asset, User $actor): int
+    {
+        Gate::forUser($actor)->authorize('update', $asset);
+
+        if (! $asset->condition_status->isBorrowable()) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($asset, $actor): int {
+            $this->lockBorrowings($asset->id);
+            $followUps = $this->unresolved($asset->id)->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($followUps as $followUp) {
+                $before = $followUp->status;
+                $followUp->update([
+                    'status' => FollowUpStatus::Resolved,
+                    'resolved_at' => now(),
+                    'resolved_by' => $actor->id,
+                    'resolved_condition' => $asset->condition_status,
+                ]);
+                $this->completeItem($followUp, Borrowing::query()->findOrFail($followUp->borrowingItem()->value('borrowing_id')));
+                $this->auditStatus('followup.resolved', $followUp, $actor, $before, [
+                    'asset' => $asset->inventory_number,
+                    'condition' => $asset->condition_status->value,
+                ]);
+            }
+
+            return $followUps->count();
+        });
+    }
+
+    /** Dikunci sebelum asetnya, supaya urutannya sama dengan alur peminjaman. */
+    public function lockBorrowings(int $assetId): void
+    {
+        Borrowing::query()
+            ->whereHas('items', fn ($items) => $items->whereIn('borrowing_items.id', $this->unresolved($assetId)->select('borrowing_item_id')))
+            ->orderBy('id')->lockForUpdate()->get();
+    }
+
+    public function markRead(FollowUpMessage $message, User $student): void
+    {
+        Gate::forUser($student)->authorize('read', $message);
+
+        FollowUpMessage::query()->whereKey($message->id)->unread()->update(['read_at' => now()]);
+    }
+
+    private function unresolved(int $assetId): Builder
+    {
+        return FollowUp::query()->where('asset_id', $assetId)->whereIn('status', FollowUpStatus::unresolved());
+    }
+
+    private function completeItem(FollowUp $followUp, Borrowing $borrowing): void
+    {
+        BorrowingItem::query()->whereKey($followUp->borrowing_item_id)
+            ->where('item_status', BorrowingItemStatus::FollowUp)
+            ->update(['item_status' => BorrowingItemStatus::Completed]);
+
+        $borrowing->refreshStatus();
+    }
+
+    /** @param  array<int, FollowUpStatus>  $expected */
+    private function lock(FollowUp $followUp, array $expected, string $message): FollowUp
+    {
+        $locked = FollowUp::query()->lockForUpdate()->findOrFail($followUp->id);
+
+        if (! in_array($locked->status, $expected, true)) {
+            throw new WorkflowException("{$message} Status saat ini: {$locked->status->getLabel()}.");
+        }
+
+        return $locked;
+    }
+
+    private function required(?string $text, string $message): string
+    {
+        $text = trim((string) $text);
+
+        return $text !== '' ? $text : throw new WorkflowException($message);
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function auditStatus(string $action, FollowUp $followUp, User $actor, FollowUpStatus $before, array $extra = []): void
+    {
+        $this->audit->record($action, $followUp, $actor, ['status' => $before->value], ['status' => $followUp->status->value, ...$extra]);
+    }
+}

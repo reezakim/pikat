@@ -1,0 +1,85 @@
+@php
+    use App\Support\Waktu;
+@endphp
+
+<x-filament-panels::page>
+    <article class="pikat-pinjaman">
+        <div class="pikat-orang">
+            <img class="pikat-foto is-besar" src="{{ filament()->getUserAvatarUrl($siswa) }}" alt="Foto {{ $siswa->name }}">
+            <dl class="pikat-ringkasan">
+                <div><dt>Nama</dt><dd>{{ $siswa->name }}</dd></div>
+                <div><dt>Kelas</dt><dd>{{ $siswa->class_name ?? 'Belum diisi' }}</dd></div>
+                <div><dt>NIS</dt><dd>{{ $siswa->student_number ?? 'Belum diisi' }}</dd></div>
+                <div><dt>Status akun</dt><dd>{{ $siswa->is_active ? 'Aktif' : 'Nonaktif' }}</dd></div>
+            </dl>
+        </div>
+        <dl class="pikat-angka">
+            <div><dt>Kali meminjam</dt><dd>{{ $jumlahPinjam }}</dd></div>
+            <div><dt>Unit terlambat</dt><dd>{{ $terlambat->count() }}</dd></div>
+            <div><dt>Unit rusak</dt><dd>{{ $rusak->count() }}</dd></div>
+        </dl>
+    </article>
+
+    <x-filament::section heading="Riwayat pinjam">
+        @if ($riwayat->isEmpty())
+            <p class="pikat-bantu">Siswa ini belum pernah mengajukan pinjaman.</p>
+        @else
+            <div class="pikat-gulir">
+                <table class="pikat-tabel">
+                    <thead><tr><th scope="col">Barang</th><th scope="col">Unit</th><th scope="col">Diajukan</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach ($riwayat as $item)
+                            <tr wire:key="riwayat-{{ $item->id }}">
+                                <td>{{ $item->catalogItem->name }}</td>
+                                <td class="pikat-nomor">{{ $item->asset?->inventory_number ?? '-' }}</td>
+                                <td>{{ Waktu::tampil($item->borrowing->requested_at) }}</td>
+                                <td><x-filament::badge :color="$item->item_status->getColor()">{{ $item->item_status->getLabel() }}</x-filament::badge></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <x-filament::pagination :paginator="$riwayat" />
+        @endif
+    </x-filament::section>
+
+    <x-filament::section heading="Riwayat terlambat">
+        @forelse ($terlambat as $item)
+            <p class="pikat-catatan" wire:key="terlambat-{{ $item->id }}">
+                <strong>{{ $item->unitLabel() }}</strong><br>
+                Tenggat {{ Waktu::tampil($item->borrowing->approved_due_at) }}, diterima {{ Waktu::tampil($item->returnInspection->received_at) }}
+            </p>
+        @empty
+            <p class="pikat-bantu">Tidak ada pengembalian terlambat.</p>
+        @endforelse
+    </x-filament::section>
+
+    <x-filament::section heading="Sanksi">
+        @forelse ($sanksi as $baris)
+            <div class="pikat-catatan" wire:key="sanksi-{{ $baris->id }}">
+                <x-filament::badge :color="$baris->statusColor()">{{ $baris->statusLabel() }}</x-filament::badge>
+                <p>Terlambat mengembalikan {{ $baris->cause() }}, dicatat {{ Waktu::tampil($baris->triggered_at) }}.</p>
+                @if ($baris->starts_at)
+                    <p>Mulai {{ Waktu::tampil($baris->starts_at) }}, sampai {{ Waktu::tampil($baris->ends_at) }}@if ($baris->isRunning()), sisa {{ Waktu::hitungMundur($baris->ends_at) }}@endif.</p>
+                @endif
+                @if ($baris->released_at)
+                    <p>Dicabut {{ Waktu::tampil($baris->released_at) }} oleh {{ $baris->releaser->name }}: {{ $baris->release_reason }}</p>
+                @endif
+            </div>
+        @empty
+            <p class="pikat-bantu">Siswa ini tidak pernah kena sanksi.</p>
+        @endforelse
+    </x-filament::section>
+
+    <x-filament::section heading="Riwayat kerusakan">
+        @forelse ($rusak as $item)
+            <p class="pikat-catatan" wire:key="rusak-{{ $item->id }}">
+                <strong>{{ $item->unitLabel() }}</strong><br>
+                Diperiksa {{ Waktu::tampil($item->returnInspection->completed_at) }}: {{ $item->returnInspection->notes ?? '-' }}
+                @if ($item->followUp)<br>{{ $item->followUp->historyLine() }}@endif
+            </p>
+        @empty
+            <p class="pikat-bantu">Tidak ada barang yang kembali dalam keadaan rusak.</p>
+        @endforelse
+    </x-filament::section>
+</x-filament-panels::page>

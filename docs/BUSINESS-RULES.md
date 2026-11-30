@@ -1,0 +1,116 @@
+# PIKAT — Business Rules
+
+**Versi:** 1.0  
+**Status:** Baseline aturan bisnis MVP
+
+## 1. Identitas barang
+
+- BR-001: Setiap aset individual memiliki Inventory Number unik.
+- BR-002: Serial Number hanya diisi jika diketahui; tidak boleh dibuat-buat.
+- BR-003: Barang kuantitas menggunakan master katalog, satuan, lokasi stok, dan saldo.
+- BR-004: Paket praktik adalah template komponen, bukan otomatis aset fisik.
+- BR-005: Kategori, lokasi, manufacturer, kondisi, dan status harus berasal dari master data yang dikelola.
+
+## 2. Pelacakan
+
+- BR-010: `individual` berarti satu unit fisik per record `assets`.
+- BR-011: `quantity` berarti barang dicatat berdasarkan jumlah dan satuan.
+- BR-012: Bahan habis pakai dicatat keluar sebagai konsumsi.
+- BR-013: Barang reusable berbasis jumlah harus mencatat jumlah keluar dan kembali.
+- BR-014: Item consumable tidak diwajibkan kembali.
+- BR-015: Item reusable tidak boleh ditutup sebelum jumlah yang diwajibkan kembali atau memiliki penyelesaian yang disetujui Toolman.
+
+## 3. Ketersediaan
+
+- BR-020: Aset individual hanya dapat dialokasikan jika aktif, layak (`condition_status` bukan `damaged` atau `unknown`), dan tidak sedang dialokasikan ke transaksi lain.
+- BR-021: Aset dengan status operasional `borrowed`, `maintenance`, `unusable`, `pending_inspection`, `charging`, atau `permanent_placement` tidak tersedia untuk peminjaman. Hanya `ready` yang dapat dialokasikan.
+- BR-022: Stok quantity tidak boleh negatif.
+- BR-023: Ketersediaan harus diperiksa ulang saat approval dan checkout.
+- BR-024: Persetujuan tidak sama dengan serah-terima.
+
+## 4. Pengajuan dan persetujuan
+
+- BR-030: Akun siswa dibuat manual oleh Admin/Toolman.
+- BR-031: Siswa dapat memiliki beberapa transaksi aktif.
+- BR-032: Setiap transaksi dapat berisi beberapa item.
+- BR-033: Setiap pengajuan diperiksa Toolman.
+- BR-034: Penolakan harus mencantumkan alasan.
+- BR-035: Tenggat yang berlaku adalah tenggat yang disetujui Toolman (`approved_due_at`).
+- BR-036: Pengajuan baru tidak dapat dibuat oleh siswa dengan restriction aktif.
+- BR-037: Siswa dapat meminta perpanjangan; perubahan tenggat hanya berlaku setelah disetujui Toolman.
+
+## 5. Checkout
+
+- BR-040: Barang dianggap dipinjam setelah serah-terima dicatat.
+- BR-041: Checkout mencatat petugas, waktu, kondisi awal, dan jumlah yang benar-benar diberikan.
+- BR-042: Komponen paket disalin menjadi snapshot transaksi agar perubahan template tidak mengubah transaksi lama.
+- BR-043: Pengurangan stok dan perubahan status aset harus atomik dengan pencatatan transaksi.
+
+## 6. Return dan inspection
+
+- BR-050: Waktu barang diterima secara fisik berbeda dari waktu pemeriksaan selesai.
+- BR-051: Barang yang diterima belum otomatis tersedia kembali.
+- BR-052: Komponen yang belum ditemukan diberi status `pending_verification`; jangan langsung dinyatakan hilang.
+- BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
+- BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
+- BR-055: Pemeriksaan internal yang tertunda bukan keterlambatan siswa jika barang diserahkan tepat waktu.
+- BR-056: Transaksi hanya selesai jika semua item telah diselesaikan, dikembalikan, dikonsumsi sesuai aturan, atau memiliki resolusi yang disetujui Toolman.
+
+## 7. Restriction
+
+- BR-060: Restriction aktif segera setelah waktu melewati tenggat yang disetujui, tanpa grace period, jika masih ada kewajiban pengembalian yang belum dipenuhi.
+- BR-061: Sistem memeriksa restriction sebelum menerima pengajuan baru.
+- BR-062: Satu transaksi terlambat dapat memicu restriction siswa walaupun siswa memiliki transaksi lain yang masih berjalan.
+- BR-063: Beberapa transaksi aktif diperbolehkan selama tidak ada restriction dan barang tersedia.
+- BR-064: Hanya role Toolman yang dapat melepas restriction.
+- BR-065: Pelepasan wajib mencatat alasan, aktor, dan waktu.
+- BR-066: Restriction tidak menghapus atau mengubah transaksi sumber.
+- BR-067: Tidak ada denda atau sanksi tambahan tanpa keputusan resmi sekolah.
+
+## 8. Audit dan integritas
+
+- BR-070: Aksi sensitif harus memiliki audit log.
+- BR-071: Stock movement yang sudah diposting tidak dihapus; koreksi melalui adjustment.
+- BR-072: Record yang memiliki histori transaksi diarsipkan, bukan hard delete.
+- BR-073: Operasi stok, checkout, allocation, dan return menggunakan database transaction serta locking yang sesuai.
+- BR-074: Scheduler restriction harus idempotent.
+- BR-075: Semua waktu disimpan konsisten dan ditampilkan dengan zona `Asia/Jakarta`.
+
+## 9. Pseudocode restriction
+
+```text
+FOR each borrowing:
+    IF current_time > approved_due_at
+       AND outstanding_return_obligation_exists
+       AND no active restriction exists for trigger:
+           create active restriction for borrower
+           record trigger borrowing
+           write audit log
+
+WHEN student submits new borrowing:
+    IF active restriction exists:
+        reject submission
+        show restriction reason and trigger
+    ELSE:
+        continue validation
+
+WHEN Toolman releases restriction:
+    require release reason
+    mark restriction as released
+    record Toolman and release timestamp
+    write audit log
+```
+
+`outstanding_return_obligation_exists` harus menghitung kewajiban berdasarkan tipe item:
+- Aset individual: belum diterima secara fisik.
+- Quantity reusable: jumlah yang wajib kembali masih belum diterima.
+- Consumable: tidak memiliki kewajiban kembali.
+- Pemeriksaan internal setelah penerimaan fisik: bukan kewajiban siswa yang terlambat.
+
+## 10. Keputusan yang masih memerlukan kebijakan sekolah
+- Batas maksimum jumlah item per transaksi.
+- Aturan perpanjangan berulang.
+- Prosedur resolusi barang hilang/rusak.
+- Format final Inventory Number.
+- Daftar master kategori/lokasi/kondisi.
+- Apakah Toolman boleh menutup kewajiban yang tidak dapat dipenuhi setelah proses klarifikasi formal.

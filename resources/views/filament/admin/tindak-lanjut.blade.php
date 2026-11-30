@@ -1,0 +1,49 @@
+@php
+    use App\Filament\Support\FotoBarang;
+    use App\Support\Waktu;
+@endphp
+
+<x-filament-panels::page>
+    <article class="pikat-pinjaman">
+        <header>
+            <div>
+                <h2>{{ $kasus->asset->catalogItem->name }}</h2>
+                <p class="pikat-nomor">{{ $kasus->asset->inventory_number }}</p>
+            </div>
+            <x-filament::badge :color="$kasus->status->getColor()" :icon="$kasus->status->getIcon()">{{ $kasus->status->getLabel() }}</x-filament::badge>
+        </header>
+
+        <div class="pikat-orang">
+            <img class="pikat-foto" src="{{ filament()->getUserAvatarUrl($kasus->student) }}" alt="Foto {{ $kasus->student->name }}">
+            <div>
+                <strong>{{ $kasus->student->name }}</strong>
+                <span class="pikat-baris pikat-bantu">{{ $kasus->student->class_name ?? 'Kelas belum diisi' }}</span>
+            </div>
+            <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto()) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
+        </div>
+
+        <dl class="pikat-ringkasan">
+            <div><dt>Transaksi</dt><dd class="pikat-nomor">{{ $kasus->borrowingItem->borrowing->transaction_number }}</dd></div>
+            <div><dt>Saat diserahkan</dt><dd>{{ $kasus->checkout_condition?->getLabel() ?? 'Tidak tercatat' }}</dd></div>
+            <div><dt>Saat kembali</dt><dd>{{ $kasus->return_condition->getLabel() }}</dd></div>
+            <div><dt>Catatan Toolman</dt><dd>{{ $kasus->damage_notes }}</dd></div>
+            @if ($kasus->forward_note)
+                <div><dt>Catatan tambahan</dt><dd>{{ $kasus->forward_note }}</dd></div>
+            @endif
+            <div><dt>Diteruskan</dt><dd>{{ Waktu::tampil($kasus->forwarded_at) }}@if ($kasus->forwarder) oleh {{ $kasus->forwarder->name }}@endif</dd></div>
+            <div><dt>Riwayat</dt><dd>{{ $kasus->historyLine() }}</dd></div>
+        </dl>
+    </article>
+
+    <x-filament::section heading="Pesan ke siswa">
+        @forelse ($kasus->messages as $pesan)
+            <div class="pikat-catatan" wire:key="pesan-{{ $pesan->id }}">
+                <strong>{{ $pesan->sender->name }}</strong>, {{ Waktu::tampil($pesan->created_at) }}
+                <p class="pikat-isi-pesan">{{ $pesan->body }}</p>
+                <p class="pikat-kecil">{{ $pesan->read_at ? 'Dibaca '.Waktu::tampil($pesan->read_at) : 'Belum dibaca' }}</p>
+            </div>
+        @empty
+            <p class="pikat-bantu">Belum ada pesan.</p>
+        @endforelse
+    </x-filament::section>
+</x-filament-panels::page>

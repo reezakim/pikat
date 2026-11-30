@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Filament\Admin\Resources;
+
+use App\Enums\BorrowingItemStatus;
+use App\Enums\ConditionStatus;
+use App\Enums\OperationalStatus;
+use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
+use App\Filament\Support\FotoBarang;
+use App\Filament\Support\Jalankan;
+use App\Models\Asset;
+use App\Models\CatalogItem;
+use App\Models\Photo;
+use App\Services\AssetRegistry;
+use App\Services\PhotoManager;
+use App\Support\PohonLokasi;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
+use UnitEnum;
+
+class AssetResource extends Resource
+{
+    protected static ?string $model = Asset::class;
+
+    protected static ?string $slug = 'aset';
+
+    protected static ?string $modelLabel = 'aset';
+
+    protected static ?string $pluralModelLabel = 'Aset';
+
+    protected static ?string $recordTitleAttribute = 'inventory_number';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Data';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['photo', 'catalogItem.coverPhoto', 'catalogItem.category', 'location', 'activeAllocations']);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        $locked = fn (?Asset $record): bool => (bool) $record?->hasActiveAllocation();
+
+        return $schema->columns(1)->components([
+            TextInput::make('inventory_number')->label('Nomor inventaris')->required()->maxLength(255)
+                ->unique(ignoreRecord: true)
+                ->validationMessages(['unique' => 'Nomor inventaris ini sudah dipakai aset lain.']),
+            Select::make('catalog_item_id')->label('Barang')->required()->relationship('catalogItem', 'name')
+                ->searchable()->preload()->disabled($locked)
+                ->live()
+                // Foto model lama tidak berlaku untuk barang lain. Foto khusus aset tetap terpilih.
+                ->afterStateUpdated(fn (Set $set, ?Asset $record) => $set(
+                    'pilihan_foto',
+                    (string) ($record?->photo !== null && $record->photo->catalog_item_id === null ? $record->photo_id : 0),
+                )),
+            Select::make('location_id')->label('Lokasi')->required()->relationship('location', 'name')->searchable()->preload(),
+            TextInput::make('serial_number')->label('Nomor seri')->maxLength(255)
+                ->helperText('Kosongkan bila tidak diketahui. Jangan diisi dengan nomor inventaris.'),
+            Select::make('condition_status')->label('Kondisi fisik')->required()->options(ConditionStatus::class)
+                ->default(ConditionStatus::Unknown)->disabled($locked),
+            Select::make('operational_status')->label('Status')->required()
+                ->options(fn (?Asset $record): array => collect(OperationalStatus::cases())
+                    ->reject(fn (OperationalStatus $status) => $status->isWorkflowManaged() && $record?->operational_status !== $status)
+                    ->mapWithKeys(fn (OperationalStatus $status) => [$status->value => $status->getLabel()])->all())
+                ->disabled($locked)
+                ->helperText(fn (?Asset $record): ?string => $locked($record) ? 'Terikat peminjaman, diubah lewat Meja Toolman.' : null),
+            TextInput::make('acquired_period')->label('Tahun perolehan')->maxLength(50)->helperText('Sesuai sumber, misal "2024".'),
+            TextInput::make('source_reference')->label('Rujukan sumber')->maxLength(255),
+            Textarea::make('notes')->label('Catatan')->rows(3),
+            Radio::make('pilihan_foto')->label('Pilih dari foto model')->visibleOn('edit')
+                ->options(fn (Get $get, ?Asset $record): array => self::pilihanFoto((int) $get('catalog_item_id'), $record))
+                ->afterStateHydrated(fn (Radio $component, ?Asset $record) => $component->state((string) ($record?->photo_id ?? 0))),
+            FotoBarang::isian('unggah_foto', 'Atau unggah foto khusus aset ini')->visibleOn('edit')
+                ->helperText('Bila diisi, foto ini yang dipakai. JPG, PNG, atau WebP, maksimal 5 MB.'),
+            Toggle::make('is_active')->label('Aktif')->default(true)->disabled($locked)->helperText('Matikan untuk mengarsipkan.'),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        // Dipakai bersama semua baris, jadi nama lengkap lokasi tidak menambah kueri per baris.
+        $pohon = new PohonLokasi;
+
+        return $table
+            ->columns([
+                ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
+                    ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto())),
+                TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable()->sortable()
+                    ->extraAttributes(['class' => 'pikat-nomor']),
+                TextColumn::make('catalogItem.name')->label('Barang')->searchable()->wrap()
+                    ->description(fn (Asset $record): string => 'Lokasi: '.$pohon->nama($record->location_id)),
+                TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
+                TextColumn::make('condition_status')->label('Kondisi')->badge(),
+                TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()
+                    ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
+            ])
+            ->searchPlaceholder('Nomor inventaris atau barang')
+            ->filters([
+                SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
+                SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
+                SelectFilter::make('catalog_item_id')->label('Barang')->relationship('catalogItem', 'name'),
+                SelectFilter::make('location_id')->label('Lokasi')->relationship('location', 'name'),
+                TernaryFilter::make('is_active')->label('Aktif'),
+            ])
+            ->groups([
+                Group::make('location_id')->label('Lokasi')
+                    ->getTitleFromRecordUsing(fn (Asset $record): string => $pohon->nama($record->location_id))
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => self::urutLokasi($query, $direction, $pohon)),
+                // Dikunci per id, karena dua kategori boleh bernama sama.
+                Group::make('catalogItem.category_id')->label('Kategori')
+                    ->getTitleFromRecordUsing(fn (Asset $record): string => $record->catalogItem->category->name)
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => self::urutKategori($query, $direction)),
+            ])
+            ->defaultSort('inventory_number')
+            ->recordActions([
+                Action::make('detail')->label('Detail')->icon(Heroicon::OutlinedEye)
+                    ->visible(fn (Asset $record): bool => auth()->user()->can('view', $record))
+                    ->modalHeading(fn (Asset $record): string => $record->inventory_number)
+                    ->modalContent(fn (Asset $record) => view('filament.admin.detail-aset', [
+                        'aset' => $record,
+                        'peminjam' => $record->borrowingItems()->where('item_status', BorrowingItemStatus::Issued)->with('borrowing.user')->first()?->borrowing->user,
+                        'riwayat' => $record->followUps()->with(['asset', 'resolver', 'borrowingItem.borrowing'])->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup'),
+                EditAction::make()->label('Ubah')
+                    ->using(function (EditAction $action, Asset $record, array $data, AssetRegistry $registry): Asset {
+                        $asset = Jalankan::coba($action, fn () => $registry->update($record, $data, auth()->user()));
+                        FotoBarang::buangSementara($data['unggah_foto'] ?? null);
+
+                        return $asset;
+                    })
+                    ->after(fn (ManageAssets $livewire) => $livewire->hitungUlangTab()),
+            ])
+            ->toolbarActions([
+                BulkAction::make('pasangFoto')->label('Pasang foto model')->icon(Heroicon::OutlinedPhoto)
+                    ->visible(fn (): bool => (bool) auth()->user()?->isOperator())
+                    ->modalHeading('Pasang foto model')
+                    ->modalDescription('Semua aset terpilih harus dari satu barang.')
+                    ->schema(fn (Collection $records): array => [
+                        Radio::make('photo_id')->label('Foto model')->required()
+                            ->options(self::pilihanMassal($records))
+                            ->helperText('Bila kosong, unggah dulu fotonya di menu Katalog.')
+                            ->validationMessages(['required' => 'Pilih satu foto.']),
+                    ])
+                    ->modalSubmitActionLabel('Pasang')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (BulkAction $action, Collection $records, array $data, PhotoManager $photos): void {
+                        $photo = Photo::findOrFail((int) $data['photo_id']);
+                        Jalankan::aksi($action, fn () => $photos->applyToAssets($records->pluck('id')->all(), $photo, auth()->user()), 'Foto dipasang');
+                    }),
+                BulkAction::make('lepasFoto')->label('Lepas foto aset')->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->visible(fn (): bool => (bool) auth()->user()?->isOperator())
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalDescription('Aset terpilih kembali memakai foto model.')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(fn (BulkAction $action, Collection $records, PhotoManager $photos) => Jalankan::aksi(
+                        $action,
+                        fn () => $photos->detachFromAssets($records->pluck('id')->all(), auth()->user()),
+                        'Aset kembali memakai foto model',
+                    )),
+            ])
+            ->emptyStateHeading('Tidak ada aset')
+            ->emptyStateDescription('Ubah pencarian atau filter, atau tambahkan aset lewat tombol di kanan atas.');
+    }
+
+    /** Urut nama lengkap lokasi, supaya turunan berada di dekat induknya. */
+    private static function urutLokasi(Builder $query, string $direction, PohonLokasi $pohon): Builder
+    {
+        $ids = implode(',', $pohon->urut());
+
+        return $query->orderByRaw("array_position(ARRAY[{$ids}]::bigint[], assets.location_id) ".($direction === 'desc' ? 'desc' : 'asc'));
+    }
+
+    private static function urutKategori(Builder $query, string $direction): Builder
+    {
+        $kategori = fn (string $column): Builder => CatalogItem::query()
+            ->join('categories', 'categories.id', '=', 'catalog_items.category_id')
+            ->whereColumn('catalog_items.id', 'assets.catalog_item_id')
+            ->select("categories.{$column}");
+
+        return $query->orderBy($kategori('name'), $direction)->orderBy($kategori('id'), $direction);
+    }
+
+    /** @return array<int, string|HtmlString> */
+    private static function pilihanFoto(int $catalogItemId, ?Asset $record): array
+    {
+        $pilihan = [0 => 'Ikut sampul model'];
+
+        foreach (Photo::query()->where('catalog_item_id', $catalogItemId)->orderBy('id')->get() as $index => $photo) {
+            $pilihan[$photo->id] = FotoBarang::label($photo, $photo->caption ?? 'Foto '.($index + 1));
+        }
+
+        if ($record?->photo !== null && $record->photo->catalog_item_id === null) {
+            $pilihan[$record->photo->id] = FotoBarang::label($record->photo, 'Foto khusus aset ini');
+        }
+
+        return $pilihan;
+    }
+
+    /** @return array<int, HtmlString> */
+    private static function pilihanMassal(Collection $records): array
+    {
+        return Photo::query()->whereIn('catalog_item_id', $records->pluck('catalog_item_id')->unique())
+            ->with('catalogItem')->orderBy('catalog_item_id')->orderBy('id')->get()
+            ->mapWithKeys(fn (Photo $photo) => [
+                $photo->id => FotoBarang::label($photo, $photo->catalogItem->name.($photo->caption ? ", {$photo->caption}" : '')),
+            ])->all();
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ManageAssets::route('/')];
+    }
+}

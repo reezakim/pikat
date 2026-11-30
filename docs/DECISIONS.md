@@ -1,0 +1,144 @@
+# PIKAT — Log Keputusan
+
+Catat keputusan yang diambil selama pengerjaan. Satu baris per keputusan.
+
+Format: `YYYY-MM-DD | keputusan | alasan | dampak/perlu persetujuan pemilik? (ya/tidak)`
+
+Keputusan awal proyek dicatat di bawah.
+
+<!-- tambahkan di bawah -->
+
+**Lingkungan**
+
+2026-11-30 | Laravel 13.44, Filament 5.12, Livewire 4.4, Pest 5.3, PHP 8.4, PostgreSQL 17 | Versi stabil terbaru yang saling kompatibel menurut Packagist | tidak
+2026-11-30 | Docker Compose ditulis tetapi BELUM dijalankan. Pengembangan dan tes memakai PHP 8.4.28 dan PostgreSQL 17.10 portabel di luar repo | Docker tidak ditemukan di laptop pengerjaan, dan memasangnya butuh hak admin | ya: jalankan `docker compose up --build` sebelum demo
+2026-11-30 | Tanpa Node/Vite. Filament memakai CSS bawaan, ditambah satu berkas `public/css/pikat.css` | Build lebih sederhana dan demo tidak bergantung internet. Berkas ini perlu karena palet lencana, radius, batas input, dan pemilih unit di DESIGN.md tidak bisa diatur lewat konfigurasi panel | tidak
+2026-11-30 | Plus Jakarta Sans disajikan lokal dari `public/fonts` (lisensi OFL disertakan) | DESIGN.md bagian 3 | tidak
+2026-11-30 | Avatar inisial dibuat lokal | Bawaan Filament mengirim inisial nama ke ui-avatars.com | tidak
+2026-11-30 | `.env` dipasang sebagai berkas di container, dan `TestCase` menolak database selain `*_test` | Tes menghapus isi database, jadi tidak boleh mengenai data demo | tidak
+
+**Akun dan akses**
+
+2026-11-30 | Login memakai nama pengguna (`username`), bukan email | ERD membolehkan keduanya, siswa belum tentu punya email | ya
+2026-11-30 | Admin ikut boleh approve, serah-terima, terima, periksa | Aturan bahwa hanya Toolman dan Admin yang memproses peminjaman. SRS hanya menyebut Toolman | ya: sahkan atau cabut
+2026-11-30 | Toolman hanya membuat akun siswa. Mengubah, mengganti kata sandi, dan menonaktifkan akun hanya Admin | FR-01.2 dan FR-01.3 | ya
+2026-11-30 | Kaprog hanya membuka halaman Ringkasan | Lingkup versi demo "halaman ringkas, hanya-baca" | tidak
+2026-11-30 | Batas login 5 kali per menit per nama pengguna dan IP, ditambah 60 per menit per IP | Bawaan Filament 5 per IP akan mengunci satu kelas yang berbagi IP | tidak
+2026-11-30 | Kata sandi akun baru minimal 10 karakter, akun seeder minimal 12 | Tidak ada akun default berpassword lemah | tidak
+
+**Data**
+
+2026-11-30 | Kolom `assets.acquired_period` (teks) ditambah, `acquired_at` dibiarkan kosong | CSV berisi "2024" dan "Feb 2026". Tanggal lengkap tidak boleh dikarang | tidak
+2026-11-30 | Kolom `assets.source_reference` ditambah | Menyimpan rujukan KIR apa adanya | tidak
+2026-11-30 | Kolom `inspections.received_by`, `inspections.condition_status` ditambah, `inspected_by` boleh kosong | Penerima fisik dan pemeriksa bisa berbeda, kondisi awal dan akhir perlu tercatat | tidak
+2026-11-30 | Arsip lewat `is_active`. Hapus permanen ditolak policy dan foreign key | BR-072 | tidak
+2026-11-30 | Status dan kondisi aset dikunci di formulir selama terikat peminjaman. "Tersedia" mensyaratkan kondisi Baik atau Kurang baik | Mencegah formulir melewati alur serah-terima dan pemeriksaan | tidak
+2026-11-30 | `demo-reset` ditolak bila aset di luar CSV masih terlibat transaksi. Audit log tidak dihapus | Kondisi awal aset tersebut tidak diketahui | tidak
+2026-11-30 | Akun siswa demo memakai kelas "Kelas Demo" tanpa nomor induk | Tidak mengarang data siswa | tidak
+
+**Alur peminjaman**
+
+2026-11-30 | Persetujuan berlaku untuk seluruh pengajuan, tidak sebagian | SRS tidak mengatur persetujuan sebagian | ya
+2026-11-30 | Serah-terima menyerahkan seluruh unit. Penerimaan kembali boleh sebagian. Pemeriksaan per unit | Penerimaan sebagian lazim, dan status transaksi mengikuti item yang belum selesai | ya
+2026-11-30 | `return_received` dipakai sampai pemeriksaan selesai, `inspection_pending` pada item belum dipakai | Setelah diterima kembali, status yang tampil adalah "Diterima, belum diperiksa" | tidak
+2026-11-30 | Hasil rusak wajib berkondisi "Rusak berat" dan wajib ada catatan | BR-053 | ya
+2026-11-30 | Belum ada pembatalan pengajuan/persetujuan dan penutupan tindak lanjut | Di luar lingkup dan kebijakan penyelesaian barang rusak belum ditetapkan (SRS bagian 9) | ya
+2026-11-30 | "Lewat tenggat" hanya ditampilkan sebagai teks, tanpa restriction | Restriction di luar lingkup versi demo | tidak
+2026-11-30 | "Perlu tindak lanjut" menghitung item berstatus `follow_up` | Belum ada alur penutupan, jadi angkanya tidak berkurang | ya
+
+**P8: profil dan foto**
+
+2026-11-30 | Isian NIS di Profil saya hanya untuk siswa | Petugas tidak punya NIS, dan tidak boleh mengarang data | ya
+2026-11-30 | Toolman tidak bisa mengubah nama pengguna dan peran akun siswa | Daftar wewenang di R1/A11 hanya menyebut nama, kelas, NIS, foto, kata sandi, dan status aktif | ya
+2026-11-30 | Kunci di luar daftar putih diabaikan, bukan ditolak. Perubahan peran oleh Toolman ditolak | Formulir biasa tetap berjalan, dan nilainya tidak pernah tersimpan | tidak
+2026-11-30 | Foto petugas juga dapat dibuka Toolman, Admin, dan Kaprog | Bunyi A10 tidak membatasi pada foto siswa | ya
+2026-11-30 | "Terlambat" dan "rusak" di Profil siswa menghitung unit, "kali meminjam" menghitung transaksi yang pernah disetujui | FEATURES-v2 bagian 5.1. Kolom jenis transaksi baru ada di P9 | tidak
+2026-11-30 | Gambar dibatasi 40 megapiksel, memory_limit PHP 256M | Gambar kecil di disk bisa sangat besar di memori | tidak
+2026-11-30 | Volume `app-storage` untuk storage/app | Tanpa volume, foto hilang setiap container dibuat ulang | tidak
+2026-11-30 | Foto yang sudah ada hanya bisa diganti, belum bisa dihapus | Tidak diminta di P8 | ya
+
+**P12: foto model dan aset**
+
+2026-11-30 | Menu Aset dibuka baca saja untuk Kaprog mulai P12. Katalog tetap tertutup | Tes "Kaprog hanya melihat" butuh layar. Pembukaannya sudah diputuskan dalam aturan grafik dan daftar aset untuk Kaprog. Grafik dan detail aset tetap di P13 | tidak
+2026-11-30 | Foto model pertama otomatis menjadi sampul | Tanpa itu foto terunggah tetapi tidak tampil | tidak
+2026-11-30 | "Dipakai" dihitung dari aset yang memasang foto itu (`assets.photo_id`), tidak termasuk aset yang mengikuti sampul | Sampul satu-satunya tidak akan pernah bisa dihapus. Menghapus sampul mengembalikan tampilan ke ikon bawaan | ya
+2026-11-30 | Melepas atau mengganti foto khusus aset tidak menghapus berkasnya | Data tidak dihapus tanpa persetujuan. Akibatnya berkas lama menumpuk dan belum ada layar untuk menghapusnya | ya
+2026-11-30 | Mengganti barang (model) pada aset melepas foto model lama, foto khusus aset tetap | Foto model lain bisa menyesatkan | tidak
+2026-11-30 | Alamat foto barang mengikuti alamat yang sedang dibuka, bukan APP_URL | Server punya lebih dari satu IP | tidak
+2026-11-30 | Siapa pun yang tahu alamat berkasnya bisa membuka foto barang tanpa login | Foto barang di disk public (bagian 5.5). Jangan mengunggah foto yang memuat orang | tidak
+
+**P9a: isian tenggat**
+
+2026-11-30 | "Sekarang" dibulatkan ke atas ke kelipatan 5 menit (A15). Tepat kelipatan tetap, sehingga bila langsung dikirim bisa ditolak karena tenggat harus setelah sekarang | Permintaan pemilik. Validasi server tidak dilonggarkan | tidak
+2026-11-30 | Aturan `after:now` di formulir diganti perbandingan waktu UTC sebenarnya | Isian WIB dibaca sebagai UTC, jadi tenggat yang sudah lewat kurang dari 7 jam lolos di formulir. Layanan tetap memeriksa lagi | tidak
+2026-11-30 | Pecahan detik dihitung sebagai lewat (14.40.00,5 menjadi 14.45) | Hasil pembulatan tidak boleh di masa lalu | tidak
+
+**P12b: aset per lokasi**
+
+2026-11-30 | Jumlah di tab menghitung semua aset, termasuk yang diarsipkan | Isi tab bawaan juga menampilkan keduanya. Filter "Aktif" tetap bisa dipakai | tidak
+2026-11-30 | Tab lokasi induk mencakup turunan yang diarsipkan | Tugas menyebut "semua turunannya", dan asetnya masih ada secara fisik | tidak
+2026-11-30 | Lokasi aktif di bawah induk arsip tetap punya tab, dengan nama lengkap | Hanya tab lokasi arsip itu sendiri yang disembunyikan | tidak
+2026-11-30 | Filter "Lokasi" yang lama dibiarkan | Filter itu tepat satu lokasi tanpa turunan, berbeda dengan tab | tidak
+2026-11-30 | Indeks `assets.location_id` belum dibuat | Data masih puluhan baris. Tinjau saat impor data asli | tidak
+
+**P9: satu unit per barang dan batas jam**
+
+2026-11-30 | "Memegang" berarti item berstatus diajukan, disetujui, atau dipinjam. Setelah diterima kembali, siswa boleh mengajukan lagi walau belum diperiksa | Bunyi addendum dan bagian 4 | tidak
+2026-11-30 | Pesan "Kamu masih meminjam ..." juga dipakai untuk barang yang baru diajukan | Kalimat dari pemilik | ya
+2026-11-30 | Konfirmasi lewat batas berupa centang wajib "Ajukan tetap" di jendela pengajuan, bukan jendela kedua | Dinilai ulang saat dikirim, jadi tidak bisa terlewat bila batasnya lewat selagi jendela terbuka | ya
+2026-11-30 | Batas jam dibandingkan per detik (13.00.00 belum lewat) dan hanya pada jam hari itu. Pengajuan lewat tengah malam dihitung sebelum batas | R12 hanya menyebut satu jam batas | ya
+2026-11-30 | Lencana memakai batas jam barang saat ini, penandanya sendiri tersimpan di `after_cutoff` | Jam batas lama tidak disimpan per item | tidak
+2026-11-30 | "Y unit" di kartu menghitung aset aktif, termasuk yang rusak dan terpasang tetap | Jumlah fisik yang tercatat | tidak
+2026-11-30 | Foreign key gabungan (borrowing_id, borrower_id) ke borrowings (id, user_id) | Salinan peminjam tidak boleh menyimpang dari transaksinya | tidak
+2026-11-30 | Migrasi berhenti dengan daftar transaksi bila data lama melanggar | Data tidak dihapus tanpa persetujuan | tidak
+
+**P10: sanksi keterlambatan**
+
+2026-11-30 | Barang lewat tenggat yang belum kembali diperiksa lebih dulu dan tidak memulai sanksi lain yang menunggu | Aturan sanksi keterlambatan: diblokir tanpa hitung mundur. Bila dimulai bersamaan, jendela 24 jam bisa habis selagi barang belum kembali | ya
+2026-11-30 | Cabut sanksi melepas semua sanksi terbuka siswa itu, termasuk yang masih menunggu | Setelah dicabut siswa harus langsung bisa meminjam | tidak
+2026-11-30 | Barang lewat tenggat yang belum kembali tidak bisa dicabut, harus diterima dulu | Itu bukan sanksi, melainkan barang yang masih dipegang | ya
+2026-11-30 | Satu sanksi per transaksi. Penerimaan sebagian yang terlambat dua kali tetap satu sanksi | UNIQUE (borrowing_id, reason) | ya
+2026-11-30 | Keterlambatan sebelum P10 dipasang tidak diberi sanksi | Aturan tidak diberlakukan surut tanpa keputusan pemilik | ya
+2026-11-30 | Pesan menyebut "Hanya Toolman yang bisa mencabutnya", walau Admin juga bisa | Kalimat dari pemilik | tidak
+2026-11-30 | BR-067 (tanpa sanksi tambahan) dan BR-060 (restriction langsung) digantikan aturan ini | Keputusan pemilik di addendum v2 | tidak
+
+**P10b: tambah tenggat**
+
+2026-11-30 | Setelah satu permintaan ditolak, siswa tidak bisa mengajukan lagi untuk transaksi itu | A16: boleh berkali-kali asal tiap kali disetujui | ya
+2026-11-30 | Tombol Sekarang tidak ditampilkan di isian tambah tenggat | Hasilnya selalu sebelum tenggat yang belum lewat, jadi pasti ditolak | tidak
+2026-11-30 | Tenggat yang diberikan harus setelah tenggat lama dan setelah waktu sekarang, boleh lebih lama dari yang diminta | A17 hanya menyebut boleh mengubah jam | ya
+2026-11-30 | Permintaan yang diajukan tepat waktu boleh disetujui walau tenggat lama sudah lewat selagi menunggu | A18: mencegah sanksi atas permintaan yang belum dijawab | tidak
+2026-11-30 | Selama menunggu keputusan dan tenggat lama sudah lewat, siswa tetap tidak bisa meminjam barang lain | Tenggat lama berlaku sampai disetujui | ya
+
+**P11: kerusakan dan tindak lanjut**
+
+2026-11-30 | Tutup tanpa perbaikan juga menyelesaikan item dan transaksinya | Tanpa itu transaksi selamanya "Perlu tindak lanjut". Alasan wajib dan tercatat | ya
+2026-11-30 | Admin juga boleh meneruskan laporan ke Kaprog | Admin memegang semua wewenang Toolman sejak awal | ya
+2026-11-30 | Kasus yang belum diteruskan ikut selesai bila asetnya diperbaiki lebih dulu | Aturan kerusakan dan tindak lanjut menyebut tindak lanjut terbuka | tidak
+2026-11-30 | Kasus selesai begitu kondisi Baik atau Kurang baik, walau status aset belum Tersedia | Tugas hanya menyebut kondisi | tidak
+2026-11-30 | "Kondisi sekarang" di riwayat memakai kondisi aset saat dilihat. Kondisi saat diperbaiki tersimpan di `resolved_condition` | Kalimatnya harus benar bila aset rusak lagi | tidak
+2026-11-30 | Siswa tidak melihat catatan Toolman, catatan tambahan, dan alasan penutupan | Catatan internal petugas | ya
+2026-11-30 | Pesan ditandai dibaca lewat tombol, bukan otomatis saat halaman dibuka | Penanda menunjukkan siswa memang membacanya | tidak
+2026-11-30 | Item `follow_up` sebelum P11 dibuatkan kasus `open` oleh migrasi | Tanpa kasus, item itu tidak bisa diteruskan atau ditutup | tidak
+2026-11-30 | Angka "Perlu tindak lanjut" Kaprog tidak menghitung kasus yang belum diteruskan | Definisi di tugas | tidak
+
+**P13: filter Pengajuan dan grafik Kaprog**
+
+2026-11-30 | Tab "Lewat tenggat" dan "Perlu tindak lanjut" dinilai per item, bukan status transaksi | Transaksi campuran (satu rusak, satu masih dipinjam) tidak boleh hilang dari antrean | tidak
+2026-11-30 | Filter tenggat "Hari ini" dan "24 jam ke depan" hanya untuk transaksi yang belum selesai, "Sudah lewat" hanya yang belum kembali | Transaksi selesai tidak perlu dikejar | tidak
+2026-11-30 | Filter jenis Pinjam/Minta tidak dibuat sampai P14 | Kolom jenis transaksi belum ada | tidak
+2026-11-30 | Grafik peminjaman menurut bulan disetujui, keterlambatan dan kerusakan menurut bulan diterima kembali, semua dalam WIB | Sama dengan definisi Profil siswa | tidak
+2026-11-30 | Semua grafik berupa batang dengan angka di label, tanpa animasi | Makna tidak bergantung warna, dan DESIGN.md melarang gerak dekoratif | tidak
+2026-11-30 | "5 barang paling sering" dihitung sejak awal, dalam unit | Bagian 5.7 tidak menyebut rentang | ya
+2026-11-30 | Grafik aset hanya menghitung aset aktif | Sama dengan ubin angka Ringkasan | tidak
+
+**P15: production bersih**
+
+2026-11-30 | `pikat:setup` berhenti tanpa membuat akun bila sudah ada admin, walau nonaktif | Idempoten. Admin berikutnya dibuat lewat menu Pengguna | tidak
+2026-11-30 | `docker-compose.prod.yml` berdiri sendiri, bukan override | Override menggabungkan volumes dan ports, jadi skrip database tes akan tetap terpasang | tidak
+2026-11-30 | Nama proyek dan berkas Compose ditulis di `.env` production | Semua perintah dan skrip otomatis mengenai proyek yang benar | tidak
+2026-11-30 | Bawaannya tidak memercayai proxy mana pun. Production memercayai subnet proyeknya saja, hanya untuk IP dan skema | Port terbuka ditambah percaya semua proxy membuat IP bisa dipalsukan | ya
+2026-11-30 | `APP_PORT` production bawaan hanya 127.0.0.1 | Cookie secure tidak bisa dipakai lewat http di jaringan | ya
+2026-11-30 | `DatabaseSeeder` dan `DemoAssetSource` tetap ada di image production tetapi menolak berjalan. Berkas CSV-nya tidak ada | Menghapus kelasnya membuat autoload dan perintah rapuh | tidak
+2026-11-30 | `restore.sh` menolak database atau storage/app yang sudah berisi | Tidak menimpa data tanpa persetujuan | tidak
+2026-11-30 | Compose production memaksa APP_ENV=production dan APP_DEBUG=false di atas `.env` | Pengaman data demo tidak boleh bergantung pada ketikan di `.env` | tidak

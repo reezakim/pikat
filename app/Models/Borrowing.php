@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BorrowingItemStatus;
+use App\Enums\BorrowingStatus;
+use App\Enums\InspectionResult;
+use App\Enums\InspectionType;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Borrowing extends Model
+{
+    protected $fillable = [
+        'transaction_number', 'user_id', 'purpose', 'requested_at', 'requested_due_at', 'approved_due_at',
+        'status', 'approved_by', 'approved_at', 'rejection_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => BorrowingStatus::class,
+            'requested_at' => 'datetime',
+            'requested_due_at' => 'datetime',
+            'approved_due_at' => 'datetime',
+            'approved_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(BorrowingItem::class)->orderBy('id');
+    }
+
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(Approval::class);
+    }
+
+    /** Riwayat permintaan tambah tenggat, terlama lebih dulu. */
+    public function extensions(): HasMany
+    {
+        return $this->hasMany(DueExtension::class)->orderBy('id');
+    }
+
+    /** Tenggat yang berlaku: yang disetujui, atau yang diminta selama belum ada keputusan. */
+    public function dueAt(): CarbonInterface
+    {
+        return $this->approved_due_at ?? $this->requested_due_at;
+    }
+
+    /** Lewat tenggat hanya bila masih ada unit yang belum diterima secara fisik. */
+    public function isPastDue(): bool
+    {
+        return (bool) $this->approved_due_at?->isPast()
+            && $this->items->contains(fn (BorrowingItem $item) => $item->item_status === BorrowingItemStatus::Issued);
+    }
+
+    /** Lencana batas jam dari semua barang, misal "Setelah 13.00". */
+    public function cutoffLabel(): ?string
+    {
+        return $this->items->map(fn (BorrowingItem $item) => $item->cutoffLabel())->filter()->unique()->implode(', ') ?: null;
+    }
+
+    /** Status transaksi mengikuti item yang paling belum selesai. Panggil setelah baris transaksinya dikunci. */
+    public function refreshStatus(): void
+    {
+        $statuses = $this->items()->pluck('item_status');
+
+        $this->update(['status' => match (true) {
+            $statuses->contains(BorrowingItemStatus::Issued) => BorrowingStatus::Active,
+            $statuses->contains(BorrowingItemStatus::ReturnReceived) => BorrowingStatus::ReturnReceived,
+            $statuses->contains(BorrowingItemStatus::InspectionPending) => BorrowingStatus::InspectionPending,
+            $statuses->contains(BorrowingItemStatus::FollowUp) => BorrowingStatus::FollowUp,
+            default => BorrowingStatus::Completed,
+        }]);
+    }
+
+    /** Ringkasan barang, misal "2 x Laptop ACER, Projector". */
+    public function itemSummary(): string
+    {
+        return $this->items
+            ->groupBy('catalog_item_id')
+            ->map(fn ($items) => ($items->count() > 1 ? $items->count().' x ' : '').$items->first()->catalogItem->name)
+            ->implode(', ');
+    }
+
+    /**
+     * Jumlah tiap tab menu Pengajuan, satu kueri agregat. Syaratnya sama dengan scope di bawah.
+     *
+     * @return array<string, int>
+     */
+    public static function tabCounts(): array
+    {
+        $item = fn (string $status): string => "EXISTS (SELECT 1 FROM borrowing_items item WHERE item.borrowing_id = borrowings.id AND item.item_status = '{$status}')";
+
+        $row = static::query()->toBase()
+            ->selectRaw('count(*) AS semua')
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS persetujuan', [BorrowingStatus::PendingApproval->value])
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS siap', [BorrowingStatus::Approved->value])
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS dipinjam', [BorrowingStatus::Active->value])
+            ->selectRaw('count(*) FILTER (WHERE approved_due_at < ? AND '.$item(BorrowingItemStatus::Issued->value).') AS lewat', [now()->format('Y-m-d H:i:s')])
+            ->selectRaw('count(*) FILTER (WHERE '.$item(BorrowingItemStatus::FollowUp->value).') AS tindak_lanjut')
+            ->first();
+
+        return array_map('intval', (array) $row);
+    }
+
+    /** Lewat tenggat dan masih ada unit yang belum diterima. */
+    #[Scope]
+    protected function overdue(Builder $query): void
+    {
+        $query->where('approved_due_at', '<', now())
+            ->whereHas('items', fn (Builder $items) => $items->where('item_status', BorrowingItemStatus::Issued));
+    }
+
+    /** Ada unit yang kerusakannya belum selesai. */
+    #[Scope]
+    protected function needsFollowUp(Builder $query): void
+    {
+        $query->whereHas('items', fn (Builder $items) => $items->where('item_status', BorrowingItemStatus::FollowUp));
+    }
+
+    #[Scope]
+    protected function unfinished(Builder $query): void
+    {
+        $query->whereNotIn('status', [BorrowingStatus::Rejected, BorrowingStatus::Cancelled, BorrowingStatus::Completed]);
+    }
+
+    /** Memakai tenggat yang berlaku: yang disetujui, atau yang diminta selama belum ada keputusan. */
+    #[Scope]
+    protected function dueBetween(Builder $query, CarbonInterface $from, CarbonInterface $until): void
+    {
+        $query->whereRaw('COALESCE(approved_due_at, requested_due_at) BETWEEN ? AND ?', [
+            $from->format('Y-m-d H:i:s'), $until->format('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /** Ada unit yang diterima setelah tenggat yang disetujui. */
+    #[Scope]
+    protected function returnedLate(Builder $query): void
+    {
+        $query->whereExists(fn ($inspections) => $inspections->selectRaw('1')
+            ->from('inspections')
+            ->join('borrowing_items', 'borrowing_items.id', '=', 'inspections.borrowing_item_id')
+            ->whereColumn('borrowing_items.borrowing_id', 'borrowings.id')
+            ->where('inspections.inspection_type', InspectionType::Return->value)
+            ->whereColumn('inspections.received_at', '>', 'borrowings.approved_due_at'));
+    }
+
+    /** Pernah ada hasil pemeriksaan rusak, walau asetnya sudah diperbaiki. */
+    #[Scope]
+    protected function everDamaged(Builder $query): void
+    {
+        $query->whereHas('items.returnInspection', fn (Builder $inspection) => $inspection->where('overall_result', InspectionResult::Damaged));
+    }
+
+    #[Scope]
+    protected function search(Builder $query, ?string $term): void
+    {
+        $term = trim((string) $term);
+
+        if ($term === '') {
+            return;
+        }
+
+        $like = '%'.addcslashes($term, '%_\\').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->where('transaction_number', 'ilike', $like)
+            ->orWhereHas('user', fn (Builder $user) => $user->where(fn (Builder $user) => $user
+                ->where('name', 'ilike', $like)
+                ->orWhere('class_name', 'ilike', $like)
+                ->orWhere('student_number', 'ilike', $like)))
+            ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
+                ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->where('name', 'ilike', $like))
+                ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
+    }
+}

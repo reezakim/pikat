@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      # .env dipasang sebagai berkas, bukan sebagai environment, supaya
+      # phpunit.xml tetap dapat mengalihkan tes ke database pikat_test.
+      - ./.env:/var/www/html/.env:ro
+      - app-logs:/var/www/html/storage/logs
+      # Foto profil. Tanpa volume, foto hilang setiap container dibuat ulang.
+      - app-storage:/var/www/html/storage/app
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?isi DB_DATABASE di .env}
+      POSTGRES_USER: ${DB_USERNAME:?isi DB_USERNAME di .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/10-test-database.sh:/docker-entrypoint-initdb.d/10-test-database.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:
+  app-logs:
+  app-storage:

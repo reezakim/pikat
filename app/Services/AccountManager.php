@@ -1,0 +1,230 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\RoleName;
+use App\Exceptions\WorkflowException;
+use App\Models\Role;
+use App\Models\User;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use SensitiveParameter;
+
+/** Pembuatan dan perubahan akun. Kata sandi dan isi foto tidak pernah masuk audit log. */
+class AccountManager
+{
+    public const AVATAR_DISK = 'local';
+
+    public const NIS_TAKEN = 'NIS ini sudah dipakai akun lain, hubungi Toolman.';
+
+    public const NIS_FORMAT = 'NIS hanya boleh berisi angka, maksimal 20 digit.';
+
+    public const CLASS_REQUIRED = 'Kelas wajib diisi untuk akun siswa.';
+
+    public const PASSWORD_MIN = 10;
+
+    public const PASSWORD_MAX = 72;
+
+    private const AVATAR_SIDE = 512;
+
+    private const AUDITED = ['role_id', 'name', 'username', 'student_number', 'class_name', 'is_active'];
+
+    /** Yang boleh dikirim Toolman untuk akun siswa. Nama pengguna dan peran tidak termasuk. */
+    private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password', 'is_active'];
+
+    public function __construct(private AuditLogger $audit, private ImageProcessor $images) {}
+
+    /** @param  array<string, mixed>  $data */
+    public function create(array $data, User $actor): User
+    {
+        $role = Role::findOrFail($data['role_id'])->name;
+        Gate::forUser($actor)->authorize('createWithRole', [User::class, $role]);
+
+        $avatar = Arr::pull($data, 'avatar');
+        $data = $this->normalize($data);
+        $this->requireClass($role === RoleName::Student, $data['class_name'] ?? null);
+
+        return $this->guardNis(fn (): User => DB::transaction(function () use ($data, $actor, $avatar): User {
+            $user = User::create($data);
+            $changed = $this->replaceAvatar($user, $avatar);
+            $this->audit->record('user.created', $user, $actor, null, [...$user->only(self::AUDITED), 'avatar_changed' => $changed]);
+
+            return $user;
+        }));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public function update(User $user, array $data, User $actor): User
+    {
+        // Peran dibaca ulang dari database, bukan dari objek yang mungkin sudah diubah pemanggil.
+        $user->refresh();
+        Gate::forUser($actor)->authorize('update', $user);
+
+        if (isset($data['role_id']) && (int) $data['role_id'] !== $user->role_id) {
+            Gate::forUser($actor)->authorize('createWithRole', [User::class, Role::findOrFail($data['role_id'])->name]);
+        }
+
+        if (! $actor->hasRole(RoleName::Admin)) {
+            $data = Arr::only($data, self::TOOLMAN_EDITABLE);
+        }
+
+        if (blank($data['password'] ?? null)) {
+            unset($data['password']);
+        }
+
+        $losesAdmin = ! ($data['is_active'] ?? true)
+            || (isset($data['role_id']) && (int) $data['role_id'] !== Role::idFor(RoleName::Admin));
+
+        if ($user->is($actor) && $losesAdmin) {
+            throw new WorkflowException('Anda tidak bisa menonaktifkan atau menurunkan peran akun sendiri.');
+        }
+
+        $avatar = Arr::pull($data, 'avatar');
+        $data = $this->normalize($data);
+        $willBeStudent = (int) ($data['role_id'] ?? $user->role_id) === Role::idFor(RoleName::Student);
+        $this->requireClass($willBeStudent, array_key_exists('class_name', $data) ? $data['class_name'] : $user->class_name);
+
+        return $this->guardNis(fn (): User => DB::transaction(function () use ($user, $data, $actor, $avatar): User {
+            $before = $user->only(self::AUDITED);
+            $user->update($data);
+            $avatarChanged = $this->replaceAvatar($user, $avatar);
+            $this->audit->record('user.updated', $user, $actor, $before, [
+                ...$user->only(self::AUDITED),
+                'password_changed' => isset($data['password']),
+                'avatar_changed' => $avatarChanged,
+            ]);
+
+            return $user;
+        }));
+    }
+
+    /**
+     * Pemilik akun mengubah profilnya sendiri. Kunci selain daftar putih diabaikan.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateProfile(User $user, array $data, User $actor): User
+    {
+        $user->refresh();
+        Gate::forUser($actor)->authorize('updateProfile', $user);
+
+        // NIS hanya untuk siswa.
+        $data = Arr::only($data, $user->isStudent() ? ['name', 'student_number', 'avatar'] : ['name', 'avatar']);
+        $avatar = Arr::pull($data, 'avatar');
+        $data = $this->normalize($data);
+
+        return $this->guardNis(fn (): User => DB::transaction(function () use ($user, $data, $actor, $avatar): User {
+            $before = $user->only(['name', 'student_number']);
+            $user->update($data);
+            $avatarChanged = $this->replaceAvatar($user, $avatar);
+            $this->audit->record('user.profile_updated', $user, $actor, $before, [
+                ...$user->only(['name', 'student_number']),
+                'avatar_changed' => $avatarChanged,
+            ]);
+
+            return $user;
+        }));
+    }
+
+    /** Ganti kata sandi sendiri. Kata sandi lama wajib benar. */
+    public function changePassword(
+        User $user,
+        #[SensitiveParameter] string $current,
+        #[SensitiveParameter] string $new,
+        User $actor,
+    ): void {
+        $user->refresh();
+        Gate::forUser($actor)->authorize('updateProfile', $user);
+
+        if (! Hash::check($current, $user->password)) {
+            throw new WorkflowException('Kata sandi lama salah.');
+        }
+
+        if (mb_strlen($new) < self::PASSWORD_MIN || strlen($new) > self::PASSWORD_MAX) {
+            throw new WorkflowException('Kata sandi baru minimal '.self::PASSWORD_MIN.' dan maksimal '.self::PASSWORD_MAX.' karakter.');
+        }
+
+        DB::transaction(function () use ($user, $new, $actor): void {
+            $user->update(['password' => $new]);
+            $this->audit->record('user.password_changed', $user, $actor);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalize(array $data): array
+    {
+        foreach (['name', 'student_number', 'class_name'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $value = trim((string) $data[$key]);
+                $data[$key] = $value === '' ? null : $value;
+            }
+        }
+
+        if (array_key_exists('name', $data) && ($data['name'] === null || mb_strlen($data['name']) > 255)) {
+            throw new WorkflowException('Nama wajib diisi, maksimal 255 karakter.');
+        }
+
+        if (isset($data['student_number']) && preg_match('/\A[0-9]{1,20}\z/', $data['student_number']) !== 1) {
+            throw new WorkflowException(self::NIS_FORMAT);
+        }
+
+        return $data;
+    }
+
+    private function requireClass(bool $isStudent, ?string $className): void
+    {
+        if ($isStudent && blank($className)) {
+            throw new WorkflowException(self::CLASS_REQUIRED);
+        }
+    }
+
+    /** Indeks unik tetap menjadi penentu bila dua permintaan masuk bersamaan. */
+    private function guardNis(Closure $callback): User
+    {
+        try {
+            return $callback();
+        } catch (UniqueConstraintViolationException $exception) {
+            if (str_contains($exception->getMessage(), 'users_student_number_unique')) {
+                throw new WorkflowException(self::NIS_TAKEN);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** Foto lama dihapus hanya setelah perubahan tersimpan. */
+    private function replaceAvatar(User $user, mixed $avatar): bool
+    {
+        if (! $avatar instanceof UploadedFile) {
+            return false;
+        }
+
+        $jpeg = $this->images->toJpeg($avatar, self::AVATAR_SIDE);
+        $disk = Storage::disk(self::AVATAR_DISK);
+        $old = $user->avatar_path;
+        $path = "avatars/{$user->id}-".Str::lower(Str::random(20)).'.jpg';
+
+        if (! $disk->put($path, $jpeg)) {
+            throw new WorkflowException('Foto gagal disimpan. Coba lagi.');
+        }
+
+        DB::afterRollBack(fn () => $disk->delete($path));
+        $user->forceFill(['avatar_path' => $path])->save();
+
+        if ($old !== null) {
+            DB::afterCommit(fn () => $disk->delete($old));
+        }
+
+        return true;
+    }
+}

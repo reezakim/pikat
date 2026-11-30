@@ -1,0 +1,256 @@
+<?php
+
+namespace App\Filament\Admin\Actions;
+
+use App\Enums\BorrowingItemStatus;
+use App\Enums\BorrowingStatus;
+use App\Enums\ConditionStatus;
+use App\Enums\InspectionResult;
+use App\Filament\Support\IsianTenggat;
+use App\Filament\Support\Jalankan;
+use App\Models\Asset;
+use App\Models\Borrowing;
+use App\Models\BorrowingItem;
+use App\Services\BorrowingWorkflow;
+use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Textarea;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Component;
+
+/** Aksi Toolman, dipakai bersama oleh Meja Toolman dan halaman Pengajuan. */
+class BorrowingActions
+{
+    /** Antrean lain di Meja Toolman memuat ulang setelah event ini. */
+    public const REFRESH_EVENT = 'meja-diperbarui';
+
+    public static function review(): Action
+    {
+        return self::base('tinjau', BorrowingStatus::PendingApproval)
+            ->label('Tinjau')
+            ->icon(Heroicon::ClipboardDocumentCheck)
+            ->modalHeading('Tinjau pengajuan')
+            ->modalWidth(Width::TwoExtraLarge)
+            ->stickyModalFooter()
+            ->fillForm(fn (Borrowing $record): array => ['approved_due_at' => $record->requested_due_at])
+            ->schema(fn (Borrowing $record): array => [
+                ...self::unitPickers($record),
+                IsianTenggat::buat('approved_due_at', 'Tenggat yang disetujui', 'Awalnya sama dengan tenggat yang diminta siswa.'),
+            ])
+            ->modalSubmitActionLabel('Setujui')
+            ->extraModalFooterActions([self::reject()->cancelParentActions()])
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
+                $allocations = [];
+
+                foreach ($record->items as $item) {
+                    $allocations[$item->id] = (int) ($data["unit_{$item->id}"] ?? 0);
+                }
+
+                Jalankan::aksi(
+                    $action,
+                    fn () => $workflow->approve($record, auth()->user(), $allocations, Carbon::parse($data['approved_due_at'], 'UTC')),
+                    'Pengajuan disetujui',
+                    'Unit sudah dialokasikan. Serahkan saat siswa datang mengambil.',
+                );
+            });
+    }
+
+    public static function reject(): Action
+    {
+        return self::base('tolak', BorrowingStatus::PendingApproval)
+            ->label('Tolak')
+            ->icon(Heroicon::XMark)
+            ->color('danger')
+            ->outlined()
+            ->modalHeading('Tolak pengajuan')
+            ->modalWidth(Width::Large)
+            ->schema([
+                Textarea::make('reason')
+                    ->label('Alasan penolakan')
+                    ->markAsRequired()
+                    ->rule('required')
+                    ->maxLength(1000)
+                    ->rows(3)
+                    ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.'])
+                    ->helperText('Siswa akan membaca alasan ini.'),
+            ])
+            ->modalSubmitActionLabel('Tolak pengajuan')
+            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+                $action,
+                fn () => $workflow->reject($record, auth()->user(), $data['reason']),
+                'Pengajuan ditolak',
+                'Alasannya sudah tercatat dan bisa dibaca siswa.',
+            ));
+    }
+
+    public static function checkout(): Action
+    {
+        return self::base('serahkan', BorrowingStatus::Approved)
+            ->label('Serahkan')
+            ->icon(Heroicon::ArrowUpRight)
+            ->modalHeading('Serahkan barang')
+            ->modalWidth(Width::Large)
+            ->schema([
+                Textarea::make('notes')
+                    ->label('Catatan kondisi awal (opsional)')
+                    ->maxLength(1000)
+                    ->rows(2)
+                    ->helperText('Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
+            ])
+            ->modalSubmitActionLabel('Serahkan')
+            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+                $action,
+                fn () => $workflow->checkout($record, auth()->user(), $data['notes'] ?? null),
+                'Barang diserahkan',
+                'Status sekarang: Sedang dipinjam.',
+            ));
+    }
+
+    public static function receive(): Action
+    {
+        return self::base('terima', BorrowingStatus::Active)
+            ->label('Terima kembali')
+            ->icon(Heroicon::InboxArrowDown)
+            ->modalHeading('Terima kembali')
+            ->modalWidth(Width::Large)
+            ->fillForm(fn (Borrowing $record): array => ['items' => array_keys(self::issuedOptions($record))])
+            ->schema([
+                CheckboxList::make('items')
+                    ->label('Unit yang diterima sekarang')
+                    ->options(fn (Borrowing $record): array => self::issuedOptions($record))
+                    ->required()
+                    ->validationMessages(['required' => 'Pilih minimal satu unit yang diterima.'])
+                    ->helperText('Hapus centang pada unit yang belum dikembalikan.'),
+            ])
+            ->modalSubmitActionLabel('Terima kembali')
+            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+                $action,
+                fn () => $workflow->receive($record, auth()->user(), $data['items']),
+                'Barang diterima',
+                'Unit belum tersedia sampai pemeriksaan selesai.',
+            ));
+    }
+
+    /** Pemeriksaan per unit, record-nya BorrowingItem. */
+    public static function inspect(): Action
+    {
+        return Action::make('periksa')
+            ->label('Periksa')
+            ->icon(Heroicon::MagnifyingGlass)
+            ->button()
+            ->visible(fn (BorrowingItem $record): bool => Gate::allows('process', Borrowing::class)
+                && in_array($record->item_status, [BorrowingItemStatus::ReturnReceived, BorrowingItemStatus::InspectionPending], true))
+            ->modalHeading('Periksa barang')
+            ->modalWidth(Width::Large)
+            ->modalContent(fn (BorrowingItem $record) => view('filament.partials.ringkasan', [
+                'borrowing' => $record->borrowing,
+                'items' => collect([$record]),
+            ]))
+            ->fillForm(fn (BorrowingItem $record): array => [
+                'result' => InspectionResult::Passed->value,
+                'condition' => $record->asset->condition_status->isBorrowable() ? $record->asset->condition_status->value : null,
+            ])
+            ->schema([
+                Radio::make('result')
+                    ->label('Hasil pemeriksaan')
+                    ->options(InspectionResult::class)
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(fn (Set $set, $state) => $set('condition', self::isDamaged($state) ? ConditionStatus::Damaged->value : null)),
+                Radio::make('condition')
+                    ->label('Kondisi fisik sekarang')
+                    ->options(fn (Get $get): array => collect(self::isDamaged($get('result'))
+                        ? [ConditionStatus::Damaged]
+                        : [ConditionStatus::Good, ConditionStatus::Fair])
+                        ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
+                    ->required(),
+                Textarea::make('notes')
+                    ->label(fn (Get $get): string => self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
+                    ->required(fn (Get $get): bool => self::isDamaged($get('result')))
+                    ->maxLength(1000)
+                    ->rows(3),
+            ])
+            ->modalSubmitActionLabel('Selesai periksa')
+            ->action(function (Action $action, BorrowingItem $record, array $data, BorrowingWorkflow $workflow): void {
+                $result = $data['result'] instanceof InspectionResult ? $data['result'] : InspectionResult::from($data['result']);
+
+                Jalankan::aksi(
+                    $action,
+                    fn () => $workflow->inspect($record, auth()->user(), $result, ConditionStatus::from($data['condition']), $data['notes'] ?? null),
+                    'Pemeriksaan selesai',
+                    $result === InspectionResult::Passed
+                        ? "{$record->asset->inventory_number} kembali tersedia."
+                        : "{$record->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.",
+                );
+            })
+            ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
+    }
+
+    private static function base(string $name, BorrowingStatus $status): Action
+    {
+        return Action::make($name)
+            ->button()
+            ->visible(fn (?Borrowing $record): bool => $record?->status === $status && Gate::allows('process', Borrowing::class))
+            ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', [
+                'borrowing' => $record,
+                'items' => $record->items,
+            ]))
+            ->after(function (Borrowing $record, Component $livewire): void {
+                $record->refresh()->load(['user', 'approver', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp.resolver', 'items.followUp.asset']);
+                $livewire->dispatch(self::REFRESH_EVENT);
+            });
+    }
+
+    /** @return array<int, Radio> */
+    private static function unitPickers(Borrowing $record): array
+    {
+        $assets = Asset::query()
+            ->whereIn('catalog_item_id', $record->items->pluck('catalog_item_id'))
+            ->with(['location', 'activeAllocations'])
+            ->orderBy('inventory_number')
+            ->get()
+            // Unit layak di atas, unit tidak layak di bawah beserta alasannya.
+            ->sortBy(fn (Asset $asset) => $asset->allocationBlockReason() === null ? 0 : 1)
+            ->groupBy('catalog_item_id');
+
+        $sequence = [];
+
+        return $record->items->map(function (BorrowingItem $item) use ($assets, $record, &$sequence): Radio {
+            $units = $assets->get($item->catalog_item_id, collect());
+            $blocked = $units->mapWithKeys(fn (Asset $asset) => [$asset->id => $asset->allocationBlockReason()])->filter();
+            $total = $record->items->where('catalog_item_id', $item->catalog_item_id)->count();
+            $number = $sequence[$item->catalog_item_id] = ($sequence[$item->catalog_item_id] ?? 0) + 1;
+
+            return Radio::make("unit_{$item->id}")
+                ->label('Pilih unit '.$item->catalogItem->name.($total > 1 ? " ({$number} dari {$total})" : ''))
+                ->options($units->mapWithKeys(fn (Asset $asset) => [
+                    $asset->id => "{$asset->inventory_number}, kondisi {$asset->condition_status->getLabel()}",
+                ])->all())
+                ->descriptions($units->mapWithKeys(fn (Asset $asset) => [
+                    $asset->id => $blocked->get($asset->id) ?? $asset->location->name,
+                ])->all())
+                ->disableOptionWhen(fn (string $value): bool => $blocked->has((int) $value))
+                ->required()
+                ->validationMessages(['required' => 'Pilih satu unit.']);
+        })->all();
+    }
+
+    /** @return array<int, string> */
+    private static function issuedOptions(Borrowing $record): array
+    {
+        return $record->items
+            ->where('item_status', BorrowingItemStatus::Issued)
+            ->mapWithKeys(fn (BorrowingItem $item) => [$item->id => $item->unitLabel()])->all();
+    }
+
+    private static function isDamaged(mixed $state): bool
+    {
+        return $state === InspectionResult::Damaged || $state === InspectionResult::Damaged->value;
+    }
+}

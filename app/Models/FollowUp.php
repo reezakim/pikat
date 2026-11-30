@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ConditionStatus;
+use App\Enums\FollowUpStatus;
+use App\Support\Waktu;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** Kasus kerusakan satu unit dalam satu peminjaman. Hanya layanan FollowUps yang menulis. */
+class FollowUp extends Model
+{
+    protected $fillable = [
+        'borrowing_item_id', 'asset_id', 'student_id', 'status', 'damage_notes', 'checkout_condition', 'return_condition',
+        'forwarded_by', 'forwarded_at', 'forward_note', 'resolved_at', 'resolved_by', 'resolved_condition', 'closing_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => FollowUpStatus::class,
+            'checkout_condition' => ConditionStatus::class,
+            'return_condition' => ConditionStatus::class,
+            'resolved_condition' => ConditionStatus::class,
+            'forwarded_at' => 'datetime',
+            'resolved_at' => 'datetime',
+        ];
+    }
+
+    public function borrowingItem(): BelongsTo
+    {
+        return $this->belongsTo(BorrowingItem::class);
+    }
+
+    public function asset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class);
+    }
+
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'student_id');
+    }
+
+    public function forwarder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'forwarded_by');
+    }
+
+    public function resolver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(FollowUpMessage::class)->orderBy('id');
+    }
+
+    public function isWithKaprog(): bool
+    {
+        return in_array($this->status, FollowUpStatus::withKaprog(), true);
+    }
+
+    /** Riwayat untuk petugas. Tetap tampil setelah aset diperbaiki. */
+    public function historyLine(): string
+    {
+        return "Rusak saat dikembalikan (catatan: {$this->damage_notes}). ".match ($this->status) {
+            FollowUpStatus::Open => 'Belum diteruskan ke Kaprog.',
+            FollowUpStatus::Forwarded => 'Diteruskan ke Kaprog pada '.Waktu::tampil($this->forwarded_at).'.',
+            FollowUpStatus::Notified => 'Kaprog sudah mengirim pesan ke siswa.',
+            FollowUpStatus::Resolved => 'Diperbaiki pada '.Waktu::tampil($this->resolved_at)." oleh {$this->resolver->name}, kondisi sekarang {$this->asset->condition_status->getLabel()}.",
+            FollowUpStatus::WrittenOff => 'Ditutup tanpa perbaikan pada '.Waktu::tampil($this->resolved_at)." oleh {$this->resolver->name}: {$this->closing_reason}",
+        };
+    }
+
+    /** Status untuk siswa, tanpa catatan internal petugas. */
+    public function studentLine(): string
+    {
+        return match ($this->status) {
+            FollowUpStatus::Open => 'Kerusakan sudah dicatat Toolman.',
+            FollowUpStatus::Forwarded => 'Laporan kerusakan sudah diteruskan ke Kaprog, menunggu tanggapan.',
+            FollowUpStatus::Notified => 'Kaprog sudah menanggapi laporan kerusakan.',
+            FollowUpStatus::Resolved => 'Barang sudah diperbaiki pada '.Waktu::tampil($this->resolved_at).'.',
+            FollowUpStatus::WrittenOff => 'Laporan kerusakan sudah ditutup.',
+        };
+    }
+}

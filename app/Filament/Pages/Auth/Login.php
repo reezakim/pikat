@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Filament\Pages\Auth;
+
+use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
+use Filament\Auth\Pages\Login as BaseLogin;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Component;
+use Filament\Support\Components\Attributes\Exposed;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
+
+/** Login memakai nama pengguna, karena akun siswa dibuat manual dan belum tentu punya email. */
+class Login extends BaseLogin
+{
+    public function getHeading(): string|Htmlable|null
+    {
+        return filament()->getCurrentPanel()->getId() === 'student' ? 'Masuk sebagai siswa' : 'Masuk sebagai petugas';
+    }
+
+    /** Batas kedua per alamat IP, longgar karena satu lab bisa memakai satu IP. */
+    #[Exposed]
+    public function authenticate(): ?LoginResponse
+    {
+        try {
+            $this->rateLimit(60, method: 'authenticate-ip');
+        } catch (TooManyRequestsException $exception) {
+            $this->getRateLimitedNotification($exception)?->send();
+
+            return null;
+        }
+
+        return parent::authenticate();
+    }
+
+    /** Batas 5 kali per menit berlaku per nama pengguna, supaya satu kelas tidak saling mengunci. */
+    protected function getRateLimitKey($method, $component = null)
+    {
+        $username = $method === 'authenticate-ip' ? '' : Str::lower(trim((string) ($this->data['username'] ?? '')));
+
+        return 'login:'.sha1(implode('|', [$method, $username, request()->ip()]));
+    }
+
+    protected function getEmailFormComponent(): Component
+    {
+        return TextInput::make('username')
+            ->label('Nama pengguna')
+            ->required()
+            ->autocomplete('username')
+            ->autofocus();
+    }
+
+    protected function getCredentialsFromFormData(#[SensitiveParameter] array $data): array
+    {
+        return ['username' => Str::lower(trim($data['username'])), 'password' => $data['password']];
+    }
+
+    protected function throwFailureValidationException(): never
+    {
+        throw ValidationException::withMessages([
+            'data.username' => 'Nama pengguna atau kata sandi salah, atau akun ini tidak bisa masuk lewat halaman ini.',
+        ]);
+    }
+}

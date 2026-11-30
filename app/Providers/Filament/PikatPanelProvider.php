@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Providers\Filament;
+
+use App\Filament\Pages\Auth\Login;
+use App\Filament\Support\AvatarInisial;
+use Filament\FontProviders\LocalFontProvider;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+/** Tampilan dan keamanan yang sama untuk kedua panel (DESIGN.md). */
+abstract class PikatPanelProvider extends PanelProvider
+{
+    protected function base(Panel $panel): Panel
+    {
+        return $panel
+            ->login(Login::class)
+            ->darkMode(false)
+            ->globalSearch(false)
+            ->defaultAvatarProvider(AvatarInisial::class)
+            ->brandName('PIKAT')
+            ->brandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek')->render()))
+            ->brandLogoHeight('2.5rem')
+            ->favicon(fn (): string => asset('brand/favicon-64.png'))
+            ->font('Plus Jakarta Sans', provider: LocalFontProvider::class)
+            ->colors([
+                // Biru turunan logo (DESIGN.md bagian 2). 600 = primer, 700 = hover.
+                'primary' => [
+                    50 => '#EFF6FB', 100 => '#DCEAF5', 200 => '#B9D6EA', 300 => '#8ABBDC', 400 => '#4C97C9',
+                    500 => '#1F7CB8', 600 => '#0B6BA8', 700 => '#075E8F', 800 => '#064E77', 900 => '#053F60', 950 => '#03273C',
+                ],
+                'gray' => Color::Slate,
+                'success' => Color::Green,
+                'warning' => Color::Amber,
+                'danger' => Color::Red,
+                'info' => Color::Sky,
+            ])
+            ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): HtmlString => new HtmlString(
+                '<link rel="stylesheet" href="'.e(asset('css/pikat.css')).'?v='.filemtime(public_path('css/pikat.css')).'">',
+            ))
+            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
+            ->middleware([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                AuthenticateSession::class,
+                ShareErrorsFromSession::class,
+                PreventRequestForgery::class,
+                SubstituteBindings::class,
+                DisableBladeIconComponents::class,
+                DispatchServingFilamentEvent::class,
+            ])
+            // Persisten: akun yang dinonaktifkan langsung tertolak, termasuk pada permintaan Livewire.
+            ->authMiddleware([Authenticate::class], isPersistent: true);
+    }
+}
