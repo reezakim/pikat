@@ -96,6 +96,12 @@ Tanpa `COMPOSE_PROJECT_NAME` dan `COMPOSE_FILE` di `.env`, tulis lengkap: `docke
 
 **Cloudflare Tunnel.** Arahkan `cloudflared` di server yang sama ke `http://127.0.0.1:8081` (`APP_PORT`) dan jangan membuka port itu ke jaringan. Susunan ini belum diuji dengan tunnel sungguhan. Setelah tersambung, pastikan halaman login tidak memuat alamat `http://`.
 
+### Jaringan lokal tanpa HTTPS
+
+Bawaan production adalah HTTPS. Untuk membuka lewat `http://IP_SERVER:8081` di jaringan sekolah, ubah hanya `.env`: `APP_URL=http://IP_SERVER:8081`, `SESSION_SECURE_COOKIE=false`, `APP_PORT=IP_SERVER:8081`, `TRUSTED_PROXIES=` (kosong), dan `COMPOSE_FILE=docker-compose.prod.yml`.
+
+**Risiko:** kata sandi dan cookie sesi tidak terenkripsi, jadi siapa pun yang menyadap jaringan bersama bisa membacanya dan masuk sebagai pengguna itu. Jangan membuka port ini ke internet. Beralih ke HTTPS bila PIKAT dibuka dari luar sekolah, jaringannya dipakai bersama tamu, atau domain sudah tersedia. Langkah lengkap: [docs/JARINGAN-LOKAL.md](docs/JARINGAN-LOKAL.md).
+
 ### Impor akun siswa
 
 Periksa dulu tanpa menulis apa pun, lalu impor. Kata sandi awal hanya dicetak sekali, ke `kredensial.csv`:

@@ -183,3 +183,9 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Jenis dengan nama, merek, dan spesifikasi persis sama ditolak di formulir | Sama dengan kunci jenis di impor stok | tidak
 2026-12-01 | Tanda DATA DEMO pada jenis katalog ditaruh di spesifikasi, pada permintaan di tujuan, pada pergerakan di catatan | Katalog tidak punya kolom catatan | tidak
 2026-12-01 | Bila akun demo tidak ada atau tidak aktif, permintaan contoh dilewati dengan peringatan | Tidak mengarang akun siswa | tidak
+
+**Jaringan lokal tanpa HTTPS**
+
+2026-12-01 | HTTP polos di LAN sekolah dipakai sebagai keputusan sadar pemilik, hanya lewat `.env`. Bawaan production tetap HTTPS | Diakses lewat alamat IP di jaringan sekolah tanpa domain dan sertifikat. Risiko yang diterima: kata sandi, cookie sesi, dan data siswa bisa disadap di jaringan bersama. **Tinjau ulang** bila dibuka dari luar sekolah, jaringan dipakai bersama tamu, akun dipakai rutin dalam jumlah besar, ada dugaan penyalahgunaan akun, atau domain tersedia | ya: lengkapi alasan dan tanggal tinjau ulang
+2026-12-01 | Tidak ada `forceScheme` atau HSTS. Skema URL mengikuti permintaan dan proxy tepercaya, bukan `APP_URL` | Pemeriksaan tidak menemukan yang memaksa HTTPS, jadi kode aplikasi tidak diubah | tidak
+2026-12-01 | Mode LAN mengosongkan `TRUSTED_PROXIES` | Tanpa proxy, header yang dipercaya hanya membuka pemalsuan IP untuk melewati batas login | tidak
