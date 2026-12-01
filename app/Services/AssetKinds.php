@@ -172,6 +172,12 @@ class AssetKinds
         return $this->ids[$key];
     }
 
+    /** Jenis katalog yang benar-benar dibuat ensure(). */
+    public function createdItems(): int
+    {
+        return count($this->ids);
+    }
+
     private function firstSpelling(string $column, callable $matches): ?string
     {
         foreach ($this->kinds as $kind) {

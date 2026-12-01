@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\Kunci;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -40,13 +39,19 @@ return new class extends Migration
         $used = [];
 
         foreach (DB::table('manufacturers')->orderBy('id')->get(['id', 'name']) as $manufacturer) {
-            $key = Kunci::dari($manufacturer->name);
+            $key = $this->key($manufacturer->name);
 
             if (! isset($used[$key])) {
                 $used[$key] = true;
                 DB::table('manufacturers')->where('id', $manufacturer->id)->update(['name_key' => $key]);
             }
         }
+    }
+
+    /** Salinan App\Support\Kunci saat migrasi ini dibuat, supaya hasilnya tidak ikut berubah bila kelas itu berubah. */
+    private function key(string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
     }
 
     public function down(): void

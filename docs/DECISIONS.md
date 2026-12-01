@@ -211,7 +211,8 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Tipe teknis tanpa pabrikan dan model ditandai walau CSV menulis `perlu_verifikasi` tidak. Berlaku juga untuk aset yang dibuat lewat layar | Bunyi tugas | tidak
 2026-12-01 | Tipe bernama sama di kategori berbeda adalah tipe yang berbeda, jadi galat "kategori berbeda" dihapus | Unik per kategori | tidak
 2026-12-01 | `--perbarui` tidak membuat aset baru. Baris tanpa unit tercatat dilewati | Penambahan lewat impor biasa | tidak
-2026-12-01 | `--perbarui` mengikuti `perlu_verifikasi` di berkas, termasuk dari ya menjadi tidak, selama belum disentuh petugas | Kolom itu termasuk yang diminta diubah. Akibatnya unit bisa langsung tampil ke siswa | ya
+2026-12-01 | Di `--perbarui`, tanda perlu verifikasi hanya boleh naik. DB ya dan berkas tidak: dibiarkan ya dan dilaporkan, bukan perubahan | Keputusan pemilik (P23-b). Hanya petugas yang boleh melepas tanda itu | tidak
+2026-12-01 | `--perbarui --dry-run` menulis lalu membatalkan transaksi yang sama dengan eksekusi sungguhan. Opsi `--buat-*` yang kurang hanya diberitahukan | Ringkasannya pasti sama. Nomor urut database bisa melompat | tidak
 2026-12-01 | "Status bukan dari impor" berarti status yang tidak bisa dihasilkan impor (dipinjam, menunggu pemeriksaan, perbaikan, pengisian daya), bukan status yang berbeda dari berkas | Kondisi dan status memang tidak diubah mode ini | ya
 2026-12-01 | `--perbarui` juga melewati unit yang jenis lamanya sedang diajukan siswa, dan unit yang akan pindah dari jenis yang tidak dipinjamkan ke jenis yang dipinjamkan | Pengajuan akan kehilangan unitnya, dan barang tersembunyi tidak boleh tampil karena dirapikan | tidak
 2026-12-01 | Jenis baru mewarisi larangan pinjam dan batas jam terawal dari jenis lamanya. Foto tidak ikut | Foto milik jenis lama, dan satu jenis lama bisa pecah menjadi beberapa | ya

@@ -91,6 +91,8 @@ Yang dilewati dan dilaporkan:
 | status operasionalnya bukan dari impor | Selesaikan perbaikan atau peminjamannya |
 | jenis lamanya tidak dipinjamkan, jenis tujuannya dipinjamkan | Samakan di menu Katalog |
 
-**Perhatian:** `perlu_verifikasi` ikut berkas. Baris `tidak` menghapus tanda pada unit yang belum disentuh petugas, sehingga unitnya bisa langsung tampil ke siswa. Tulis `ya` untuk unit yang belum diperiksa fisik.
+Tanda perlu verifikasi hanya boleh naik. Unit yang sudah `ya` tetap `ya` walau berkas menulis `tidak`, dan dilaporkan sebagai "dibiarkan: butuh verifikasi manusia". Yang bisa melepasnya hanya tombol Verifikasi.
+
+`--dry-run` menjalankan pembaruan yang sama lalu membatalkannya, jadi ringkasannya sama dengan eksekusi sungguhan pada data yang sama. Selama berjalan, aset yang bersangkutan terkunci sebentar. Opsi `--buat-*` yang masih kurang disebutkan di akhir.
 
 Nomor inventaris tidak berubah walau kategorinya berubah. Pembatalan hanya lewat cadangan.

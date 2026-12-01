@@ -39,9 +39,14 @@ class ImporAset extends Command
 
         try {
             $rows = CsvBerkas::baca($this->readCsv(), AssetImport::COLUMNS);
-            $updating = (bool) $this->option('perbarui');
-            $plan = $updating ? $reclassification->plan($rows) : $import->plan($rows);
-            $updating ? $this->reportUpdate($plan) : $this->report($plan);
+            $options = [(bool) $this->option('buat-kategori'), (bool) $this->option('buat-tipe'), $this->actor()];
+
+            if ($this->option('perbarui')) {
+                return $this->finishUpdate($reclassification->run($rows, ...$options, dryRun: (bool) $this->option('dry-run')));
+            }
+
+            $plan = $import->plan($rows);
+            $this->report($plan);
 
             if (in_array('error', array_column($plan['rows'], 'status'), true)) {
                 return $this->fails('Ada galat. Tidak ada yang ditulis.');
@@ -53,19 +58,12 @@ class ImporAset extends Command
                 return self::SUCCESS;
             }
 
-            $options = [(bool) $this->option('buat-kategori'), (bool) $this->option('buat-tipe'), $this->actor()];
-            $result = $updating ? $reclassification->commit($rows, ...$options) : $import->commit($rows, ...$options);
+            $result = $import->commit($rows, ...$options);
         } catch (WorkflowException $exception) {
             return $this->fails($exception->getMessage());
         } catch (QueryException) {
             // Pesan aslinya memuat isi CSV, jadi tidak diteruskan ke log.
             return $this->fails('Database menolak impor, mungkin ada perubahan yang bersamaan. Tidak ada yang ditulis. Jalankan --dry-run lagi.');
-        }
-
-        if ($updating) {
-            $this->note("{$result['updated']} aset diperbarui, {$result['catalog_created']} jenis katalog dibuat, {$result['skipped']} dilewati.");
-
-            return self::SUCCESS;
         }
 
         $this->note("{$result['created']} aset dibuat, {$result['catalog_created']} jenis katalog dibuat, {$result['skipped']} dilewati.");
@@ -95,6 +93,30 @@ class ImporAset extends Command
             ." galat, {$plan['items']} jenis katalog baru.");
     }
 
+    /** @param  array<string, mixed>  $report */
+    private function finishUpdate(array $report): int
+    {
+        $this->reportUpdate($report);
+
+        if ($report['refused'] !== null) {
+            return $this->fails($report['refused']);
+        }
+
+        if ($this->option('dry-run')) {
+            if ($report['missing'] !== null) {
+                $this->note("Sebelum eksekusi: {$report['missing']}");
+            }
+
+            $this->note('Pratinjau saja. Tidak ada yang ditulis.');
+
+            return self::SUCCESS;
+        }
+
+        $this->note("{$report['updated']} aset diperbarui, {$report['catalog_created']} jenis katalog dibuat, {$report['skipped']} dilewati.");
+
+        return self::SUCCESS;
+    }
+
     /** @param  array<string, mixed>  $plan */
     private function reportUpdate(array $plan): void
     {
@@ -104,7 +126,7 @@ class ImporAset extends Command
                 'same' => "sudah sesuai | {$row['number']} | {$row['name']}",
                 'skip' => 'dilewati | '.($row['number'] ?? $row['name'])." | {$row['reason']}",
                 default => "GALAT | {$row['name']} | {$row['reason']}",
-            });
+            }.($row['kept'] ? ' | dibiarkan: butuh verifikasi manusia' : ''));
         }
 
         $this->reportMasters($plan, ['categories' => 'Kategori', 'types' => 'Tipe', 'manufacturers' => 'Merek']);
@@ -120,8 +142,9 @@ class ImporAset extends Command
         }
 
         $count = $rows->countBy('status');
-        $this->note('Ringkasan: '.$count->get('update', 0).' diperbarui, '.$count->get('same', 0).' sudah sesuai, '.$count->get('skip', 0).' dilewati, '
-            .$count->get('error', 0)." galat, {$plan['items']} jenis katalog baru, ".count($plan['emptied']).' jenis lama tanpa unit.');
+        $this->note('Ringkasan: '.$plan['updated'].' diperbarui, '.$count->get('same', 0).' sudah sesuai, '.$count->get('skip', 0).' dilewati, '
+            .$count->get('error', 0)." galat, {$plan['catalog_created']} jenis katalog baru, ".count($plan['emptied']).' jenis lama tanpa unit, '
+            .$rows->where('kept', true)->count().' dibiarkan: butuh verifikasi manusia.');
     }
 
     /**

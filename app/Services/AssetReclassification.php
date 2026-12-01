@@ -6,14 +6,14 @@ use App\Enums\BorrowingItemStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Category;
-use App\Support\CsvBerkas;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Mode --perbarui: memindahkan aset hasil impor ke struktur Kategori > Tipe > Pabrikan > Model.
  *
- * Yang diubah hanya jenis katalog dan needs_verification. Aset yang pernah disentuh orang tidak diubah. Atomik.
+ * Yang diubah hanya jenis katalog dan needs_verification (hanya dari tidak menjadi ya). Aset yang pernah disentuh orang tidak diubah. Atomik.
  */
 class AssetReclassification
 {
@@ -21,17 +21,16 @@ class AssetReclassification
 
     /**
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
-     * @return array{rows: list<array<string, mixed>>, categories: list<string>, types: list<string>, manufacturers: list<string>, items: int, emptied: list<string>, warnings: list<string>, kinds: AssetKinds, inherit: array<string, array<string, mixed>>}
+     * @return array{rows: list<array<string, mixed>>, categories: list<string>, types: list<string>, manufacturers: list<string>, warnings: list<string>, kinds: AssetKinds, inherit: array<string, array<string, mixed>>}
      */
-    public function plan(array $rows, bool $lock = false): array
+    private function plan(array $rows): array
     {
         $masters = $this->import->masters();
         $kinds = new AssetKinds($masters['categories']);
         $fileUnits = array_count_values(array_map($this->import->unitKey(...), $rows));
-        $assets = $this->assets($rows, $lock);
+        $assets = $this->assets($rows);
         $facts = $this->facts($assets);
         $inherit = [];
-        $moves = [];
         $plan = [];
 
         foreach ($rows as $row) {
@@ -47,7 +46,7 @@ class AssetReclassification
                 $reason = $kind['error'];
             }
 
-            $entry = ['line' => $row['line'], 'number' => $asset?->inventory_number, 'name' => $kind['name'] ?? $values['tipe'], 'reason' => $reason];
+            $entry = ['line' => $row['line'], 'number' => $asset?->inventory_number, 'name' => $kind['name'] ?? $values['tipe'], 'reason' => $reason, 'kept' => false];
 
             if ($reason !== null) {
                 $plan[] = [...$entry, 'status' => 'error'];
@@ -55,7 +54,10 @@ class AssetReclassification
                 continue;
             }
 
-            $verify = $this->import->needsVerification($values, $kind);
+            $wanted = $this->import->needsVerification($values, $kind);
+            // Hanya boleh naik. Yang sudah perlu verifikasi hanya bisa dilepas petugas lewat Verifikasi.
+            $verify = $wanted || $asset?->needs_verification === true;
+            $entry['kept'] = $verify && ! $wanted;
 
             if ($asset !== null && $asset->catalog_item_id === $kind['id'] && $asset->needs_verification === $verify) {
                 $plan[] = [...$entry, 'status' => 'same'];
@@ -66,7 +68,7 @@ class AssetReclassification
             $skip = $this->skipReason($asset, $kind, $facts);
 
             if ($skip !== null) {
-                $plan[] = [...$entry, 'status' => 'skip', 'reason' => $skip];
+                $plan[] = [...$entry, 'status' => 'skip', 'reason' => $skip, 'kept' => false];
 
                 continue;
             }
@@ -75,13 +77,6 @@ class AssetReclassification
             $old = $asset->catalogItem;
 
             if ($old->id !== $kind['id']) {
-                $moves[$old->id]['out'] = ($moves[$old->id]['out'] ?? 0) + 1;
-                $moves[$old->id]['name'] = $old->name;
-
-                if ($kind['id'] !== null) {
-                    $moves[$kind['id']]['in'] = ($moves[$kind['id']]['in'] ?? 0) + 1;
-                }
-
                 // Barang yang tidak boleh dipinjam tidak menjadi boleh hanya karena jenisnya dirapikan.
                 $inherited = $inherit[$kind['key']] ?? ['is_borrowable' => true, 'borrow_cutoff_time' => null];
                 $inherit[$kind['key']] = [
@@ -98,8 +93,6 @@ class AssetReclassification
             'categories' => $kinds->newCategories(),
             'types' => $kinds->newTypes(),
             'manufacturers' => $kinds->newManufacturers(),
-            'items' => count($kinds->newItems()),
-            'emptied' => $this->emptied($moves),
             'warnings' => $kinds->warnings(),
             'kinds' => $kinds,
             'inherit' => $inherit,
@@ -107,47 +100,93 @@ class AssetReclassification
     }
 
     /**
+     * Satu jalur untuk pratinjau dan sungguhan: semuanya ditulis di dalam transaksi, dihitung dari yang benar-benar tertulis,
+     * lalu dibatalkan bila dry-run. Opsi --buat-* yang kurang hanya menolak eksekusi sungguhan.
+     *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
-     * @return array{updated: int, skipped: int, catalog_created: int}
+     * @return array<string, mixed> isi plan() ditambah hasil penulisan, refused berisi alasan bila ditolak
      */
-    public function commit(array $rows, bool $createMasters, bool $createTypes, string $actor): array
+    public function run(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun): array
     {
-        return DB::transaction(function () use ($rows, $createMasters, $createTypes, $actor): array {
-            $this->import->lock();
+        DB::beginTransaction();
 
-            // Direncanakan ulang dengan aset terkunci, supaya verifikasi yang bersamaan tidak tertimpa.
-            $plan = $this->plan($rows, lock: true);
-            $entries = collect($plan['rows']);
+        try {
+            $report = $this->apply($rows, $createMasters, $createTypes, $actor, $dryRun);
+            $dryRun || $report['refused'] !== null ? DB::rollBack() : DB::commit();
+        } catch (Throwable $exception) {
+            DB::rollBack();
 
-            if ($entries->contains('status', 'error')) {
-                throw new WorkflowException('Masih ada galat, tidak ada yang ditulis.');
-            }
+            throw $exception;
+        }
 
+        return $report;
+    }
+
+    /**
+     * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
+     * @return array<string, mixed>
+     */
+    private function apply(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun): array
+    {
+        $this->import->lock();
+
+        // Aset dikunci, supaya verifikasi yang bersamaan tidak tertimpa.
+        $plan = $this->plan($rows);
+        $entries = collect($plan['rows']);
+        $report = [
+            ...$plan,
+            'refused' => $entries->contains('status', 'error') ? 'Ada galat. Tidak ada yang ditulis.' : null,
+            'missing' => null,
+            'updated' => 0,
+            'skipped' => $entries->where('status', 'skip')->count(),
+            'catalog_created' => 0,
+            'emptied' => [],
+        ];
+
+        if ($report['refused'] !== null) {
+            return $report;
+        }
+
+        try {
             $this->import->requireOptions([...$plan['categories'], ...$plan['manufacturers']], $plan['types'], $createMasters, $createTypes);
+        } catch (WorkflowException $exception) {
+            $report['missing'] = $exception->getMessage();
 
-            $updates = $entries->where('status', 'update');
-            $result = [
-                'updated' => $updates->count(),
-                'skipped' => $entries->where('status', 'skip')->count(),
-                'catalog_created' => $plan['items'],
-            ];
-            $categories = [];
-
-            foreach ($updates as $row) {
-                $category = $categories[$row['category']] ??= Category::query()->firstOrCreate(['name' => $row['category']])->id;
-
-                $row['asset']->forceFill([
-                    'catalog_item_id' => $plan['kinds']->ensure($row['kind']['key'], $category, $plan['inherit'][$row['kind']['key']] ?? []),
-                    'needs_verification' => $row['verify'],
-                ])->save();
+            if (! $dryRun) {
+                return [...$report, 'refused' => $report['missing']];
             }
+        }
 
-            if ($result['updated'] > 0) {
-                $this->audit->record('asset.import_updated', 'assets', null, null, ['actor' => $actor, ...$result]);
+        $categories = [];
+        $left = [];
+
+        foreach ($entries->where('status', 'update') as $row) {
+            $asset = $row['asset'];
+            $old = $asset->catalogItem;
+            $category = $categories[$row['category']] ??= Category::query()->firstOrCreate(['name' => $row['category']])->id;
+
+            $asset->forceFill([
+                'catalog_item_id' => $plan['kinds']->ensure($row['kind']['key'], $category, $plan['inherit'][$row['kind']['key']] ?? []),
+                'needs_verification' => $row['verify'],
+            ])->save();
+            $report['updated']++;
+
+            if ($asset->wasChanged('catalog_item_id')) {
+                $left[$old->id] = "{$old->name} (id {$old->id})";
             }
+        }
 
-            return $result;
-        });
+        $report['catalog_created'] = $plan['kinds']->createdItems();
+        $used = DB::table('assets')->whereIn('catalog_item_id', array_keys($left))->pluck('catalog_item_id', 'catalog_item_id')->all();
+        $report['emptied'] = array_values(array_diff_key($left, $used));
+
+        if ($report['updated'] > 0) {
+            $this->audit->record('asset.import_updated', 'assets', null, null, [
+                'actor' => $actor, 'updated' => $report['updated'], 'skipped' => $report['skipped'], 'catalog_created' => $report['catalog_created'],
+            ]);
+        }
+
+        return $report;
     }
 
     /**
@@ -173,13 +212,12 @@ class AssetReclassification
      * @param  list<array{values: array<string, string>, raw: array<string, string>}>  $rows
      * @return Collection<string, Asset>
      */
-    private function assets(array $rows, bool $lock): Collection
+    private function assets(array $rows): Collection
     {
         $references = array_values(array_unique(array_map(fn (array $row): string => $row['raw']['source_reference'], $rows)));
 
         return Asset::query()->whereIn('source_reference', $references)->whereNotNull('source_unit')
-            ->when($lock, fn ($query) => $query->lockForUpdate())
-            ->with('catalogItem')->orderBy('id')->get()
+            ->with('catalogItem')->orderBy('id')->lockForUpdate()->get()
             ->keyBy(fn (Asset $asset): string => $this->import->key($asset->source_reference, (string) $asset->source_unit));
     }
 
@@ -199,24 +237,5 @@ class AssetReclassification
             'requested' => DB::table('borrowing_items')->whereIn('catalog_item_id', $assets->pluck('catalog_item_id')->unique())
                 ->where('item_status', BorrowingItemStatus::Requested->value)->pluck('catalog_item_id', 'catalog_item_id')->all(),
         ];
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $moves
-     * @return list<string>
-     */
-    private function emptied(array $moves): array
-    {
-        $counts = DB::table('assets')->whereIn('catalog_item_id', array_keys($moves))->groupBy('catalog_item_id')
-            ->selectRaw('catalog_item_id, count(*) AS jumlah')->pluck('jumlah', 'catalog_item_id');
-        $emptied = [];
-
-        foreach ($moves as $id => $move) {
-            if (isset($move['out']) && $counts[$id] - $move['out'] + ($move['in'] ?? 0) === 0) {
-                $emptied[] = CsvBerkas::rapikan($move['name'])." (id {$id})";
-            }
-        }
-
-        return $emptied;
     }
 }

@@ -14,6 +14,7 @@ use App\Models\Manufacturer;
 use App\Models\User;
 use App\Services\AssetRegistry;
 use App\Services\BorrowingWorkflow;
+use App\Support\Kunci;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -309,6 +310,85 @@ it('melewati aset yang pernah disentuh atau tidak layak', function (string $kead
     'arsip' => ['arsip', 'sudah diarsipkan'],
 ]);
 
+it('hanya menaikkan tanda perlu verifikasi', function () {
+    $tetapYa = ($this->lama)(1);
+    $tetapYa->forceFill(['needs_verification' => true])->save();
+    $naik = ($this->lama)(2);
+
+    $baris = [[], ['unit_ke' => '2', 'perlu_verifikasi' => 'ya']];
+    $hasil = ($this->perbarui)($baris);
+
+    expect($hasil['kode'])->toBe(0)
+        ->and($hasil['keluaran'])->toContain('2 diperbarui')->toContain(', 1 dibiarkan: butuh verifikasi manusia.')
+        ->toContain('Baris 2: diperbarui | LAMA-1 | Access Point - EAP110 - TP-Link | perlu verifikasi | dibiarkan: butuh verifikasi manusia')
+        ->and($tetapYa->fresh()->needs_verification)->toBeTrue()
+        ->and($tetapYa->fresh()->catalogItem->name)->toBe('Access Point - EAP110 - TP-Link')
+        ->and($naik->fresh()->needs_verification)->toBeTrue();
+
+    // Bila hanya ini selisihnya: bukan perubahan, bukan galat, tetap dilaporkan.
+    $isi = ($this->isi)();
+    $ulang = ($this->perbarui)($baris);
+    expect($ulang['kode'])->toBe(0)->and(($this->isi)())->toBe($isi)
+        ->and($ulang['keluaran'])->toContain('0 diperbarui, 2 sudah sesuai, 0 dilewati, 0 galat')->toContain(', 1 dibiarkan: butuh verifikasi manusia.');
+});
+
+it('tidak menandai lagi aset yang sudah diverifikasi Toolman', function (string $csv) {
+    $aset = ($this->lama)(1);
+    $aset->forceFill(['needs_verification' => true])->save();
+    app(AssetRegistry::class)->verify($aset, User::factory()->role(RoleName::Toolman)->create(), ConditionStatus::Good);
+
+    $hasil = ($this->perbarui)([['perlu_verifikasi' => $csv]]);
+
+    expect($hasil['kode'])->toBe(0)
+        ->and($hasil['keluaran'])->toContain('Dilewati karena pernah diubah atau diverifikasi petugas: 1')->toContain(', 0 dibiarkan')
+        ->and($aset->fresh())->needs_verification->toBeFalse()->catalog_item_id->toBe($this->jenisLama->id);
+})->with(['ya', 'tidak']);
+
+it('memberi ringkasan dry-run yang sama persis dengan eksekusi sungguhan', function () {
+    $lain = CatalogItem::factory()->create(['name' => 'Jenis campuran']);
+    ($this->lama)(1);
+    ($this->lama)(2, ['inventory_number' => 'LAMA-2'])->forceFill(['needs_verification' => true])->save();
+    ($this->lama)(3, [], $lain);
+    ($this->lama)(4, ['operational_status' => OperationalStatus::Maintenance], $lain);
+    app(AssetRegistry::class)->update(($this->lama)(5, [], $lain), ['notes' => 'x'], User::factory()->role(RoleName::Toolman)->create());
+    $baris = [
+        [], ['unit_ke' => '2', 'model' => 'EAP225'], ['unit_ke' => '3', 'tipe' => 'Switch', 'manufacturer' => '', 'model' => ''],
+        ['unit_ke' => '4'], ['unit_ke' => '5'], ['unit_ke' => '6'],
+    ];
+    $sebelum = ($this->isi)();
+    // Semua kecuali baris penutup yang memang menyebut pratinjau atau selesai.
+    $ringkas = fn (array $hasil): array => array_slice(explode("\n", trim($hasil['keluaran'])), 0, -1);
+
+    $pratinjau = ($this->perbarui)($baris, ['--dry-run' => true]);
+    expect($pratinjau['kode'])->toBe(0)->and(($this->isi)())->toBe($sebelum);
+
+    $sungguhan = ($this->perbarui)($baris);
+
+    expect($sungguhan['kode'])->toBe(0)
+        ->and($ringkas($sungguhan))->toBe($ringkas($pratinjau))
+        ->and($pratinjau['keluaran'])
+        ->toContain('3 diperbarui, 0 sudah sesuai, 3 dilewati, 0 galat, 3 jenis katalog baru, 1 jenis lama tanpa unit, 1 dibiarkan: butuh verifikasi manusia.')
+        ->toContain('Dilewati karena status operasionalnya bukan dari impor: 1')
+        ->toContain('Dilewati karena pernah diubah atau diverifikasi petugas: 1')
+        ->toContain('Dilewati karena belum pernah diimpor: 1')
+        ->toContain('Jenis lama menjadi tanpa unit (tidak dihapus): Access Point lama')
+        ->and($sungguhan['keluaran'])->toContain('3 aset diperbarui, 3 jenis katalog dibuat, 3 dilewati.')
+        ->and(CatalogItem::whereNotNull('type_id')->count())->toBe(3);
+});
+
+it('menyebut opsi yang kurang saat dry-run dan menolaknya saat sungguhan', function () {
+    ($this->lama)(1);
+    $sebelum = ($this->isi)();
+    $tanpa = ['--buat-kategori' => false, '--buat-tipe' => false];
+
+    $pratinjau = ($this->perbarui)([[]], [...$tanpa, '--dry-run' => true]);
+    $sungguhan = ($this->perbarui)([[]], $tanpa);
+
+    expect($pratinjau['kode'])->toBe(0)->and($pratinjau['keluaran'])->toContain('Sebelum eksekusi:')->toContain('--buat-kategori')->toContain('1 diperbarui')
+        ->and($sungguhan['kode'])->toBe(1)->and($sungguhan['keluaran'])->toContain('--buat-kategori')
+        ->and(($this->isi)())->toBe($sebelum);
+});
+
 it('mewariskan larangan pinjam dan batas jam ke jenis baru', function () {
     $this->jenisLama->update(['is_borrowable' => false, 'borrow_cutoff_time' => '13:00']);
     $lain = CatalogItem::factory()->create(['borrow_cutoff_time' => '11:00']);
@@ -360,6 +440,9 @@ it('migrasi aman pada data lama dan pabrikan ganda', function () {
     $katalog = DB::table('catalog_items')->orderBy('id')->get();
     $migrasi->up();
 
+    // Migrasi membawa salinan aturannya sendiri, dan hari ini hasilnya sama dengan aturan aplikasi.
+    expect(file_get_contents(database_path('migrations/2026_12_01_000011_add_asset_types_and_models.php')))->not->toContain('use App\\')
+        ->and(Manufacturer::whereNotNull('name_key')->get()->every(fn (Manufacturer $satu): bool => $satu->name_key === Kunci::dari($satu->name)))->toBeTrue();
     expect(DB::table('manufacturers')->orderBy('id')->pluck('name_key', 'name')->all())
         ->toBe(['TP-Link' => 'tp-link', 'Tp-Link' => null, 'Mikrotik' => 'mikrotik'])
         ->and(DB::table('catalog_items')->orderBy('id')->get()->map(fn ($baris) => (object) collect((array) $baris)->except(['type_id', 'model', 'identity_key'])->all()))
