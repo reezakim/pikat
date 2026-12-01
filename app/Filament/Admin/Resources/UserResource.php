@@ -3,12 +3,14 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Enums\RoleName;
+use App\Filament\Admin\Actions\AccountActions;
 use App\Filament\Admin\Resources\UserResource\Pages\ManageUsers;
 use App\Filament\Admin\Resources\UserResource\Pages\ViewUser;
 use App\Filament\Support\FotoProfil;
 use App\Filament\Support\Jalankan;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AccountHistory;
 use App\Services\AccountManager;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -94,6 +96,7 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => app(AccountHistory::class)->addFlag($query))
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->circular()->imageSize(40)
                     ->state(fn (User $record): string => filament()->getUserAvatarUrl($record)),
@@ -121,9 +124,14 @@ class UserResource extends Resource
 
                         return $user;
                     }),
+                AccountActions::hapus(),
             ])
             ->emptyStateHeading('Tidak ada pengguna')
-            ->emptyStateDescription('Ubah pencarian, atau buat akun siswa lewat tombol di kanan atas.');
+            ->emptyStateDescription(fn (): string => match (true) {
+                (bool) auth()->user()?->hasRole(RoleName::Admin) => 'Ubah pencarian, atau buat akun lewat tombol di kanan atas. Periksa peran sebelum menyimpan.',
+                (bool) auth()->user()?->can('create', User::class) => 'Ubah pencarian, atau buat akun siswa lewat tombol di kanan atas.',
+                default => 'Ubah pencarian.',
+            });
     }
 
     public static function getPages(): array

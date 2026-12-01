@@ -7,6 +7,8 @@ use App\Exceptions\WorkflowException;
 use App\Models\Role;
 use App\Models\User;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -15,9 +17,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use SensitiveParameter;
+use Throwable;
 
-/** Pembuatan dan perubahan akun. Kata sandi dan isi foto tidak pernah masuk audit log. */
+/** Pembuatan, perubahan, dan penghapusan akun. Kata sandi dan isi foto tidak pernah masuk audit log. */
 class AccountManager
 {
     public const AVATAR_DISK = 'local';
@@ -39,7 +43,7 @@ class AccountManager
     /** Yang boleh dikirim Toolman untuk akun siswa. Nama pengguna dan peran tidak termasuk. */
     private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password', 'is_active'];
 
-    public function __construct(private AuditLogger $audit, private ImageProcessor $images) {}
+    public function __construct(private AuditLogger $audit, private ImageProcessor $images, private AccountHistory $history) {}
 
     /** @param  array<string, mixed>  $data */
     public function create(array $data, User $actor): User
@@ -92,6 +96,8 @@ class AccountManager
         $this->requireClass($willBeStudent, array_key_exists('class_name', $data) ? $data['class_name'] : $user->class_name);
 
         return $this->guardNis(fn (): User => DB::transaction(function () use ($user, $data, $actor, $avatar): User {
+            // Akun bisa dihapus Admin lain selagi formulir dibuka. Tanpa kunci, foto barunya tertinggal tanpa pemilik.
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $before = $user->only(self::AUDITED);
             $user->update($data);
             $avatarChanged = $this->replaceAvatar($user, $avatar);
@@ -103,6 +109,50 @@ class AccountManager
 
             return $user;
         }));
+    }
+
+    /** Hapus permanen, hanya untuk akun tanpa riwayat apa pun. */
+    public function delete(User $user, User $actor): void
+    {
+        Gate::forUser($actor)->authorize('offerDelete', $user);
+
+        try {
+            DB::transaction(function () use ($user, $actor): void {
+                // Admin ikut dikunci: dua Admin yang saling menghapus diproses bergantian.
+                // Kunci akun menahan catatan baru yang merujuknya sampai transaksi ini selesai.
+                $locked = User::query()
+                    ->where(fn ($query) => $query->whereKey($user->id)->orWhere('role_id', Role::idFor(RoleName::Admin)))
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+                $account = $locked->get($user->id) ?? throw new WorkflowException('Akun ini sudah dihapus.');
+                $actor = $locked->get($actor->id) ?? throw new AuthorizationException;
+                Gate::forUser($actor)->authorize('offerDelete', $account);
+
+                if ($this->history->exists($account)) {
+                    throw new WorkflowException(AccountHistory::BLOCKED.'.');
+                }
+
+                Gate::forUser($actor)->authorize('delete', $account);
+
+                $before = ['id' => $account->id, 'username' => $account->username, 'role' => $account->role->name->value];
+                $avatar = $account->avatar_path;
+
+                DB::table(config('session.table', 'sessions'))->where('user_id', $account->id)->delete();
+                $account->delete();
+                $this->audit->record('user.deleted', $account, $actor, $before);
+
+                if ($avatar !== null) {
+                    DB::afterCommit(fn () => $this->discardAvatar($avatar));
+                }
+            });
+        } catch (QueryException $exception) {
+            // Jaring pengaman: rujukan yang belum ada di AccountHistory tetap ditahan foreign key.
+            if (in_array((string) $exception->getCode(), ['23001', '23503'], true)) {
+                throw new WorkflowException(AccountHistory::BLOCKED.'.');
+            }
+
+            throw $exception;
+        }
     }
 
     /**
@@ -199,6 +249,18 @@ class AccountManager
             }
 
             throw $exception;
+        }
+    }
+
+    /** Barisnya sudah terhapus, jadi galat berkas hanya dilaporkan. */
+    private function discardAvatar(string $path): void
+    {
+        try {
+            if (! Storage::disk(self::AVATAR_DISK)->delete($path)) {
+                throw new RuntimeException("Foto profil akun terhapus masih tertinggal: {$path}");
+            }
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 

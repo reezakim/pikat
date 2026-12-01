@@ -142,3 +142,11 @@ Keputusan awal proyek dicatat di bawah.
 2026-11-30 | `DatabaseSeeder` dan `DemoAssetSource` tetap ada di image production tetapi menolak berjalan. Berkas CSV-nya tidak ada | Menghapus kelasnya membuat autoload dan perintah rapuh | tidak
 2026-11-30 | `restore.sh` menolak database atau storage/app yang sudah berisi | Tidak menimpa data tanpa persetujuan | tidak
 2026-11-30 | Compose production memaksa APP_ENV=production dan APP_DEBUG=false di atas `.env` | Pengaman data demo tidak boleh bergantung pada ketikan di `.env` | tidak
+
+**P18: hapus akun yang salah dibuat**
+
+2026-12-01 | Hapus permanen hanya untuk akun tanpa rujukan apa pun, selain itu nonaktifkan | Sejalan dengan BR-072. Menggantikan "hapus permanen ditolak policy" khusus untuk akun | tidak
+2026-12-01 | `audit_logs.subject_id` tidak dihitung sebagai riwayat, `audit_logs.user_id` (pelaku) dihitung | Setiap akun punya catatan `user.created`, jadi tidak akan ada akun yang bisa dihapus | ya
+2026-12-01 | Akun yang pernah mengubah profil atau kata sandinya sendiri dianggap punya riwayat | Perubahan itu tercatat atas namanya di audit log | ya
+2026-12-01 | Sesi login akun ikut dihapus | Sesi bukan riwayat dan memuat IP pemilik akun | tidak
+2026-12-01 | Halaman detail tetap hanya untuk siswa. Akun petugas dihapus dari daftar | Tidak ada halaman profil petugas, dan menambahnya di luar tugas | tidak
