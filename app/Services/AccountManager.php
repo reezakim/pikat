@@ -56,7 +56,9 @@ class AccountManager
         $this->requireClass($role === RoleName::Student, $data['class_name'] ?? null);
 
         return $this->guardNis(fn (): User => DB::transaction(function () use ($data, $actor, $avatar): User {
-            $user = User::create($data);
+            // Kata sandinya diketahui petugas, jadi wajib diganti pemiliknya.
+            $user = (new User)->fill($data)->forceFill(['must_change_password' => true]);
+            $user->save();
             $changed = $this->replaceAvatar($user, $avatar);
             $this->audit->record('user.created', $user, $actor, null, [...$user->only(self::AUDITED), 'avatar_changed' => $changed]);
 
@@ -99,6 +101,12 @@ class AccountManager
             // Akun bisa dihapus Admin lain selagi formulir dibuka. Tanpa kunci, foto barunya tertinggal tanpa pemilik.
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $before = $user->only(self::AUDITED);
+
+            // Kata sandi yang dipilih sendiri tidak perlu diganti lagi.
+            if (isset($data['password']) && ! $user->is($actor)) {
+                $user->forceFill(['must_change_password' => true]);
+            }
+
             $user->update($data);
             $avatarChanged = $this->replaceAvatar($user, $avatar);
             $this->audit->record('user.updated', $user, $actor, $before, [
@@ -201,8 +209,12 @@ class AccountManager
             throw new WorkflowException('Kata sandi baru minimal '.self::PASSWORD_MIN.' dan maksimal '.self::PASSWORD_MAX.' karakter.');
         }
 
+        if (hash_equals($current, $new)) {
+            throw new WorkflowException('Kata sandi baru harus berbeda dari kata sandi lama.');
+        }
+
         DB::transaction(function () use ($user, $new, $actor): void {
-            $user->update(['password' => $new]);
+            $user->forceFill(['password' => $new, 'must_change_password' => false])->save();
             $this->audit->record('user.password_changed', $user, $actor);
         });
     }

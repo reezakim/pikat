@@ -43,10 +43,10 @@ class UserPolicy
         return $user->is_active && $user->is($account);
     }
 
-    /** Pemilik, Toolman, Admin, dan Kaprog. */
+    /** Pemilik, Toolman, Admin, dan Kaprog. Petugas yang belum mengganti kata sandi awal hanya melihat fotonya sendiri. */
     public function viewAvatar(User $user, User $account): bool
     {
-        return $user->is_active && ($user->is($account) || $user->isStaff());
+        return $user->is_active && ($user->is($account) || ($user->isStaff() && ! $user->must_change_password));
     }
 
     /** Siapa yang melihat tombol Hapus. Boleh tidaknya menghapus ditentukan delete. */

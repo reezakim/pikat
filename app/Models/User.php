@@ -19,18 +19,19 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     protected $fillable = ['role_id', 'name', 'username', 'password', 'student_number', 'class_name', 'is_active'];
 
-    // avatar_path sengaja tidak fillable: hanya AccountManager yang mengisinya.
+    // avatar_path dan must_change_password sengaja tidak fillable: hanya layanan yang mengisinya.
     protected $hidden = ['password', 'remember_token', 'avatar_path'];
 
     protected $with = ['role'];
 
-    protected $attributes = ['is_active' => true];
+    protected $attributes = ['is_active' => true, 'must_change_password' => false];
 
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
         ];
     }

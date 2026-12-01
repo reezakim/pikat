@@ -32,6 +32,7 @@ abstract class ProfilSaya extends Page
         return Action::make('ubahProfil')
             ->label('Ubah profil')
             ->icon(Heroicon::PencilSquare)
+            ->visible(fn (): bool => ! auth()->user()->must_change_password)
             ->modalHeading('Ubah profil')
             ->modalWidth(Width::Large)
             ->fillForm(fn (): array => auth()->user()->only(['name', 'student_number']))

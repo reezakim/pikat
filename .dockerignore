@@ -6,6 +6,8 @@
 vendor
 node_modules
 backups
+siswa*.csv
+kredensial*.csv
 storage/logs/*
 storage/app/private/*
 storage/app/public/*

@@ -26,6 +26,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /backups
+/siswa*.csv
+/kredensial*.csv
 /public/js/filament
 /public/css/filament
 /public/fonts/filament

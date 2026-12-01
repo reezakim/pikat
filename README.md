@@ -24,7 +24,7 @@ Aturan yang dijaga di server, bukan hanya di tampilan:
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
 - Serah-terima, pengembalian, sanksi, dan perubahan akun tercatat di log audit.
 
-Belum tersedia: stok berbasis jumlah, barang habis pakai, paket, import CSV, ekspor laporan, notifikasi, dan QR.
+Belum tersedia: stok berbasis jumlah, barang habis pakai, paket, import CSV aset, ekspor laporan, notifikasi, dan QR.
 
 ## Stack
 
@@ -95,6 +95,17 @@ Tanpa `COMPOSE_PROJECT_NAME` dan `COMPOSE_FILE` di `.env`, tulis lengkap: `docke
 
 **Cloudflare Tunnel.** Arahkan `cloudflared` di server yang sama ke `http://127.0.0.1:8081` (`APP_PORT`) dan jangan membuka port itu ke jaringan. Susunan ini belum diuji dengan tunnel sungguhan. Setelah tersambung, pastikan halaman login tidak memuat alamat `http://`.
 
+### Impor akun siswa
+
+Periksa dulu tanpa menulis apa pun, lalu impor. Kata sandi awal hanya dicetak sekali, ke `kredensial.csv`:
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:impor-siswa - --dry-run < siswa.csv
+docker compose exec -T -u www-data app php artisan pikat:impor-siswa - < siswa.csv > kredensial.csv
+```
+
+Siswa wajib mengganti kata sandi saat pertama masuk. Hapus kedua berkas setelah selesai. Panduan: [docs/IMPOR-SISWA.md](docs/IMPOR-SISWA.md).
+
 ### Cadangan dan pemulihan
 
 | | Linux | Windows |
@@ -120,7 +131,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup` dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts` | Konfigurasi container, cadangan, dan pemulihan |
 | `tests/Feature` | Tes Pest |
@@ -128,7 +139,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 
 ## Catatan keamanan
 
-- Jangan commit `.env`, cadangan (`backups/`), atau berkas unggahan (`storage/app`). Cadangan memuat hash kata sandi dan foto siswa.
+- Jangan commit `.env`, CSV siswa, kredensial, cadangan (`backups/`), atau berkas unggahan (`storage/app`). Cadangan memuat hash kata sandi dan foto siswa.
 - Pakai `APP_KEY` dan `DB_PASSWORD` baru untuk setiap instalasi.
 - Foto profil disimpan di disk privat dan hanya dibuka lewat rute berotorisasi. Foto barang bersifat publik, jadi jangan mengunggah foto yang memuat orang.
 - Katalog menampilkan nama, kelas, dan tenggat peminjam ke siswa lain. Matikan dengan `PIKAT_SHOW_BORROWER=false`.

@@ -1,4 +1,13 @@
 <x-filament-panels::page>
+    @if ($akun->must_change_password)
+        <div class="pikat-spanduk is-menunggu" role="alert">
+            <div>
+                <strong>Ganti kata sandi dulu</strong>
+                <p>Kata sandi ini dibuat petugas. Tekan Ganti kata sandi di halaman ini. Menu lain terbuka setelah diganti.</p>
+            </div>
+        </div>
+    @endif
+
     <article class="pikat-pinjaman">
         <div class="pikat-orang">
             <img class="pikat-foto is-besar" src="{{ filament()->getUserAvatarUrl($akun) }}" alt="Foto {{ $akun->name }}">

@@ -150,3 +150,16 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Akun yang pernah mengubah profil atau kata sandinya sendiri dianggap punya riwayat | Perubahan itu tercatat atas namanya di audit log | ya
 2026-12-01 | Sesi login akun ikut dihapus | Sesi bukan riwayat dan memuat IP pemilik akun | tidak
 2026-12-01 | Halaman detail tetap hanya untuk siswa. Akun petugas dihapus dari daftar | Tidak ada halaman profil petugas, dan menambahnya di luar tugas | tidak
+
+**P16: impor siswa dan wajib ganti kata sandi**
+
+2026-12-01 | NIS sama dan nama sama berarti "sudah ada". NIS sama tetapi nama berbeda berarti galat | Membedakan impor ulang dari NIS ganda tanpa menebak | ya
+2026-12-01 | Tanpa NIS, akun dikenali dari nama dan kelas. Baris senama dan sekelas tanpa NIS ditolak | Tidak bisa dibedakan antara orang lain dan baris ganda | ya
+2026-12-01 | Baris ber-NIS ditolak bila ada akun senama dan sekelas tanpa NIS | Mencegah akun kedua untuk orang yang sama | ya
+2026-12-01 | Kolom CSV di luar nama_lengkap, kelas, dan nis ditolak | Tidak menebak maksud kolom | tidak
+2026-12-01 | Kata sandi baru harus berbeda dari yang lama, untuk semua akun | Tanpa itu kewajiban ganti bisa dilewati dengan kata sandi yang sama | tidak
+2026-12-01 | Admin yang menyetel kata sandinya sendiri lewat menu Pengguna tidak ditandai wajib ganti | Kata sandinya sudah pilihannya sendiri | ya
+2026-12-01 | Selama wajib ganti, "Ubah profil" disembunyikan dan petugas hanya bisa membuka fotonya sendiri | Kata sandi awal diketahui orang lain | tidak
+2026-12-01 | Audit impor hanya satu baris: jumlah dibuat, jumlah dilewati, dan pelaku konsol. Impor tanpa akun baru tidak dicatat | Bunyi tugas, dan tidak ada yang berubah | tidak
+2026-12-01 | Nama atau kelas yang diawali tanda rumus diberi petik di CSV kredensial saja | Mencegah Excel menjalankannya. Data di database tidak diubah | tidak
+2026-12-01 | Penahanan permintaan Livewire bergantung pada proses PHP yang baru di tiap permintaan (Apache mod_php). Uji ulang sebelum memakai Octane atau sejenisnya | Livewire 4.4 melewati middleware bila rutenya sama dengan yang terakhir diperiksa di proses itu | tidak
