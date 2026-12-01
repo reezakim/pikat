@@ -189,7 +189,3 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | HTTP polos di LAN sekolah dipakai sebagai keputusan sadar pemilik, hanya lewat `.env`. Bawaan production tetap HTTPS | Diakses lewat alamat IP di jaringan sekolah tanpa domain dan sertifikat. Risiko yang diterima: kata sandi, cookie sesi, dan data siswa bisa disadap di jaringan bersama. **Tinjau ulang** bila dibuka dari luar sekolah, jaringan dipakai bersama tamu, akun dipakai rutin dalam jumlah besar, ada dugaan penyalahgunaan akun, atau domain tersedia | ya: lengkapi alasan dan tanggal tinjau ulang
 2026-12-01 | Tidak ada `forceScheme` atau HSTS. Skema URL mengikuti permintaan dan proxy tepercaya, bukan `APP_URL` | Pemeriksaan tidak menemukan yang memaksa HTTPS, jadi kode aplikasi tidak diubah | tidak
 2026-12-01 | Mode LAN mengosongkan `TRUSTED_PROXIES` | Tanpa proxy, header yang dipercaya hanya membuka pemalsuan IP untuk melewati batas login | tidak
-
-**P20: reset bersih**
-
-2026-12-01 | `pikat:reset-bersih` menghapus permanen data operasional, termasuk transaksi dan audit log, dan menyisakan akun Admin. Lokasi, merek, dan foto barang ikut kelompok aset. Ditolak bila tidak ada Admin aktif atau bila CASCADE menjalar ke tabel yang dipertahankan | Permintaan pemilik untuk memulai dari nol. Pengecualian sadar dari BR-071, BR-072, dan ERD (histori tidak dihapus), dijaga konfirmasi host dan anjuran cadangan | ya

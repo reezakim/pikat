@@ -16,12 +16,17 @@ class Asset extends Model
 {
     use HasFactory;
 
+    public const MARK_VERIFY = 'Perlu verifikasi';
+
+    public const MARK_FIXED = 'Penempatan tetap';
+
     protected $fillable = [
         'catalog_item_id', 'location_id', 'inventory_number', 'serial_number', 'condition_status',
         'operational_status', 'notes', 'acquired_at', 'acquired_period', 'source_reference', 'is_active',
     ];
 
-    protected $attributes = ['is_active' => true];
+    // needs_verification dan source_unit sengaja tidak fillable: hanya layanan yang mengisinya.
+    protected $attributes = ['is_active' => true, 'needs_verification' => false];
 
     protected function casts(): array
     {
@@ -30,6 +35,7 @@ class Asset extends Model
             'operational_status' => OperationalStatus::class,
             'acquired_at' => 'date',
             'is_active' => 'boolean',
+            'needs_verification' => 'boolean',
         ];
     }
 
@@ -76,9 +82,19 @@ class Asset extends Model
     protected function allocatable(Builder $query): void
     {
         $query->where('assets.is_active', true)
+            ->where('needs_verification', false)
             ->where('operational_status', OperationalStatus::Ready)
             ->whereIn('condition_status', [ConditionStatus::Good, ConditionStatus::Fair])
             ->whereDoesntHave('activeAllocations');
+    }
+
+    /** Unit yang ikut dihitung di katalog siswa. Yang perlu verifikasi dan yang terpasang tetap tidak. */
+    #[Scope]
+    protected function shownToStudents(Builder $query): void
+    {
+        $query->where('assets.is_active', true)
+            ->where('needs_verification', false)
+            ->where('operational_status', '!=', OperationalStatus::PermanentPlacement);
     }
 
     public function hasActiveAllocation(): bool
@@ -86,6 +102,15 @@ class Asset extends Model
         return $this->relationLoaded('activeAllocations')
             ? $this->activeAllocations->isNotEmpty()
             : $this->activeAllocations()->exists();
+    }
+
+    /** @return list<string> lencana di menu Aset */
+    public function markers(): array
+    {
+        return [
+            ...($this->needs_verification ? [self::MARK_VERIFY] : []),
+            ...($this->operational_status === OperationalStatus::PermanentPlacement ? [self::MARK_FIXED] : []),
+        ];
     }
 
     /** Alasan unit tidak bisa dialokasikan, atau null bila layak. */
@@ -100,6 +125,11 @@ class Asset extends Model
     {
         if (! $this->is_active) {
             return 'Unit ini sudah diarsipkan.';
+        }
+
+        // Mengalahkan status operasional apa pun.
+        if ($this->needs_verification) {
+            return 'Unit ini perlu diverifikasi Toolman dulu sebelum bisa dipinjam.';
         }
 
         if ($this->operational_status === OperationalStatus::PermanentPlacement) {

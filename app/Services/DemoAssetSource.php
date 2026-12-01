@@ -81,7 +81,7 @@ class DemoAssetSource
                     'source_reference' => $row['source_reference'],
                     'notes' => $row['notes'],
                     'is_active' => true,
-                ]);
+                ])->forceFill(['needs_verification' => false, 'source_unit' => null])->save();
             }
 
             return count($rows);

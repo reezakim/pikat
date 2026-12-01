@@ -91,7 +91,7 @@
                         @endif
                     </div>
                     @if ($item->available_count === 0)
-                        <p class="pikat-kecil">Semua unit sedang dipakai, terpasang tetap, atau belum layak dipinjam.</p>
+                        <p class="pikat-kecil">Semua unit sedang dipakai atau belum layak dipinjam.</p>
                     @endif
                 </li>
             @endforeach

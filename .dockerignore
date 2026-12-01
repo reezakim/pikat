@@ -9,6 +9,7 @@ backups
 siswa*.csv
 kredensial*.csv
 stok*.csv
+aset*.csv
 storage/logs/*
 storage/app/private/*
 storage/app/public/*

@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
+use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
 use App\Filament\Support\Jalankan;
@@ -30,6 +31,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Grouping\Group;
@@ -115,6 +117,10 @@ class AssetResource extends Resource
                     ->extraAttributes(['class' => 'pikat-nomor']),
                 TextColumn::make('catalogItem.name')->label('Barang')->searchable()->wrap()
                     ->description(fn (Asset $record): string => 'Lokasi: '.$pohon->nama($record->location_id)),
+                TextColumn::make('penanda')->label('Penanda')->badge()->placeholder('-')
+                    ->state(fn (Asset $record): array => $record->markers())
+                    ->color(fn (string $state): string => $state === Asset::MARK_VERIFY ? 'warning' : 'gray')
+                    ->icon(fn (string $state): Heroicon => $state === Asset::MARK_VERIFY ? Heroicon::ExclamationTriangle : Heroicon::MapPin),
                 TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
                 TextColumn::make('condition_status')->label('Kondisi')->badge(),
                 TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()
@@ -124,8 +130,13 @@ class AssetResource extends Resource
             ->filters([
                 SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
                 SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
-                SelectFilter::make('catalog_item_id')->label('Barang')->relationship('catalogItem', 'name'),
+                // Dicari, supaya ratusan jenis barang tidak dimuat sebagai pilihan.
+                SelectFilter::make('catalog_item_id')->label('Barang')->relationship('catalogItem', 'name')->searchable(),
                 SelectFilter::make('location_id')->label('Lokasi')->relationship('location', 'name'),
+                Filter::make('perlu_verifikasi')->label(Asset::MARK_VERIFY)->toggle()
+                    ->query(fn (Builder $query) => $query->where('needs_verification', true)),
+                Filter::make('penempatan_tetap')->label(Asset::MARK_FIXED)->toggle()
+                    ->query(fn (Builder $query) => $query->where('operational_status', OperationalStatus::PermanentPlacement)),
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
             ->groups([
@@ -138,7 +149,11 @@ class AssetResource extends Resource
                     ->orderQueryUsing(fn (Builder $query, string $direction): Builder => self::urutKategori($query, $direction)),
             ])
             ->defaultSort('inventory_number')
+            // Tanpa pilihan "semua": aset bisa ribuan.
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
             ->recordActions([
+                AssetActions::verifikasi(),
                 Action::make('detail')->label('Detail')->icon(Heroicon::OutlinedEye)
                     ->visible(fn (Asset $record): bool => auth()->user()->can('view', $record))
                     ->modalHeading(fn (Asset $record): string => $record->inventory_number)

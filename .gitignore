@@ -29,6 +29,7 @@ Thumbs.db
 /siswa*.csv
 /kredensial*.csv
 /stok*.csv
+/aset*.csv
 /public/js/filament
 /public/css/filament
 /public/fonts/filament

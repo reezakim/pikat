@@ -115,7 +115,11 @@ class CatalogItem extends Model
         $query->where('is_active', true)
             ->where('is_borrowable', true)
             ->where('is_consumable', false)
-            ->where('tracking_mode', TrackingMode::Individual);
+            ->where('tracking_mode', TrackingMode::Individual)
+            // Jenis yang semua unitnya tersembunyi ikut tersembunyi. Jenis yang belum punya unit tetap tampil.
+            ->where(fn (Builder $query) => $query
+                ->whereDoesntHave('assets', fn (Builder $assets) => $assets->where('assets.is_active', true))
+                ->orWhereHas('assets', fn (Builder $assets) => $assets->shownToStudents()));
     }
 
     /** Barang di tab Minta. */
@@ -152,7 +156,7 @@ class CatalogItem extends Model
     protected function withCardCounts(Builder $query): void
     {
         $query->withAvailableCount()->withCount([
-            'assets as total_count' => fn (Builder $assets) => $assets->where('assets.is_active', true),
+            'assets as total_count' => fn (Builder $assets) => $assets->shownToStudents(),
             'borrowingItems as issued_count' => fn (Builder $items) => $items->where('item_status', BorrowingItemStatus::Issued),
         ]);
     }

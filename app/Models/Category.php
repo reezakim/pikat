@@ -11,7 +11,7 @@ class Category extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['parent_id', 'name', 'description', 'is_active'];
+    protected $fillable = ['parent_id', 'name', 'code', 'description', 'is_active'];
 
     protected $attributes = ['is_active' => true];
 

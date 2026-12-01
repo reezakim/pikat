@@ -4,6 +4,9 @@
     <dl class="pikat-ringkasan">
         <div><dt>Barang</dt><dd>{{ $aset->catalogItem->name }}</dd></div>
         <div><dt>Kondisi</dt><dd>{{ $aset->condition_status->getLabel() }}</dd></div>
+        @if ($aset->needs_verification)
+            <div><dt>Verifikasi</dt><dd class="pikat-bahaya">Perlu verifikasi. Belum bisa dipinjam.</dd></div>
+        @endif
         <div><dt>Status</dt><dd>{{ $aset->operational_status->getLabel() }}</dd></div>
         <div><dt>Peminjam sekarang</dt><dd>{{ $peminjam ? $peminjam->name.($peminjam->class_name ? ', '.$peminjam->class_name : '') : 'Tidak ada' }}</dd></div>
         <div>

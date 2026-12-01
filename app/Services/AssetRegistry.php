@@ -18,6 +18,8 @@ class AssetRegistry
 {
     private const PROTECTED_FIELDS = ['catalog_item_id', 'condition_status', 'operational_status', 'is_active'];
 
+    public const VERIFIED_CONDITIONS = [ConditionStatus::Good, ConditionStatus::Fair, ConditionStatus::Damaged];
+
     public function __construct(private AuditLogger $audit, private PhotoManager $photos, private FollowUps $followUps) {}
 
     /** @param  array<string, mixed>  $data */
@@ -84,6 +86,56 @@ class AssetRegistry
 
             return $asset->refresh();
         });
+    }
+
+    /** Kondisi sudah dipastikan secara fisik. Catatan lama tidak pernah dihapus, catatan baru ditambahkan di bawahnya. */
+    public function verify(Asset $asset, User $actor, ConditionStatus $condition, ?string $note = null): Asset
+    {
+        Gate::forUser($actor)->authorize('update', $asset);
+
+        if (! in_array($condition, self::VERIFIED_CONDITIONS, true)) {
+            throw new WorkflowException('Pilih kondisi Baik, Kurang baik, atau Rusak berat.');
+        }
+
+        $note = trim((string) $note);
+
+        return DB::transaction(function () use ($asset, $actor, $condition, $note): Asset {
+            $asset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
+
+            if (! $asset->needs_verification) {
+                throw new WorkflowException('Aset ini sudah diverifikasi.');
+            }
+
+            $before = $this->verificationState($asset);
+            // "Tersedia" mensyaratkan kondisi layak. Status lain dibiarkan.
+            $status = $condition === ConditionStatus::Damaged && $asset->operational_status === OperationalStatus::Ready
+                ? OperationalStatus::Unusable
+                : $asset->operational_status;
+
+            $asset->forceFill([
+                'needs_verification' => false,
+                'condition_status' => $condition,
+                'operational_status' => $status,
+                'notes' => $note === '' ? $asset->notes : ltrim($asset->notes."\nVerifikasi: ".$note, "\n"),
+            ])->save();
+
+            $this->audit->record('asset.verified', $asset, $actor, $before, [
+                ...$this->verificationState($asset),
+                'note' => $note === '' ? null : $note,
+            ]);
+
+            return $asset;
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function verificationState(Asset $asset): array
+    {
+        return [
+            'needs_verification' => $asset->needs_verification,
+            'condition_status' => $asset->condition_status->value,
+            'operational_status' => $asset->operational_status->value,
+        ];
     }
 
     /** Satu jenis barang berada di satu mode saja: habis pakai memakai stok, bukan unit. */

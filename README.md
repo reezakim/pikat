@@ -25,7 +25,7 @@ Aturan yang dijaga di server, bukan hanya di tampilan:
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
 - Serah-terima, pengembalian, sanksi, dan perubahan akun tercatat di log audit.
 
-Belum tersedia: barang pinjaman berbasis jumlah, paket, import CSV aset, ekspor laporan, notifikasi, dan QR.
+Belum tersedia: barang pinjaman berbasis jumlah, paket, ekspor laporan, notifikasi, dan QR.
 
 ## Stack
 
@@ -113,6 +113,17 @@ docker compose exec -T -u www-data app php artisan pikat:impor-siswa - < siswa.c
 
 Siswa wajib mengganti kata sandi saat pertama masuk. Hapus kedua berkas setelah selesai. Panduan: [docs/IMPOR-SISWA.md](docs/IMPOR-SISWA.md).
 
+### Impor aset
+
+Kolomnya sama dengan `docs/seed/demo_assets.csv`, ditambah `perlu_verifikasi` (ya/tidak) dan `unit_ke`. `serial_number` harus kosong. `inventory_number` kosong dibuatkan nomor `PIKAT-<KODE>-<urut>`. Atur kodenya di menu Kategori sebelum impor bila tidak ingin ditentukan otomatis.
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:impor-aset - --dry-run < aset.csv
+docker compose exec -T -u www-data app php artisan pikat:impor-aset - --buat-kategori < aset.csv
+```
+
+Dry-run menampilkan nomor, kode, dan daftar kategori, lokasi, dan merek yang akan dibuat. Tanpa `--buat-kategori`, impor ditolak bila ada yang belum ada. Satu galat membatalkan semuanya, dan tiap `source_reference` + `unit_ke` hanya dibuat sekali. Bila sudah ada transaksi, cadangkan dulu lalu tambahkan `--yakin`. Unit yang perlu verifikasi tidak bisa dipinjam sampai Toolman menekan Verifikasi.
+
 ### Impor stok barang habis pakai
 
 Kolom: `nama, merek, spesifikasi, banyak, satuan, keterangan_kemasan, tahun, kategori, lokasi, source_reference`. Semua judul wajib ada. Merek, spesifikasi, keterangan kemasan, tahun, dan lokasi boleh kosong. Kategori, merek, dan lokasi harus sudah ada di menu Data, dengan lokasi ditulis lengkap (`Induk > Anak`).
@@ -149,7 +160,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:demo-reset`, dan `pikat:reset-bersih` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts` | Konfigurasi container, cadangan, dan pemulihan |
 | `tests/Feature` | Tes Pest |
