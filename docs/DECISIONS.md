@@ -189,3 +189,15 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | HTTP polos di LAN sekolah dipakai sebagai keputusan sadar pemilik, hanya lewat `.env`. Bawaan production tetap HTTPS | Diakses lewat alamat IP di jaringan sekolah tanpa domain dan sertifikat. Risiko yang diterima: kata sandi, cookie sesi, dan data siswa bisa disadap di jaringan bersama. **Tinjau ulang** bila dibuka dari luar sekolah, jaringan dipakai bersama tamu, akun dipakai rutin dalam jumlah besar, ada dugaan penyalahgunaan akun, atau domain tersedia | ya: lengkapi alasan dan tanggal tinjau ulang
 2026-12-01 | Tidak ada `forceScheme` atau HSTS. Skema URL mengikuti permintaan dan proxy tepercaya, bukan `APP_URL` | Pemeriksaan tidak menemukan yang memaksa HTTPS, jadi kode aplikasi tidak diubah | tidak
 2026-12-01 | Mode LAN mengosongkan `TRUSTED_PROXIES` | Tanpa proxy, header yang dipercaya hanya membuka pemalsuan IP untuk melewati batas login | tidak
+
+**P21: filter dan urutan kelas di menu Pengguna**
+
+2026-12-01 | `class_name` tetap sumber dan tidak diubah. `tingkat`, `jurusan`, dan `rombel` hanya hasil bacanya, diisi di model `User` setiap `class_name` berubah | Satu tempat untuk formulir, impor, dan seeder. Ejaan sumber tidak boleh dinormalkan diam-diam, dan impor mengenali siswa tanpa NIS dari ejaan itu | tidak
+2026-12-01 | Formulir tetap memakai satu isian Kelas dengan keterangan hasil baca, bukan tiga isian | Tiga isian bisa berbeda dari `class_name` | ya
+2026-12-01 | Terbaca bila ada tingkat dan jurusan, rombel boleh kosong. Selain itu ketiganya null dan ditandai "Kelas belum rapi" | Tidak menebak. Akibatnya "XII" saja dan "XI 1" belum rapi | ya
+2026-12-01 | Angka romawi wajib diikuti pemisah, dan rombel romawi (I, II) tidak dibaca | "XIPA 1" bisa X IPA atau XI PA, "TKJ I" bisa huruf I atau angka 1 | tidak
+2026-12-01 | Migrasi memakai `App\Support\Kelas`, tidak menyalin aturannya | Data lama dan baru harus dibaca dengan aturan yang sama | tidak
+2026-12-01 | Urutan peran: Siswa, Toolman, Kaprog, Admin. Kelas belum rapi selalu di akhir | Sama dengan urutan tab | ya
+2026-12-01 | Tab peran hanya untuk Admin, dan filter Peran lama dihapus | Petugas lain hanya melihat siswa, dan tab sudah menggantikan filternya | tidak
+2026-12-01 | Jurusan dan rombel di filter hanya yang ada di data | Tidak menampilkan kelas karangan | tidak
+2026-12-01 | Mencari X, XI, XII, 10, 11, atau 12 menemukan tingkatnya untuk kelas yang terbaca | "XI" tidak boleh ikut menemukan XII | tidak

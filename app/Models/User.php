@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Enums\RoleName;
+use App\Support\Kelas;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,14 +19,30 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    private const OTHER_ACTIVE_FLAG = 'has_other_active_peer';
+
     protected $fillable = ['role_id', 'name', 'username', 'password', 'student_number', 'class_name', 'is_active'];
 
     // avatar_path dan must_change_password sengaja tidak fillable: hanya layanan yang mengisinya.
+    // tingkat, jurusan, dan rombel juga tidak: selalu hasil baca class_name.
     protected $hidden = ['password', 'remember_token', 'avatar_path'];
 
     protected $with = ['role'];
 
     protected $attributes = ['is_active' => true, 'must_change_password' => false];
+
+    /** Satu tempat untuk formulir, impor, dan seeder, supaya kolom turunan tidak pernah berbeda dari class_name. */
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ($user->isDirty('class_name')) {
+                $kelas = Kelas::baca($user->class_name);
+                $user->tingkat = $kelas?->tingkat;
+                $user->jurusan = $kelas?->jurusan;
+                $user->rombel = $kelas?->rombel;
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -33,6 +51,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
+            'tingkat' => 'integer',
         ];
     }
 
@@ -49,6 +68,82 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function sanctions(): HasMany
     {
         return $this->hasMany(BorrowingSanction::class);
+    }
+
+    /** Siswa yang kelasnya kosong atau tidak bisa dibaca. */
+    public function hasUntidyClass(): bool
+    {
+        return $this->isStudent() && $this->tingkat === null;
+    }
+
+    /** @param  Builder<User>  $query */
+    public function scopeUntidyClass(Builder $query): void
+    {
+        $query->whereNull('users.tingkat')->whereRelation('role', 'name', RoleName::Student->value);
+    }
+
+    /** @param  Builder<User>  $query */
+    public function scopeOrderByRole(Builder $query): void
+    {
+        $cases = '';
+        $names = [];
+
+        foreach (RoleName::displayOrder() as $position => $role) {
+            $cases .= " WHEN ? THEN {$position}";
+            $names[] = $role->value;
+        }
+
+        $query->orderByRaw("(SELECT CASE roles.name{$cases} END FROM roles WHERE roles.id = users.role_id)", $names);
+    }
+
+    /**
+     * 10, 11, 12, lalu jurusan dan rombel (TKJ 2 sebelum TKJ 10). Kelas yang belum rapi selalu di akhir.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeOrderByClass(Builder $query, string $direction = 'asc'): void
+    {
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+
+        // Ejaan hanya mengurutkan kelas yang belum rapi. "xi tkj 1" dan "XI TKJ 1" adalah kelas yang sama.
+        $untidy = 'CASE WHEN users.tingkat IS NULL THEN users.class_name END';
+
+        foreach (['users.tingkat', 'users.jurusan', 'length(users.rombel)', 'users.rombel', $untidy] as $expression) {
+            $query->orderByRaw("{$expression} {$direction} NULLS LAST");
+        }
+    }
+
+    /**
+     * Satu kata pencarian. XI dan 11 berarti tingkat yang sama, dan XI tidak ikut menemukan XII.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeClassMatches(Builder $query, string $word): void
+    {
+        $like = '%'.addcslashes($word, '%_\\').'%';
+        $grade = Kelas::tingkat($word);
+
+        $query->where(fn (Builder $query) => $grade === null
+            ? $query->where('users.class_name', 'ilike', $like)
+            : $query->where('users.tingkat', $grade)
+                ->orWhere(fn (Builder $query) => $query->whereNull('users.tingkat')->where('users.class_name', 'ilike', $like)));
+    }
+
+    /**
+     * Untuk daftar: tombol Hapus tidak menambah kueri per akun Admin. Dipakai setelah select users.*.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithOtherActivePeerFlag(Builder $query): void
+    {
+        $query->selectRaw('EXISTS (SELECT 1 FROM users AS lain WHERE lain.id <> users.id AND lain.role_id = users.role_id AND lain.is_active) AS '.self::OTHER_ACTIVE_FLAG);
+    }
+
+    /** Masih ada akun aktif lain dengan peran yang sama. */
+    public function hasOtherActivePeer(): bool
+    {
+        return (bool) ($this->getAttributes()[self::OTHER_ACTIVE_FLAG]
+            ?? self::query()->whereKeyNot($this->getKey())->where('role_id', $this->role_id)->where('is_active', true)->exists());
     }
 
     public function hasRole(RoleName ...$roles): bool

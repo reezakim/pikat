@@ -21,6 +21,7 @@ nama_lengkap,kelas,nis
 - Pemisah koma atau titik koma dikenali otomatis. Nama yang memuat pemisah harus diapit tanda kutip ganda.
 - Baris kosong dilewati. Kolom lain, misalnya nomor urut, harus dihapus.
 - Yang dirapikan hanya spasi di ujung dan spasi ganda. Huruf besar/kecil dan ejaan disimpan apa adanya.
+- **Tulis kelas seperti `XI TKJ 1`** (atau `11 TKJ 1`), supaya masuk filter dan urutan kelas di menu Pengguna. Kelas yang tidak terbaca tetap diimpor, lalu ditandai "Kelas belum rapi".
 - **Kelas harus seragam.** Dua ejaan untuk kelas yang sama menjadi dua kelas berbeda. Pakai ejaan yang sudah ada di menu Pengguna.
 
 **Isi NIS bila ada.** Nama pengguna siswa adalah NIS-nya. Tanpa NIS, nama pengguna dibuat dari nama, dan siswa hanya dikenali dari nama dan kelas: bila salah satunya berubah di aplikasi, impor ulang akan membuat akun kedua.

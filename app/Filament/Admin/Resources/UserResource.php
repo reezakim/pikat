@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\RoleName;
 use App\Filament\Admin\Actions\AccountActions;
+use App\Filament\Admin\Filters\ClassFilters;
 use App\Filament\Admin\Resources\UserResource\Pages\ManageUsers;
 use App\Filament\Admin\Resources\UserResource\Pages\ViewUser;
 use App\Filament\Support\FotoProfil;
@@ -12,6 +13,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\AccountHistory;
 use App\Services\AccountManager;
+use App\Support\Kelas;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -25,7 +27,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +36,8 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
+    public const BELUM_RAPI = 'Kelas belum rapi';
+
     protected static ?string $model = User::class;
 
     protected static ?string $slug = 'pengguna';
@@ -85,6 +89,8 @@ class UserResource extends Resource
             TextInput::make('class_name')->label('Kelas')->maxLength(50)
                 ->required(fn (Get $get): bool => (int) $get('role_id') === Role::idFor(RoleName::Student))
                 ->validationMessages(['required' => AccountManager::CLASS_REQUIRED])
+                ->live(onBlur: true)
+                ->helperText(fn (?string $state): string => self::bacaanKelas($state))
                 // Memakai kelas yang sudah ada supaya satu kelas tidak ditulis dengan beberapa ejaan.
                 ->datalist(fn (): array => User::query()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all()),
             FotoProfil::isian(),
@@ -96,23 +102,30 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => app(AccountHistory::class)->addFlag($query))
+            ->modifyQueryUsing(fn (Builder $query): Builder => app(AccountHistory::class)->addFlag($query)->withOtherActivePeerFlag())
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->circular()->imageSize(40)
                     ->state(fn (User $record): string => filament()->getUserAvatarUrl($record)),
                 TextColumn::make('name')->label('Nama')->searchable()->sortable(),
-                TextColumn::make('username')->label('Nama pengguna')->searchable(),
+                TextColumn::make('username')->label('Nama pengguna')->searchable(['username', 'student_number'])
+                    ->description(fn (User $record): ?string => filled($record->student_number) && $record->student_number !== $record->username
+                        ? "NIS {$record->student_number}"
+                        : null),
                 TextColumn::make('role.name')->label('Peran'),
-                TextColumn::make('class_name')->label('Kelas')->placeholder('-')->searchable(),
+                TextColumn::make('class_name')->label('Kelas')->placeholder('-')
+                    ->searchable(query: fn (Builder $query, string $search) => $query->classMatches($search))
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderByClass($direction))
+                    ->description(fn (User $record): ?string => $record->hasUntidyClass() ? self::BELUM_RAPI : null),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
                 TextColumn::make('last_login_at')->label('Terakhir masuk')->dateTime('j M Y H.i')->placeholder('Belum pernah'),
             ])
             ->filters([
-                SelectFilter::make('role_id')->label('Peran')
-                    ->options(fn () => Role::all()->mapWithKeys(fn (Role $role) => [$role->id => $role->name->getLabel()])->all()),
+                ...ClassFilters::semua(),
                 TernaryFilter::make('is_active')->label('Aktif'),
-            ])
-            ->defaultSort('name')
+            ], layout: FiltersLayout::AboveContent)
+            // Satu klik langsung menyaring, tanpa tombol Terapkan.
+            ->deferFilters(false)
+            ->defaultSort(fn (Builder $query): Builder => $query->orderByRole()->orderByClass()->orderBy('users.name'))
             ->recordActions([
                 Action::make('profil')->label('Profil')->icon(Heroicon::OutlinedIdentification)
                     ->visible(fn (User $record): bool => $record->isStudent() && auth()->user()->can('view', $record))
@@ -132,6 +145,17 @@ class UserResource extends Resource
                 (bool) auth()->user()?->can('create', User::class) => 'Ubah pencarian, atau buat akun siswa lewat tombol di kanan atas.',
                 default => 'Ubah pencarian.',
             });
+    }
+
+    private static function bacaanKelas(?string $teks): string
+    {
+        $kelas = Kelas::baca($teks);
+
+        return match (true) {
+            $kelas !== null => "Terbaca: tingkat {$kelas->tingkat}, {$kelas->rombelLengkap()}.",
+            filled($teks) => self::BELUM_RAPI.'. Tulis seperti XI TKJ 1 supaya masuk filter kelas.',
+            default => 'Contoh: XI TKJ 1.',
+        };
     }
 
     public static function getPages(): array

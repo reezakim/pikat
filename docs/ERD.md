@@ -69,6 +69,7 @@ erDiagram
 - `password`
 - `student_number` nullable, unique jika terisi
 - `class_name` nullable
+- `tingkat`, `jurusan`, `rombel` nullable, hasil baca `class_name`
 - `is_active`
 - `last_login_at` nullable
 - timestamps

@@ -67,8 +67,7 @@ class UserPolicy
 
     private function isLastActiveAdmin(User $account): bool
     {
-        return $this->isAdmin($account)
-            && User::query()->whereKeyNot($account->getKey())->where('role_id', $account->role_id)->where('is_active', true)->doesntExist();
+        return $this->isAdmin($account) && ! $account->hasOtherActivePeer();
     }
 
     private function isAdmin(User $user): bool
