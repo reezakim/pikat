@@ -280,12 +280,12 @@ it('menghapus permintaan saat data demo dikembalikan', function () {
     ($this->terima)();
     $this->flow->inspect($this->borrowing->items()->first(), $this->toolman, InspectionResult::Passed, ConditionStatus::Good);
 
-    $unit = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
+    $unit = Asset::firstWhere('inventory_number', 'DEMO-015');
     $this->borrowing = $this->flow->request($this->student, 'Praktik', now()->addHour(), [$unit->catalog_item_id => 1]);
     $this->flow->approve($this->borrowing, $this->toolman, [$this->borrowing->items()->first()->id => $unit->id], now()->addHour());
     $this->borrowing = $this->flow->checkout($this->borrowing, $this->toolman);
     ($this->minta)();
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(DueExtension::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
+    expect(DueExtension::where('borrowing_id', $this->borrowing->id)->count())->toBe(0)->and(Borrowing::find($this->borrowing->id))->toBeNull();
 });

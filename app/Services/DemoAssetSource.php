@@ -8,48 +8,82 @@ use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Manufacturer;
+use App\Support\CsvBerkas;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-/** Membaca docs/seed/demo_assets.csv apa adanya. Serial selalu kosong (BR-002). */
+/**
+ * Aset demo dari docs/seed/demo_aset_dari_kir.csv, dengan kolom yang sama seperti pikat:impor-aset ditambah peran_demo.
+ *
+ * Nomornya DEMO-001 dan seterusnya menurut urutan baris, dan catatannya diawali DATA DEMO. source_unit selalu kosong,
+ * jadi impor nyata dari baris KIR yang sama tidak pernah bertemu dengan aset ini.
+ */
 class DemoAssetSource
 {
-    /** @return array<int, array<string, string>> */
+    public const FILE = 'docs/seed/demo_aset_dari_kir.csv';
+
+    public const MARK = 'DATA DEMO. ';
+
+    /** @var list<array<string, string>>|null */
+    private ?array $rows = null;
+
+    public function __construct(private AssetImport $import) {}
+
+    /** @return list<array<string, string>> isi CSV, inventory_number diisi nomor demo, notes diberi tanda demo */
     public function rows(): array
     {
-        $path = base_path('docs/seed/demo_assets.csv');
-        $handle = fopen($path, 'r');
-
-        if ($handle === false) {
-            throw new RuntimeException("Berkas data demo tidak bisa dibuka: {$path}");
+        if ($this->rows !== null) {
+            return $this->rows;
         }
 
-        $header = fgetcsv($handle, escape: '');
-        $rows = [];
+        $csv = is_readable(base_path(self::FILE)) ? file_get_contents(base_path(self::FILE)) : false;
 
-        while (($values = fgetcsv($handle, escape: '')) !== false) {
-            if ($values === [null]) {
-                continue;
-            }
-
-            $row = array_combine($header, $values);
-
-            if ($row['serial_number'] !== '') {
-                throw new RuntimeException("{$row['inventory_number']}: kolom serial_number harus kosong.");
-            }
-
-            $rows[] = $row;
+        if ($csv === false) {
+            throw new RuntimeException('Berkas data demo tidak bisa dibuka: '.self::FILE);
         }
 
-        fclose($handle);
+        $rows = CsvBerkas::baca($csv, [...AssetImport::COLUMNS, 'peran_demo']);
+        $units = array_count_values(array_map($this->import->unitKey(...), $rows));
 
-        return $rows;
+        return $this->rows = array_map(function (array $row, int $index) use ($units): array {
+            if ($reason = $row['error'] ?? $this->import->rowError($row, $units)) {
+                throw new RuntimeException(self::FILE." baris {$row['line']}: {$reason}.");
+            }
+
+            return [
+                ...$row['values'],
+                'source_reference' => $row['raw']['source_reference'],
+                'notes' => self::MARK.$row['raw']['notes'],
+                'inventory_number' => sprintf('DEMO-%03d', $index + 1),
+            ];
+        }, $rows, array_keys($rows));
     }
 
-    /** @return array<int, string> */
+    /** @return list<string> */
     public function inventoryNumbers(): array
     {
         return array_column($this->rows(), 'inventory_number');
+    }
+
+    /** Nomor unit pertama untuk satu peran. */
+    public function numberFor(string $role): string
+    {
+        foreach ($this->rows() as $row) {
+            if ($row['peran_demo'] === $role) {
+                return $row['inventory_number'];
+            }
+        }
+
+        throw new RuntimeException('Peran demo "'.$role.'" tidak ada di '.self::FILE.'.');
+    }
+
+    /** @return Builder<Asset> aset bertanda demo, termasuk dari sumber demo lama */
+    public function assets(): Builder
+    {
+        return Asset::query()->where(fn (Builder $query) => $query
+            ->whereIn('inventory_number', $this->inventoryNumbers())
+            ->orWhere(fn (Builder $query) => $query->whereNull('source_unit')->where('notes', 'like', rtrim(self::MARK).'%')));
     }
 
     /** Membuat atau mengembalikan aset demo ke keadaan di CSV. Aman dijalankan berulang. */
@@ -62,36 +96,70 @@ class DemoAssetSource
         return DB::transaction(function (): int {
             $rows = $this->rows();
 
-            $items = [];
+            if (Asset::query()->whereIn('inventory_number', $this->inventoryNumbers())->whereNotNull('source_unit')->exists()) {
+                throw new RuntimeException('Nomor DEMO- sudah dipakai aset hasil impor.');
+            }
 
             foreach ($rows as $row) {
-                $items[$this->kindKey($row)] ??= $this->catalogItem($row, $rows)->id;
+                $item = $this->catalogItem($row);
 
                 Asset::updateOrCreate(['inventory_number' => $row['inventory_number']], [
-                    'catalog_item_id' => $items[$this->kindKey($row)],
+                    'catalog_item_id' => $item->id,
                     'location_id' => $this->location($row['location'])->id,
                     'serial_number' => null,
                     'condition_status' => $row['condition_status'],
                     'operational_status' => $row['operational_status'],
-                    'acquired_period' => $row['year_acquired'],
+                    'acquired_period' => $row['year_acquired'] === '' ? null : $row['year_acquired'],
                     'source_reference' => $row['source_reference'],
                     'notes' => $row['notes'],
                     'is_active' => true,
-                ])->forceFill(['needs_verification' => false, 'source_unit' => null])->save();
+                ])->forceFill([
+                    'needs_verification' => $this->import->needsVerification($row, ['unidentified' => $item->load('type')->requiresVerification()]),
+                    'source_unit' => null,
+                ])->save();
             }
+
+            $this->reopenKinds();
 
             return count($rows);
         });
     }
 
     /**
-     * Jenis demo berstruktur lama diubah di tempat, supaya foto, batas jam, dan nomornya tetap
-     * dan tidak ada jenis kosong yang tertinggal. Hanya bila semua unitnya memang unit demo jenis ini.
+     * Aset dari sumber demo lama diarsipkan, tidak dihapus. Panggil setelah transaksi demo dihapus.
      *
-     * @param  array<string, string>  $row
-     * @param  array<int, array<string, string>>  $rows
+     * @return int jumlah yang baru diarsipkan
      */
-    private function catalogItem(array $row, array $rows): CatalogItem
+    public function retireOld(): int
+    {
+        $old = $this->assets()->whereNotIn('inventory_number', $this->inventoryNumbers())->where('is_active', true)->get();
+
+        foreach ($old as $asset) {
+            // Status dari transaksi yang sudah dihapus tidak boleh tertinggal.
+            $asset->update(['is_active' => false, ...($asset->operational_status->isWorkflowManaged() ? ['operational_status' => 'ready'] : [])]);
+        }
+
+        // Jenis yang hanya berisi unit demo lama tidak tampil lagi ke siswa.
+        CatalogItem::query()->whereKey($old->pluck('catalog_item_id')->unique())
+            ->whereDoesntHave('assets', fn (Builder $assets) => $assets->where('assets.is_active', true))
+            ->whereDoesntHave('assets', fn (Builder $assets) => $assets->whereNotIn('assets.id', $this->assets()->select('id')))
+            ->update(['is_active' => false]);
+
+        return $old->count();
+    }
+
+    /** Jenis yang semua unitnya demo kembali bisa dipinjam. Jenis yang dipakai bersama aset nyata tidak disentuh. */
+    private function reopenKinds(): void
+    {
+        $demo = Asset::query()->whereIn('inventory_number', $this->inventoryNumbers());
+
+        CatalogItem::query()->whereIn('id', (clone $demo)->select('catalog_item_id'))
+            ->whereDoesntHave('assets', fn (Builder $assets) => $assets->whereNotIn('assets.id', $this->assets()->select('id')))
+            ->update(['is_active' => true, 'is_borrowable' => true]);
+    }
+
+    /** @param  array<string, string>  $row */
+    private function catalogItem(array $row): CatalogItem
     {
         $type = AssetType::resolve(Category::firstOrCreate(['name' => $row['category']])->id, $row['tipe']);
         $attributes = [
@@ -100,38 +168,17 @@ class DemoAssetSource
             'model' => $row['model'],
             'specification' => $row['specification'] === '' ? null : $row['specification'],
         ];
-        $identity = CatalogItem::identityKey($type->id, $attributes['manufacturer_id'], $attributes['model'], $attributes['specification']);
 
-        if ($item = CatalogItem::query()->where('identity_key', $identity)->first()) {
-            return $item;
-        }
-
-        $numbers = array_column(array_filter($rows, fn (array $other): bool => $this->kindKey($other) === $this->kindKey($row)), 'inventory_number');
-        $old = CatalogItem::query()->whereNull('type_id')
-            ->whereRelation('assets', 'inventory_number', $row['inventory_number'])
-            ->whereDoesntHave('assets', fn ($assets) => $assets->whereNotIn('inventory_number', $numbers))
-            ->first();
-
-        if ($old !== null) {
-            $old->update($attributes);
-
-            return $old;
-        }
-
-        return CatalogItem::create($attributes);
+        return CatalogItem::query()
+            ->where('identity_key', CatalogItem::identityKey($type->id, $attributes['manufacturer_id'], $attributes['model'], $attributes['specification']))
+            ->first() ?? CatalogItem::create($attributes);
     }
 
-    /** @param  array<string, string>  $row */
-    private function kindKey(array $row): string
-    {
-        return implode("\n", [$row['category'], $row['tipe'], $row['manufacturer'], $row['model'], $row['specification']]);
-    }
-
-    private function location(string $path): Location
+    public static function location(string $path): Location
     {
         $location = null;
 
-        foreach (explode(' > ', $path) as $name) {
+        foreach (array_map(trim(...), explode('>', $path)) as $name) {
             $location = Location::firstOrCreate(['name' => $name, 'parent_id' => $location?->id]);
         }
 

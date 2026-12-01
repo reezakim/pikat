@@ -15,12 +15,12 @@ Jangan dipakai untuk memperbaiki satu data yang salah, atau pada sistem yang sud
 
 | | `pikat:demo-reset` | `pikat:reset-bersih` |
 |---|---|---|
-| Transaksi | Dihapus | Dihapus |
+| Transaksi | Hanya yang semua barangnya demo | Dihapus |
 | Akun | Dipertahankan semua | Hanya Admin yang tersisa |
-| Aset dan katalog | Aset demo dikembalikan, yang lain tetap | Dihapus, kecuali `--simpan-aset` |
+| Aset dan katalog | Aset demo dikembalikan, aset demo lama diarsipkan, yang lain tetap | Dihapus, kecuali `--simpan-aset` |
 | Stok | Jenis demo diulang, yang lain tetap | Dihapus |
 | Audit log | Dipertahankan | Dihapus, lalu ditulis satu baris baru |
-| Data contoh | Dimuat | Tidak ada |
+| Data contoh | Aset, stok, dan transaksi contoh dimuat | Tidak ada |
 | Production | Selalu ditolak | Ditolak, kecuali `--izinkan-produksi` |
 
 Yang selalu dipertahankan: riwayat migrasi, peran, dan semua akun Admin apa adanya, termasuk kata sandinya. Semua sesi dihapus, jadi Admin harus masuk lagi.

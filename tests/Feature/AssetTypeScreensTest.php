@@ -11,7 +11,6 @@ use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Manufacturer;
 use App\Models\User;
-use App\Services\DemoAssetSource;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
@@ -205,35 +204,6 @@ it('menolak pabrikan ganda dan memperingatkan kode model di formulir Pabrikan', 
         ->callAction(TestAction::make('edit')->table($this->tplink), ['name' => 'TP-LINK'])->assertHasNoFormErrors();
 
     expect(Manufacturer::count())->toBe(2)->and($this->a->catalogItem->fresh()->name)->toBe('Access Point - EAP110 - TP-LINK');
-});
-
-it('memuat data demo bertipe, dan mengubah jenis demo lama di tempat', function () {
-    $baris = app(DemoAssetSource::class)->rows();
-    foreach ($baris as $satu) {
-        expect($satu['tipe'])->not->toBe('')->and(Manufacturer::looksLikeModel($satu['manufacturer']))->toBeFalse();
-    }
-
-    // Keadaan sebelum P23: satu jenis tanpa tipe, dengan batas jam.
-    $lama = CatalogItem::factory()->create(['name' => 'Laptop ACER', 'borrow_cutoff_time' => '13:00']);
-    foreach (['PIKAT-CMP-201', 'PIKAT-CMP-202', 'PIKAT-CMP-203', 'PIKAT-CMP-204'] as $nomor) {
-        Asset::factory()->create(['inventory_number' => $nomor, 'catalog_item_id' => $lama->id]);
-    }
-    // Jenis ini juga dipakai unit di luar data demo, jadi tidak boleh diubah.
-    $bersama = CatalogItem::factory()->create(['name' => 'Projector']);
-    Asset::factory()->create(['inventory_number' => 'PIKAT-PER-201', 'catalog_item_id' => $bersama->id]);
-    Asset::factory()->create(['inventory_number' => 'LUAR-1', 'catalog_item_id' => $bersama->id]);
-
-    app(DemoAssetSource::class)->sync();
-
-    expect($lama->fresh())->name->toBe('Laptop - ONE 14.Z1402-3563 - ACER')->cutoffLabel()->toBe('13.00')
-        ->and($bersama->fresh()->name)->toBe('Projector')
-        ->and(Asset::firstWhere('inventory_number', 'PIKAT-PER-201')->catalogItem->name)->toBe('Projector - MC-EX303E - Maxell')
-        ->and(Asset::whereIn('inventory_number', array_column($baris, 'inventory_number'))->whereHas('catalogItem', fn ($jenis) => $jenis->whereNull('type_id'))->count())->toBe(0);
-
-    $isi = fn (): array => array_map(fn (string $tabel) => DB::table($tabel)->orderBy('id')->pluck('id')->all(), ['catalog_items', 'asset_types', 'manufacturers', 'assets']);
-    $sebelum = $isi();
-    app(DemoAssetSource::class)->sync();
-    expect($isi())->toBe($sebelum);
 });
 
 it('menjaga demo-reset tetap idempoten', function () {

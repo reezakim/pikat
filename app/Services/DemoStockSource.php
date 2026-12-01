@@ -2,111 +2,142 @@
 
 namespace App\Services;
 
-use App\Enums\RoleName;
 use App\Enums\StockMovementType;
 use App\Enums\TrackingMode;
 use App\Models\CatalogItem;
 use App\Models\Category;
+use App\Models\Manufacturer;
 use App\Models\StockBalance;
-use App\Models\User;
+use App\Support\CsvBerkas;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Bahan habis pakai dan permintaan contoh. Hanya dimuat pikat:demo-reset, dan semuanya bertanda DATA DEMO.
+ * Stok demo dari docs/seed/demo_stok_dari_kir.csv, dengan kolom yang sama seperti pikat:impor-stok ditambah peran_demo.
  *
- * Jenisnya dikenali dari source_reference stok awalnya, jadi tetap dikembalikan walau sudah diubah lewat layar.
+ * Dikenali dari rujukan stok awalnya yang diawali DATA DEMO, jadi tetap dikembalikan walau diubah lewat layar,
+ * dan stok nyata dari baris KIR yang sama tidak tersentuh.
  */
 class DemoStockSource
 {
+    public const FILE = 'docs/seed/demo_stok_dari_kir.csv';
+
     public const MARK = 'DATA DEMO';
 
-    /** Rujukan, nama, satuan, kemasan, stok awal, ambang, maksimal per permintaan. */
-    private const ITEMS = [
-        ['DEMO-STOK-1', 'Kabel UTP', 'roll', null, 8, 2, null],
-        ['DEMO-STOK-2', 'Konektor RJ45', 'bungkus', '@50 pcs', 12, 3, 2],
-        // Di bawah ambang: "Stok menipis".
-        ['DEMO-STOK-3', 'Protection Sleeve', 'bungkus', null, 2, 5, null],
-        // Stok 0: "Habis".
-        ['DEMO-STOK-4', 'Konektor BNC', 'pcs', null, 0, null, null],
-        ['DEMO-STOK-5', 'Solasi Bakar', 'pak', null, 6, 2, null],
-        ['DEMO-STOK-6', 'Stiker Label', 'roll', null, 4, 1, null],
-    ];
+    /** Awalan peran yang ambangnya diisi, supaya antrean Stok menipis terisi. */
+    private const THRESHOLDS = ['Stok habis' => 1, 'Stok menipis' => 1];
 
-    public function __construct(private StockService $stock, private ConsumableWorkflow $consumables) {}
+    private const OLD_REFERENCE = 'DEMO-STOK-%';
 
-    /** Panggil setelah semua transaksi dihapus. Mengembalikan false bila akun demo tidak ada, jadi permintaan contohnya dilewati. */
-    public function sync(): bool
+    public function __construct(private StockService $stock) {}
+
+    /**
+     * Panggil setelah transaksi demo dihapus.
+     *
+     * @return array<string, int> [peran => catalog_item_id]
+     */
+    public function sync(): array
     {
         if (app()->isProduction()) {
             throw new RuntimeException('Data demo tidak boleh ditanam di production.');
         }
 
-        return DB::transaction(function (): bool {
-            $category = Category::query()->firstOrCreate(['name' => 'Bahan Habis Pakai'], ['description' => self::MARK]);
+        return DB::transaction(function (): array {
             $ids = [];
 
-            foreach (self::ITEMS as [$reference, $name, $unit, $note, $quantity, $threshold, $max]) {
-                $ids[$reference] = $this->restore($reference, [
-                    'name' => $name,
-                    'category_id' => $category->id,
-                    'manufacturer_id' => null,
-                    // Katalog tidak punya kolom catatan.
-                    'specification' => self::MARK,
-                    'tracking_mode' => TrackingMode::Quantity,
-                    'unit' => $unit,
-                    'is_borrowable' => true,
-                    'is_consumable' => true,
-                    'is_returnable' => false,
-                    'is_active' => true,
-                    'low_stock_threshold' => $threshold,
-                    'max_per_request' => $max,
-                ], $note, $quantity);
+            foreach ($this->rows() as $row) {
+                $ids[$row['peran_demo']] = $this->restore($row);
             }
 
-            $student = $this->account('siswa', RoleName::Student);
-            $toolman = $this->account('toolman', RoleName::Toolman);
+            // Jenis dari sumber demo lama diarsipkan, tidak dihapus.
+            CatalogItem::query()->whereIn('id', DB::table('stock_movements')->where('type', StockMovementType::Initial->value)
+                ->where('source_reference', 'like', self::OLD_REFERENCE)->select('catalog_item_id'))->update(['is_active' => false]);
 
-            if ($student === null || $toolman === null) {
-                return false;
-            }
-
-            $this->consumables->request($student, self::MARK.': praktik memasang konektor', [$ids['DEMO-STOK-2'] => 2]);
-
-            $done = $this->consumables->request($student, self::MARK.': praktik membuat kabel jaringan', [$ids['DEMO-STOK-1'] => 2]);
-            $this->consumables->approve($done, $toolman, [$done->items()->sole()->id => 1]);
-            $this->consumables->handover($done, $toolman, self::MARK);
-
-            return true;
+            return $ids;
         });
     }
 
-    /** @param  array<string, mixed>  $attributes */
-    private function restore(string $reference, array $attributes, ?string $unitNote, int $quantity): int
+    /** @return Builder<CatalogItem> jenis bertanda demo, termasuk dari sumber demo lama */
+    public function items(): Builder
     {
+        return CatalogItem::query()->whereIn('id', DB::table('stock_movements')->where('type', StockMovementType::Initial->value)
+            ->where(fn ($query) => $query->where('source_reference', 'like', self::MARK.': %')->orWhere('source_reference', 'like', self::OLD_REFERENCE))
+            ->select('catalog_item_id'));
+    }
+
+    /** @return list<array<string, string>> */
+    public function rows(): array
+    {
+        $csv = is_readable(base_path(self::FILE)) ? file_get_contents(base_path(self::FILE)) : false;
+
+        if ($csv === false) {
+            throw new RuntimeException('Berkas data demo tidak bisa dibuka: '.self::FILE);
+        }
+
+        return array_map(function (array $row): array {
+            $values = $row['values'];
+
+            if ($row['error'] !== null || in_array('', [$values['nama'], $values['satuan'], $values['kategori'], $values['source_reference']], true)
+                || ! ctype_digit($values['banyak'])) {
+                throw new RuntimeException(self::FILE." baris {$row['line']}: ".($row['error'] ?? 'isian wajib kosong atau banyak bukan angka').'.');
+            }
+
+            return [...$values, 'keterangan_kemasan' => $row['raw']['keterangan_kemasan']];
+        }, CsvBerkas::baca($csv, [...StockImport::COLUMNS, 'peran_demo']));
+    }
+
+    /** @param  array<string, string>  $row */
+    private function restore(array $row): int
+    {
+        $reference = self::MARK.': '.$row['source_reference'];
         $id = DB::table('stock_movements')->where('type', StockMovementType::Initial->value)
             ->where('source_reference', $reference)->value('catalog_item_id');
 
         $item = $id === null ? new CatalogItem : CatalogItem::query()->findOrFail($id);
-        $item->fill($attributes)->save();
+        $item->fill([
+            'name' => $row['nama'],
+            'category_id' => Category::query()->firstOrCreate(['name' => $row['kategori']])->id,
+            'manufacturer_id' => $row['merek'] === '' ? null : Manufacturer::resolve($row['merek'])->id,
+            // Katalog tidak punya kolom catatan. Tandanya juga membedakan dari jenis hasil impor nyata.
+            'specification' => trim(self::MARK.'. '.$row['spesifikasi']),
+            'tracking_mode' => TrackingMode::Quantity,
+            'unit' => $row['satuan'],
+            'is_borrowable' => true,
+            'is_consumable' => true,
+            'is_returnable' => false,
+            'is_active' => true,
+            'low_stock_threshold' => $this->threshold($row['peran_demo']),
+            'max_per_request' => null,
+        ])->save();
 
         // Khusus data demo, pergerakannya diulang dari awal. Model menolak penghapusan, jadi lewat tabel.
         DB::table('stock_movements')->where('catalog_item_id', $item->id)->delete();
 
-        StockBalance::query()->firstOrNew(['catalog_item_id' => $item->id])
-            ->forceFill(['location_id' => null, 'quantity' => 0, 'unit' => $attributes['unit'], 'unit_note' => $unitNote])->save();
+        StockBalance::query()->firstOrNew(['catalog_item_id' => $item->id])->forceFill([
+            'location_id' => $row['lokasi'] === '' ? null : DemoAssetSource::location($row['lokasi'])->id,
+            'quantity' => 0,
+            'unit' => $row['satuan'],
+            'unit_note' => trim($row['keterangan_kemasan']) === '' ? null : $row['keterangan_kemasan'],
+        ])->save();
 
-        $this->stock->post($this->stock->lock([$item->id])->firstOrFail(), StockMovementType::Initial, $quantity, null, [
+        $this->stock->post($this->stock->lock([$item->id])->firstOrFail(), StockMovementType::Initial, (int) $row['banyak'], null, [
             'source_reference' => $reference,
+            'acquired_period' => $row['tahun'] === '' ? null : $row['tahun'],
             'note' => self::MARK,
         ]);
 
         return $item->id;
     }
 
-    private function account(string $username, RoleName $role): ?User
+    private function threshold(string $role): ?int
     {
-        return User::query()->where('username', $username)->active()
-            ->whereRelation('role', 'name', $role->value)->first();
+        foreach (self::THRESHOLDS as $prefix => $threshold) {
+            if (str_starts_with($role, $prefix)) {
+                return $threshold;
+            }
+        }
+
+        return null;
     }
 }

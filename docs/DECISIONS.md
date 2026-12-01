@@ -249,3 +249,14 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | "Sanksi aktif" termasuk yang menunggu mulai. Pinjaman aktif termasuk pengajuan dan tindak lanjut kerusakan | Kewajibannya belum selesai | ya
 2026-12-01 | Filter Pengajuan tetap memuat siswa arsip | Laporan lama harus tetap bisa dicari | tidak
 2026-12-01 | Arsip juga mengganti token "ingat saya" | Sesi dicabut tidak cukup bila cookie lama masih berlaku | tidak
+
+**P25: data demo dari KIR**
+
+2026-12-01 | Nomor inventaris demo `DEMO-001` dan seterusnya menurut urutan baris CSV | Kolomnya kosong di berkas. Nomor `PIKAT-` akan memakan urutan nomor nyata | tidak
+2026-12-01 | Aset demo tidak mengisi `source_unit`, dan rujukan stok demo diawali "DATA DEMO: " | Baris KIR yang sama harus tetap bisa diimpor sungguhan | tidak
+2026-12-01 | Demo-reset hanya menghapus transaksi yang semua barangnya demo. Transaksi campuran membuat perintah ditolak. Menggantikan "menghapus semua transaksi" | Bunyi tugas: data nyata tidak disentuh | tidak
+2026-12-01 | Aset dan stok dari sumber demo lama diarsipkan, tidak dihapus | Tidak menghapus data tanpa persetujuan. Admin bisa menghapusnya lewat hapus massal | ya
+2026-12-01 | Transaksi contoh dibuat lewat layanan biasa dengan jam dimundurkan. Waktu di audit log transaksi contoh ikut mundur | Keterlambatan dan sanksi harus terbentuk oleh aturan yang sama dengan layar. Tidak pernah berjalan di production | tidak
+2026-12-01 | Ambang Kabel Consol USB dan Kabel FO LC to LC 10 meter diisi 1. Batas per permintaan dikosongkan | Widget harus memuat yang menipis dan yang habis | ya
+2026-12-01 | Jenis katalog demo yang dipakai bersama aset nyata tidak diubah. Yang hanya berisi unit demo dibuka lagi bila diarsipkan | Data nyata tidak disentuh | tidak
+2026-12-01 | Siswa demo tetap satu akun dan sanksinya berjalan setelah demo-reset. Demo dimulai dengan Toolman mencabut sanksi | Keputusan pemilik (pilihan A) | tidak

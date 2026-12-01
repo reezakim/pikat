@@ -64,16 +64,18 @@ it('mewajibkan unit terisi mulai disetujui', function () {
     ]);
 })->throws(QueryException::class, 'borrowing_items_asset_required_check');
 
-it('memuat 15 aset demo persis seperti CSV dengan serial kosong, dan aman diulang', function () {
+it('memuat 22 aset demo persis seperti CSV dengan serial kosong, dan aman diulang', function () {
     $this->seed(DatabaseSeeder::class);
     app(DemoAssetSource::class)->sync();
 
-    expect(Asset::count())->toBe(15)
+    expect(Asset::count())->toBe(22)
         ->and(Asset::whereNotNull('serial_number')->count())->toBe(0)
         ->and(User::count())->toBe(4)
-        ->and(Asset::firstWhere('inventory_number', 'PIKAT-CMP-204')->condition_status)->toBe(ConditionStatus::Damaged)
-        ->and(Asset::firstWhere('inventory_number', 'PIKAT-NET-206')->acquired_period)->toBe('Feb 2026')
-        ->and(Asset::firstWhere('inventory_number', 'PIKAT-CMP-001')->notes)->toStartWith('DATA DEMO.');
+        ->and(Asset::firstWhere('inventory_number', 'DEMO-021')->condition_status)->toBe(ConditionStatus::Damaged)
+        ->and(Asset::firstWhere('inventory_number', 'DEMO-003')->acquired_period)->toBe('Feb 2026')
+        ->and(Asset::firstWhere('inventory_number', 'DEMO-001')->notes)->toStartWith('DATA DEMO. Kondisi belum')
+        ->and(Asset::where('needs_verification', true)->count())->toBe(6)
+        ->and(Asset::whereNotNull('source_unit')->count())->toBe(0);
 });
 
 it('menolak kata sandi demo yang lemah', function () {

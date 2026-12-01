@@ -303,19 +303,20 @@ it('tidak mengizinkan status aset diubah manual saat terikat peminjaman', functi
 
 it('mengembalikan data demo ke kondisi awal', function () {
     $this->seed();
-    $asset = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
+    $asset = Asset::firstWhere('inventory_number', 'DEMO-015');
     $borrowing = $this->flow->request($this->student, 'x', $this->due, [$asset->catalog_item_id => 1]);
     ($this->approveWith)($borrowing, $asset);
     $this->flow->checkout($borrowing, $this->toolman);
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(Borrowing::where('type', 'loan')->count())->toBe(0)
+    expect(Borrowing::find($borrowing->id))->toBeNull()
         ->and($asset->fresh()->operational_status)->toBe(OperationalStatus::Ready);
 
-    // Aset di luar CSV yang masih dipinjam tidak boleh ikut terhapus diam-diam.
-    ($this->approveWith)(($this->ask)(), $this->units[0]);
+    // Aset di luar data demo yang masih dipinjam tidak boleh ikut terhapus diam-diam.
+    $nyata = ($this->approveWith)(($this->ask)(), $this->units[0]);
+    $sebelum = Borrowing::count();
     $this->artisan('pikat:demo-reset --force')->assertFailed();
-    expect(Borrowing::where('type', 'loan')->count())->toBe(1);
+    expect(Borrowing::find($nyata->id))->not->toBeNull()->and(Borrowing::count())->toBe($sebelum);
 });
 
 it('menolak demo-reset di production', function () {

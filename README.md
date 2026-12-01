@@ -62,7 +62,7 @@ Butuh Docker dengan plugin Compose. Perintah di bawah untuk Linux, macOS, atau G
    Akun `siswa`, `toolman`, `kaprog`, dan `admin` dibuat dengan kata sandi acak yang dicetak **sekali**. Untuk menentukannya sendiri, isi `PIKAT_PASSWORD_*` di `.env` sebelum langkah ini (minimal 12 karakter).
 5. Buka http://localhost:8080. Pemeriksaan kesehatan ada di `/up`.
 
-Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang **menghapus semua transaksi** dan memuat contoh stok serta permintaan bertanda DATA DEMO.
+Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang menghapus transaksi demo lalu memuat ulang aset, stok, dan transaksi contoh bertanda DATA DEMO. Aset, stok, dan transaksi nyata tidak disentuh. Sumbernya `docs/seed/demo_aset_dari_kir.csv` dan `docs/seed/demo_stok_dari_kir.csv`. Siswa demo sedang kena sanksi setelahnya, jadi cabut dulu sanksinya sebelum memperagakan pengajuan baru.
 
 Di Linux, `.env` harus bisa dibaca grup `www-data` di container: `sudo chgrp 33 .env && chmod 640 .env`.
 

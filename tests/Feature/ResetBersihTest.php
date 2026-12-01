@@ -1,8 +1,6 @@
 <?php
 
 use App\Console\Commands\ResetBersih;
-use App\Enums\ConditionStatus;
-use App\Enums\InspectionResult;
 use App\Enums\RoleName;
 use App\Models\Asset;
 use App\Models\AuditLog;
@@ -10,7 +8,6 @@ use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AccountManager;
-use App\Services\BorrowingWorkflow;
 use App\Services\FreshReset;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
@@ -45,21 +42,8 @@ beforeEach(function () {
     $this->kaprog = User::firstWhere('username', 'kaprog');
     $this->siswa = User::firstWhere('username', 'siswa');
 
-    // Pinjaman terlambat dan rusak: pemeriksaan, sanksi, dan tindak lanjut ikut terisi.
-    $flow = app(BorrowingWorkflow::class);
-    $unit = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
-    $pinjam = $flow->request($this->siswa, 'Praktik', now()->addHour(), [$unit->catalog_item_id => 1]);
-    $item = $pinjam->items()->sole();
-    $flow->approve($pinjam, $this->toolman, [$item->id => $unit->id], now()->addHour());
-    $flow->checkout($pinjam, $this->toolman);
-    $this->travel(2)->hours();
-    $flow->receive($pinjam, $this->toolman, [$item->id]);
-    $flow->inspect($item, $this->toolman, InspectionResult::Damaged, ConditionStatus::Damaged, 'Engsel patah');
-
-    DB::table('due_extensions')->insert([
-        'borrowing_id' => $pinjam->id, 'requested_by' => $this->siswa->id, 'previous_due_at' => now(), 'requested_due_at' => now()->addHour(),
-        'reason' => 'tes', 'status' => 'rejected', 'decided_by' => $this->toolman->id, 'decided_at' => now(),
-    ]);
+    // Transaksi contoh dari demo-reset sudah mengisi pemeriksaan, sanksi, tambah waktu, dan tindak lanjut.
+    $unit = Asset::firstWhere('inventory_number', 'DEMO-007');
     DB::table('follow_up_messages')->insert([
         'follow_up_id' => DB::table('follow_ups')->value('id'), 'sender_id' => $this->kaprog->id, 'body' => 'tes', 'created_at' => now(),
     ]);
@@ -145,10 +129,10 @@ it('mempertahankan aset dan katalog dengan --simpan-aset', function () {
 });
 
 it('memperingatkan unit yang masih dipinjam bila aset dipertahankan', function () {
-    Asset::firstWhere('inventory_number', 'PIKAT-CMP-202')->update(['operational_status' => 'borrowed']);
+    Asset::firstWhere('inventory_number', 'DEMO-015')->update(['operational_status' => 'borrowed']);
 
-    ($this->yakin)(['--simpan-aset' => true])->expectsOutputToContain('1 unit berstatus Sedang dipinjam')->assertSuccessful();
-    expect(Asset::firstWhere('inventory_number', 'PIKAT-CMP-202')->operational_status->value)->toBe('borrowed');
+    ($this->yakin)(['--simpan-aset' => true])->expectsOutputToContain('3 unit berstatus Sedang dipinjam')->assertSuccessful();
+    expect(Asset::firstWhere('inventory_number', 'DEMO-015')->operational_status->value)->toBe('borrowed');
 });
 
 it('menolak production tanpa izin tanpa mengubah data', function (array $opsi) {

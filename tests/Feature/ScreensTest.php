@@ -21,7 +21,7 @@ beforeEach(function () {
     $this->seed();
     $this->student = User::firstWhere('username', 'siswa');
     $this->toolman = User::firstWhere('username', 'toolman');
-    $this->unit = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
+    $this->unit = Asset::firstWhere('inventory_number', 'DEMO-015');
 
     $this->ajukan = function (int ...$barangLain): Borrowing {
         Filament::setCurrentPanel('student');
@@ -49,7 +49,7 @@ it('menampilkan jumlah tersedia yang benar dan membatasi keranjang', function ()
     $this->actingAs($this->student);
 
     $page = Livewire::test(Katalog::class)->set('cari', 'Laptop')
-        ->assertSee(['Pabrikan: ACER', 'Model: ONE 14.Z1402-3563', 'Tersedia 3 dari 4 unit'])->assertDontSee('Mikrotik');
+        ->assertSee(['Pabrikan: Acer', 'Model: ONE 14.Z1402-3563', 'Tersedia 2 dari 2 unit'])->assertDontSee('Mikrotik');
 
     foreach (range(1, 5) as $ignored) {
         $page->call('tambah', $this->unit->catalog_item_id);
@@ -57,7 +57,7 @@ it('menampilkan jumlah tersedia yang benar dan membatasi keranjang', function ()
 
     $page->assertSet('keranjang', [$this->unit->catalog_item_id => 1]);
 
-    $pc = Asset::firstWhere('inventory_number', 'PIKAT-CMP-001');
+    $pc = Asset::firstWhere('inventory_number', 'DEMO-012');
     $page->call('tambah', $pc->catalog_item_id)->assertSet('keranjang', [$this->unit->catalog_item_id => 1]);
 });
 
@@ -102,11 +102,15 @@ it('menampilkan unit tidak layak beserta alasannya dan menolak bila dipaksa', fu
     $borrowing = ($this->ajukan)();
     ($this->sebagaiToolman)();
     $item = $borrowing->items()->first();
-    $damaged = Asset::firstWhere('inventory_number', 'PIKAT-CMP-204');
+    // Data demo tidak punya unit rusak dari jenis yang juga punya unit layak.
+    $damaged = Asset::factory()->create([
+        'inventory_number' => 'TES-RUSAK', 'catalog_item_id' => $this->unit->catalog_item_id,
+        'condition_status' => 'damaged', 'operational_status' => 'unusable',
+    ]);
 
     Livewire::test(AntreanPersetujuan::class)
         ->mountAction(TestAction::make('tinjau')->table($borrowing))
-        ->assertMountedActionModalSee(['PIKAT-CMP-204', 'kondisinya rusak berat'])
+        ->assertMountedActionModalSee(['TES-RUSAK', 'kondisinya rusak berat'])
         ->fillForm(["unit_{$item->id}" => $damaged->id])
         ->callMountedAction()
         ->assertHasFormErrors(["unit_{$item->id}"]);
@@ -161,7 +165,7 @@ it('menolak nomor inventaris duplikat di formulir aset', function () {
 
     Livewire::test(ManageAssets::class)
         ->callAction('create', [
-            'inventory_number' => 'PIKAT-CMP-201', 'catalog_item_id' => $this->unit->catalog_item_id,
+            'inventory_number' => 'DEMO-015', 'catalog_item_id' => $this->unit->catalog_item_id,
             'location_id' => $this->unit->location_id, 'condition_status' => 'good', 'operational_status' => 'ready',
         ])
         ->assertHasFormErrors(['inventory_number' => 'unique']);
@@ -171,9 +175,9 @@ it('menghitung empat angka Kaprog dari data', function () {
     Filament::setCurrentPanel('admin');
     $this->actingAs(User::firstWhere('username', 'kaprog'));
 
-    // 15 unit dikurangi 3 PC terpasang tetap dan 1 laptop rusak berat.
+    // 22 unit: 10 siap dipinjam. Sisanya terpasang tetap, rusak berat, atau perlu verifikasi.
     Livewire::test(RingkasanAset::class)->assertSeeInOrder([
-        'Aset tersedia', '11', 'Sedang dipinjam', '0', 'Menunggu pemeriksaan', '0', 'Perlu tindak lanjut', '0',
+        'Aset tersedia', '10', 'Sedang dipinjam', '0', 'Menunggu pemeriksaan', '0', 'Perlu tindak lanjut', '0',
     ]);
 });
 

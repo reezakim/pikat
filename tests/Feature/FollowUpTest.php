@@ -342,9 +342,11 @@ it('menampilkan antrean rusak di Meja Toolman', function () {
 
 it('menghapus kasus dan pesan saat data demo dikembalikan', function () {
     $this->seed();
-    $unit = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
-    $this->followUps->sendMessage(($this->diteruskan)($this->student, $unit), $this->kaprog, 'Halo');
+    $unit = Asset::firstWhere('inventory_number', 'DEMO-015');
+    $kasus = ($this->diteruskan)($this->student, $unit);
+    $this->followUps->sendMessage($kasus, $this->kaprog, 'Halo');
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(FollowUp::count())->toBe(0)->and(FollowUpMessage::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
+    expect(FollowUp::where('student_id', $this->student->id)->count())->toBe(0)->and(FollowUpMessage::count())->toBe(0)
+        ->and(Borrowing::where('user_id', $this->student->id)->count())->toBe(0);
 });

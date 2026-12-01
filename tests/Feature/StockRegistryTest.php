@@ -201,14 +201,14 @@ it('memuat data uji yang bervariasi dan bertanda DATA DEMO', function () {
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
 
     expect(StockBalance::count())->toBe(6)->and(User::count())->toBe($akun)
-        ->and(CatalogItem::where('is_consumable', true)->pluck('specification')->unique()->all())->toBe(['DATA DEMO'])
+        ->and(CatalogItem::where('is_consumable', true)->where('specification', 'not like', 'DATA DEMO.%')->count())->toBe(0)
         ->and(StockMovement::pluck('note')->unique()->all())->toBe(['DATA DEMO']);
 
     $siswa = User::firstWhere('username', 'siswa');
     foreach (Borrowing::all() as $permintaan) {
         expect($permintaan->purpose)->toStartWith('DATA DEMO')->and($permintaan->user_id)->toBe($siswa->id);
     }
-    expect(Borrowing::orderBy('id')->pluck('status')->map->value->all())->toBe(['pending_approval', 'completed'])
+    expect(Borrowing::where('type', 'request')->orderBy('id')->pluck('status')->map->value->all())->toBe(['pending_approval', 'completed'])
         ->and(StockMovement::where('type', 'handover')->sole()->quantity)->toBe(-1);
 
     foreach (StockBalance::all() as $saldo) {
@@ -217,13 +217,13 @@ it('memuat data uji yang bervariasi dan bertanda DATA DEMO', function () {
 
     Filament::setCurrentPanel('admin');
     $this->actingAs(User::firstWhere('username', 'toolman'));
-    Livewire::test(AntreanStokMenipis::class)->assertSee('Stok menipis (1)')->assertSee('Protection Sleeve');
+    Livewire::test(AntreanStokMenipis::class)->assertSee('Stok menipis (2)')->assertSee(['Kabel Consol USB', 'Menipis', 'Kabel FO LC to LC 10 meter', 'Habis']);
 
     Filament::setCurrentPanel('student');
     $this->actingAs($siswa);
     Livewire::test(Katalog::class)->call('pilihTab', 'minta')
-        ->assertSee(['Kabel UTP', 'Konektor RJ45', 'Protection Sleeve', 'Konektor BNC', 'Solasi Bakar', 'Stiker Label'])
-        ->assertSee('Habis')->assertSee('Maksimal 2 bungkus (@50 pcs) per permintaan');
+        ->assertSee(['Kabel UTP BELDEN', 'Connector RJ45 Commscope', 'Protection Sleeve', 'Connector BNC', 'Kabel FO LC to LC 10 meter', 'Kabel Consol USB'])
+        ->assertSee(['Habis', 'Tersedia 10 bungkus (isi 50 pcs)', 'Tersedia 1 rol (panjang 305 meter)']);
 });
 
 it('menghasilkan keadaan yang sama di dua kali jalan, juga setelah datanya diubah', function () {
@@ -236,7 +236,7 @@ it('menghasilkan keadaan yang sama di dua kali jalan, juga setelah datanya diuba
 
     // Dipakai lewat layanan seperti saat demo.
     $toolman = User::firstWhere('username', 'toolman');
-    $saldo = StockBalance::whereRelation('catalogItem', 'name', 'Kabel UTP')->sole();
+    $saldo = StockBalance::whereRelation('catalogItem', 'name', 'Kabel UTP BELDEN')->sole();
     app(StockService::class)->add($saldo, $toolman, 20);
     $this->registry->update($saldo, ['name' => 'Diganti', 'category_id' => $this->kategori->id, 'unit' => 'pcs', 'is_active' => false], $toolman);
 

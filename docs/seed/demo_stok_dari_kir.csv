@@ -1,0 +1,7 @@
+﻿nama,merek,spesifikasi,banyak,satuan,keterangan_kemasan,tahun,kategori,lokasi,source_reference,peran_demo
+Kabel UTP BELDEN,,1583A 008 GRY U1000FT 305 Mtr CAT5E Non Plenum BELDEN,2,rol,panjang 305 meter,2026,Perangkat Jaringan,Area TKJ > R.Toolman,"R.Toolman, baris Excel 113",Minta per rol (panjang 305 m)
+Connector RJ45 Commscope,,RJ 45 Connector CAT 5E 100 OHM AP700007 Isi 50 Pcs BELDEN,10,bungkus,isi 50 pcs,2026,Perangkat Jaringan,Area TKJ > R.Toolman,"R.Toolman, baris Excel 114",Minta normal (bungkus isi 50)
+Protection Sleeve,,Protection Sleeve 6MM Fiber Optik Besar Isi 50 Pcs FO Besar,5,bungkus,isi 50 pcs,2026,Fiber Optik,Area TKJ > R.Toolman,"R.Toolman, baris Excel 119",Minta per bungkus
+Connector BNC,,Connector BNC RG59 Thunderin,72,pcs,,2026,CCTV,Area TKJ > R.Toolman,"R.Toolman, baris Excel 135",Stok banyak dalam pcs
+Kabel FO LC to LC 10 meter,,,0,buah,,,Fiber Optik,Area TKJ > R.Bahan,"R.Bahan, baris Excel 10",Stok habis (0)
+Kabel Consol USB,,,1,pcs,,,Perangkat Jaringan,Area TKJ > R.Bahan,"R.Bahan, baris Excel 25",Stok menipis (1 pcs)

@@ -327,7 +327,7 @@ it('menampilkan sanksi di profil siswa, dengan tombol cabut hanya untuk Toolman 
 
 it('menghapus sanksi saat data demo dikembalikan', function () {
     $this->seed();
-    $unit = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
+    $unit = Asset::firstWhere('inventory_number', 'DEMO-015');
     $borrowing = $this->flow->request($this->student, 'Praktik', now()->addHour(), [$unit->catalog_item_id => 1]);
     $this->flow->approve($borrowing, $this->toolman, [$borrowing->items()->first()->id => $unit->id], now()->addHour());
     $this->flow->checkout($borrowing, $this->toolman);
@@ -336,5 +336,5 @@ it('menghapus sanksi saat data demo dikembalikan', function () {
     expect(BorrowingSanction::count())->toBe(1);
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(BorrowingSanction::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
+    expect(BorrowingSanction::where('user_id', $this->student->id)->count())->toBe(0)->and(Borrowing::find($borrowing->id))->toBeNull();
 });

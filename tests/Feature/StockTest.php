@@ -500,7 +500,7 @@ it('menolak aset untuk jenis habis pakai', function () {
     expect(Asset::count())->toBe(0);
 });
 
-it('mengembalikan saldo saat demo-reset dan tetap menyimpan stok awal, tambahan, dan koreksi', function () {
+it('tidak menyentuh stok nyata saat demo-reset, termasuk serah-terimanya', function () {
     $this->stock->add($this->rj45, $this->toolman, 5);
     $borrowing = ($this->setujui)(($this->ajukan)(6), 6);
     $this->minta->handover($borrowing, $this->toolman);
@@ -508,7 +508,7 @@ it('mengembalikan saldo saat demo-reset dan tetap menyimpan stok awal, tambahan,
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
 
-    expect(Borrowing::count())->toBe(0)->and(($this->saldo)())->toBe(14)
-        ->and(StockMovement::where('catalog_item_id', $this->rj45->catalog_item_id)->orderBy('id')->pluck('type')->map->value->all())->toBe(['initial', 'add', 'correction']);
+    expect(Borrowing::find($borrowing->id))->not->toBeNull()->and(($this->saldo)())->toBe(8)
+        ->and(StockMovement::where('catalog_item_id', $this->rj45->catalog_item_id)->orderBy('id')->pluck('type')->map->value->all())->toBe(['initial', 'add', 'handover', 'correction']);
     ($this->cocok)();
 });

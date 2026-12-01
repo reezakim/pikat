@@ -208,7 +208,7 @@ it('memakai indeks untuk lokasi dan verifikasi', function () {
 
 it('mengembalikan penanda aset demo saat demo-reset', function () {
     $this->seed();
-    $demo = Asset::firstWhere('inventory_number', 'PIKAT-CMP-201');
+    $demo = Asset::firstWhere('inventory_number', 'DEMO-001');
     $demo->forceFill(['needs_verification' => true])->save();
     $lain = ($this->unit)([], true);
 

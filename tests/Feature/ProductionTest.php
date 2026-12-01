@@ -113,11 +113,11 @@ it('menolak db:seed di production', function () {
 
 it('menolak pikat:demo-reset di production tanpa mengubah data', function () {
     $this->seed();
-    Asset::firstWhere('inventory_number', 'PIKAT-CMP-201')->update(['notes' => 'data asli']);
+    Asset::firstWhere('inventory_number', 'DEMO-015')->update(['notes' => 'data asli']);
     ($this->production)();
 
     $this->artisan('pikat:demo-reset --force')->assertFailed();
-    expect(Asset::firstWhere('inventory_number', 'PIKAT-CMP-201')->notes)->toBe('data asli');
+    expect(Asset::firstWhere('inventory_number', 'DEMO-015')->notes)->toBe('data asli');
 });
 
 it('menolak penanaman aset demo di production, dari jalur mana pun', function () {
