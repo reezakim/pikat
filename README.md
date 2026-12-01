@@ -90,7 +90,7 @@ Di Linux, `.env` harus bisa dibaca grup `www-data` di container: `sudo chgrp 33 
    docker compose exec -u www-data app php artisan pikat:setup
    ```
 
-`db:seed` dan `pikat:demo-reset` ditolak di production.
+`db:seed` dan `pikat:demo-reset` ditolak di production. Untuk mengosongkan sistem dan menyisakan akun Admin, lihat [Reset ke lingkungan segar](docs/RUNBOOK.md#reset-ke-lingkungan-segar).
 
 Tanpa `COMPOSE_PROJECT_NAME` dan `COMPOSE_FILE` di `.env`, tulis lengkap: `docker compose -p pikat-prod -f docker-compose.prod.yml ...`. Skrip cadangan membaca keduanya dari environment atau `.env`. Untuk proyek kedua di server yang sama, pakai direktori dan `.env` lain, lalu ganti `COMPOSE_PROJECT_NAME`, `APP_PORT`, `PIKAT_SUBNET`, dan `TRUSTED_PROXIES`.
 
@@ -149,7 +149,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:demo-reset`, dan `pikat:reset-bersih` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts` | Konfigurasi container, cadangan, dan pemulihan |
 | `tests/Feature` | Tes Pest |

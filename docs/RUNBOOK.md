@@ -1,0 +1,76 @@
+# Runbook operasional
+
+## Reset ke lingkungan segar
+
+`pikat:reset-bersih` menghapus **seluruh data operasional** dan menyisakan akun Admin, supaya sistem siap dipakai dari nol. Penghapusannya permanen, termasuk audit log dan foto. Satu-satunya jalan kembali adalah cadangan.
+
+### Kapan dipakai
+
+- Setelah demo atau latihan, sebelum sistem mulai dipakai sungguhan.
+- Setelah impor aset yang benar, untuk membuang transaksi latihan (`--simpan-aset`).
+
+Jangan dipakai untuk memperbaiki satu data yang salah, atau pada sistem yang sudah dipakai siswa.
+
+### Perbedaan dengan demo-reset
+
+| | `pikat:demo-reset` | `pikat:reset-bersih` |
+|---|---|---|
+| Transaksi | Dihapus | Dihapus |
+| Akun | Dipertahankan semua | Hanya Admin yang tersisa |
+| Aset dan katalog | Aset demo dikembalikan, yang lain tetap | Dihapus, kecuali `--simpan-aset` |
+| Stok | Jenis demo diulang, yang lain tetap | Dihapus |
+| Audit log | Dipertahankan | Dihapus, lalu ditulis satu baris baru |
+| Data contoh | Dimuat | Tidak ada |
+| Production | Selalu ditolak | Ditolak, kecuali `--izinkan-produksi` |
+
+Yang selalu dipertahankan: riwayat migrasi, peran, dan semua akun Admin apa adanya, termasuk kata sandinya. Semua sesi dihapus, jadi Admin harus masuk lagi.
+
+### Langkah
+
+Semua perintah dijalankan dari direktori aplikasinya. Periksa dulu direktorinya benar: `docker compose config | head -n 1`.
+
+**1. Cadangkan, lalu pastikan berkasnya ada dan tidak kosong.**
+
+```bash
+sh scripts/backup.sh
+ls -lh backups/ | tail -n 2
+```
+
+Salin cadangan ke komputer lain sebelum melanjutkan.
+
+**2. Lihat dulu yang akan dihapus.** Cocokkan host dan nama database.
+
+```bash
+# Komputer pengembangan
+docker compose exec app php artisan pikat:reset-bersih --dry-run
+# VPS demo atau latihan
+docker compose exec -u www-data app php artisan pikat:reset-bersih --dry-run
+# Production
+docker compose exec -u www-data app php artisan pikat:reset-bersih --izinkan-produksi --dry-run
+```
+
+**3. Jalankan.** Perintah meminta Anda mengetik host dari `APP_URL`, tanpa `https://` dan tanpa port.
+
+```bash
+# Komputer pengembangan
+docker compose exec app php artisan pikat:reset-bersih
+# VPS demo atau latihan, aset tetap
+docker compose exec -u www-data app php artisan pikat:reset-bersih --simpan-aset
+# Production. Tutup aplikasi dulu supaya tidak ada yang memakai.
+docker compose exec -u www-data app php artisan down
+docker compose exec -u www-data app php artisan pikat:reset-bersih --izinkan-produksi
+docker compose exec -u www-data app php artisan up
+```
+
+Tanpa terminal interaktif, tulis `--yakin --konfirmasi-host=HOST`. Jangan menyimpannya di skrip atau jadwal.
+
+**4. Periksa.** Masuk sebagai Admin, pastikan datanya kosong, lalu buat akun petugas di menu Pengguna.
+
+### Yang perlu diketahui
+
+- `--simpan-aset` juga mempertahankan lokasi, merek, dan foto barang. Foto yang diunggah akun yang dihapus dialihkan ke Admin.
+- Dengan `--simpan-aset`, status unit tidak diubah. Unit "Sedang dipinjam" atau "Menunggu pemeriksaan" harus diperbaiki di menu Aset.
+- Dengan `--simpan-aset`, jenis bahan habis pakai tetap ada tetapi saldonya hilang. Isi lagi dengan `pikat:impor-stok`. Formulir "Tambah jenis bahan" menolaknya karena jenisnya sudah ada.
+- Bila perintah gagal, semuanya dibatalkan. Berkas yang gagal dihapus hanya menjadi peringatan dan dicatat di log.
+- "Ingat saya" milik Admin tetap berlaku, karena akunnya dipertahankan apa adanya.
+- Memulihkan: `sh scripts/restore.sh`, lihat [RESTORE-LINUX.md](RESTORE-LINUX.md).
