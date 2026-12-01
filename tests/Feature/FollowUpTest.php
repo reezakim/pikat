@@ -346,5 +346,5 @@ it('menghapus kasus dan pesan saat data demo dikembalikan', function () {
     $this->followUps->sendMessage(($this->diteruskan)($this->student, $unit), $this->kaprog, 'Halo');
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(FollowUp::count())->toBe(0)->and(FollowUpMessage::count())->toBe(0)->and(Borrowing::count())->toBe(0);
+    expect(FollowUp::count())->toBe(0)->and(FollowUpMessage::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
 });

@@ -287,5 +287,5 @@ it('menghapus permintaan saat data demo dikembalikan', function () {
     ($this->minta)();
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(DueExtension::count())->toBe(0)->and(Borrowing::count())->toBe(0);
+    expect(DueExtension::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
 });

@@ -11,14 +11,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CatalogItem extends Model
 {
     use HasFactory;
 
+    public const MAX_PER_REQUEST = 30000;
+
     protected $fillable = [
         'category_id', 'manufacturer_id', 'name', 'specification', 'tracking_mode', 'unit',
         'is_borrowable', 'is_consumable', 'is_returnable', 'is_active', 'borrow_cutoff_time',
+        'max_per_request', 'low_stock_threshold',
     ];
 
     protected $attributes = [
@@ -37,6 +41,8 @@ class CatalogItem extends Model
             'is_consumable' => 'boolean',
             'is_returnable' => 'boolean',
             'is_active' => 'boolean',
+            'max_per_request' => 'integer',
+            'low_stock_threshold' => 'integer',
         ];
     }
 
@@ -58,6 +64,18 @@ class CatalogItem extends Model
     public function borrowingItems(): HasMany
     {
         return $this->hasMany(BorrowingItem::class);
+    }
+
+    /** Hanya untuk barang habis pakai. */
+    public function stockBalance(): HasOne
+    {
+        return $this->hasOne(StockBalance::class);
+    }
+
+    /** Saldo dikurangi yang sudah disetujui tetapi belum diserahkan. Muat dengan withStock(). */
+    public function availableStock(): int
+    {
+        return max(0, ($this->stockBalance?->quantity ?? 0) - (int) $this->reserved_quantity);
     }
 
     /** Batas jam pinjam dalam WIB, misal "13.00". */
@@ -90,13 +108,43 @@ class CatalogItem extends Model
         return $this->belongsTo(Photo::class, 'photo_id');
     }
 
-    /** Barang yang boleh tampil di katalog siswa. */
+    /** Barang di tab Pinjam. */
     #[Scope]
     protected function listed(Builder $query): void
     {
         $query->where('is_active', true)
             ->where('is_borrowable', true)
+            ->where('is_consumable', false)
             ->where('tracking_mode', TrackingMode::Individual);
+    }
+
+    /** Barang di tab Minta. */
+    #[Scope]
+    protected function requestable(Builder $query): void
+    {
+        $query->where('is_active', true)
+            ->where('is_borrowable', true)
+            ->where('is_consumable', true)
+            ->where('tracking_mode', TrackingMode::Quantity)
+            ->whereHas('stockBalance');
+    }
+
+    /** Jenis yang sama: nama, merek, dan spesifikasi persis sama. */
+    #[Scope]
+    protected function sameKind(Builder $query, string $name, ?int $manufacturerId, ?string $specification): void
+    {
+        $query->where('name', $name)
+            ->where('manufacturer_id', $manufacturerId)
+            ->whereRaw("COALESCE(specification, '') = ?", [(string) $specification]);
+    }
+
+    /** Memuat saldo dan jumlah yang sudah disetujui tetapi belum diserahkan. */
+    #[Scope]
+    protected function withStock(Builder $query): void
+    {
+        $query->with('stockBalance')->withSum(['borrowingItems as reserved_quantity' => fn (Builder $items) => $items
+            ->where('borrowing_type', BorrowingItem::TYPE_REQUEST)
+            ->where('item_status', BorrowingItemStatus::Approved)], 'quantity_approved');
     }
 
     /** Angka di kartu katalog: tersedia, jumlah unit aktif, dan yang sedang dipinjam. */

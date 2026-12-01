@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Enums\BorrowingType;
 use App\Models\Borrowing;
 use App\Support\Grafik;
 
@@ -19,7 +20,7 @@ class GrafikPeminjaman extends GrafikKaprog
 
     protected function hitung(): array
     {
-        $jumlah = Borrowing::query()->toBase()->where('approved_at', '>=', Grafik::mulai())
+        $jumlah = Borrowing::query()->toBase()->where('type', BorrowingType::Loan->value)->where('approved_at', '>=', Grafik::mulai())
             ->selectRaw(Grafik::kolomBulan('approved_at').' AS bulan, count(*) AS jumlah')->groupBy('bulan')
             ->pluck('jumlah', 'bulan');
 

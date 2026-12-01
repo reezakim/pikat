@@ -74,6 +74,9 @@ function riwayatAkun(string $kolom, User $akun): void
         'follow_up_messages.sender_id' => DB::table('follow_up_messages')->insert([
             'follow_up_id' => $kasus([]), 'sender_id' => $akun->id, 'body' => 'tes', 'created_at' => now(),
         ]),
+        'stock_movements.created_by' => DB::table('stock_movements')->insert([
+            'catalog_item_id' => $unit->catalog_item_id, 'type' => 'add', 'quantity' => 1, 'created_by' => $akun->id, 'created_at' => now(),
+        ]),
     };
 }
 

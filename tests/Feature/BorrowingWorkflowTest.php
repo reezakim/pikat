@@ -309,13 +309,13 @@ it('mengembalikan data demo ke kondisi awal', function () {
     $this->flow->checkout($borrowing, $this->toolman);
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(Borrowing::count())->toBe(0)
+    expect(Borrowing::where('type', 'loan')->count())->toBe(0)
         ->and($asset->fresh()->operational_status)->toBe(OperationalStatus::Ready);
 
     // Aset di luar CSV yang masih dipinjam tidak boleh ikut terhapus diam-diam.
     ($this->approveWith)(($this->ask)(), $this->units[0]);
     $this->artisan('pikat:demo-reset --force')->assertFailed();
-    expect(Borrowing::count())->toBe(1);
+    expect(Borrowing::where('type', 'loan')->count())->toBe(1);
 });
 
 it('menolak demo-reset di production', function () {

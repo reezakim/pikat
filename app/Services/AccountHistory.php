@@ -27,6 +27,7 @@ class AccountHistory
         'due_extensions' => ['requested_by', 'decided_by'],
         'follow_ups' => ['student_id', 'forwarded_by', 'resolved_by'],
         'follow_up_messages' => ['sender_id'],
+        'stock_movements' => ['created_by'],
     ];
 
     private const FLAG = 'has_history';

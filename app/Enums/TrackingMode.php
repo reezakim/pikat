@@ -4,7 +4,7 @@ namespace App\Enums;
 
 use Filament\Support\Contracts\HasLabel;
 
-/** Saat ini hanya Individual yang dipakai. Quantity menyusul bersama modul stok. */
+/** Quantity saat ini hanya untuk barang habis pakai. */
 enum TrackingMode: string implements HasLabel
 {
     case Individual = 'individual';

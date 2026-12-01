@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Filters;
 
 use App\Enums\BorrowingStatus;
+use App\Enums\BorrowingType;
 use App\Enums\RoleName;
 use App\Models\CatalogItem;
 use App\Models\User;
@@ -16,7 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Throwable;
 
-/** Filter menu Pengajuan. Filter jenis Pinjam/Minta menyusul bersama permintaan barang habis pakai. */
+/** Filter menu Pengajuan. */
 class BorrowingFilters
 {
     /** @return array<int, BaseFilter> */
@@ -24,6 +25,7 @@ class BorrowingFilters
     {
         return [
             SelectFilter::make('status')->label('Status')->multiple()->options(BorrowingStatus::class),
+            SelectFilter::make('type')->label('Jenis')->options(BorrowingType::class),
             SelectFilter::make('tenggat')->label('Tenggat')
                 ->options(['hari_ini' => 'Hari ini', '24_jam' => '24 jam ke depan', 'lewat' => 'Sudah lewat'])
                 ->query(fn (Builder $query, array $data): Builder => self::tenggat($query, $data['value'] ?? null)),

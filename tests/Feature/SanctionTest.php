@@ -336,5 +336,5 @@ it('menghapus sanksi saat data demo dikembalikan', function () {
     expect(BorrowingSanction::count())->toBe(1);
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
-    expect(BorrowingSanction::count())->toBe(0)->and(Borrowing::count())->toBe(0);
+    expect(BorrowingSanction::count())->toBe(0)->and(Borrowing::where('type', 'loan')->count())->toBe(0);
 });

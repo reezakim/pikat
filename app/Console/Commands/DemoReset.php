@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\StockMovementType;
 use App\Models\Approval;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
@@ -13,6 +14,7 @@ use App\Models\FollowUpMessage;
 use App\Models\Inspection;
 use App\Services\AuditLogger;
 use App\Services\DemoAssetSource;
+use App\Services\DemoStockSource;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -20,9 +22,9 @@ class DemoReset extends Command
 {
     protected $signature = 'pikat:demo-reset {--force : Lewati pertanyaan konfirmasi}';
 
-    protected $description = 'Hapus semua transaksi dan kembalikan aset demo ke kondisi awal';
+    protected $description = 'Hapus semua transaksi dan kembalikan aset dan stok demo ke kondisi awal';
 
-    public function handle(DemoAssetSource $source, AuditLogger $audit): int
+    public function handle(DemoAssetSource $source, DemoStockSource $stock, AuditLogger $audit): int
     {
         if ($this->laravel->isProduction()) {
             $this->error('Ditolak: perintah ini tidak boleh dijalankan di production.');
@@ -50,7 +52,12 @@ class DemoReset extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($source, $audit, $total): void {
+        $withRequests = DB::transaction(function () use ($source, $stock, $audit, $total): bool {
+            // Serah-terima dibatalkan bersama transaksinya. Stok awal, penambahan, dan koreksi bukan transaksi, jadi tetap.
+            DB::statement('LOCK TABLE stock_balances IN SHARE ROW EXCLUSIVE MODE');
+            DB::table('stock_movements')->where('type', StockMovementType::Handover->value)->delete();
+            DB::statement('UPDATE stock_balances SET quantity = (SELECT COALESCE(SUM(gerak.quantity), 0)
+                FROM stock_movements gerak WHERE gerak.catalog_item_id = stock_balances.catalog_item_id)');
             FollowUpMessage::query()->delete();
             FollowUp::query()->delete();
             DueExtension::query()->delete();
@@ -60,10 +67,17 @@ class DemoReset extends Command
             BorrowingItem::query()->delete();
             Borrowing::query()->delete();
             $source->sync();
+            $withRequests = $stock->sync();
             $audit->record('demo.reset', 'borrowings', null, ['borrowings' => $total]);
+
+            return $withRequests;
         });
 
-        $this->info("Selesai: {$total} transaksi dihapus, aset demo kembali ke kondisi awal.");
+        $this->info("Selesai: {$total} transaksi dihapus, aset dan stok demo kembali ke kondisi awal.");
+
+        if (! $withRequests) {
+            $this->warn('Permintaan contoh tidak dibuat: akun demo "siswa" atau "toolman" tidak ada atau tidak aktif.');
+        }
 
         return self::SUCCESS;
     }

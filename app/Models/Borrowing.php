@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
+use App\Enums\BorrowingType;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
 use Carbon\CarbonInterface;
@@ -16,13 +17,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Borrowing extends Model
 {
     protected $fillable = [
-        'transaction_number', 'user_id', 'purpose', 'requested_at', 'requested_due_at', 'approved_due_at',
+        'transaction_number', 'type', 'user_id', 'purpose', 'requested_at', 'requested_due_at', 'approved_due_at',
         'status', 'approved_by', 'approved_at', 'rejection_reason',
     ];
+
+    protected $attributes = ['type' => BorrowingItem::TYPE_LOAN];
 
     protected function casts(): array
     {
         return [
+            'type' => BorrowingType::class,
             'status' => BorrowingStatus::class,
             'requested_at' => 'datetime',
             'requested_due_at' => 'datetime',
@@ -57,8 +61,13 @@ class Borrowing extends Model
         return $this->hasMany(DueExtension::class)->orderBy('id');
     }
 
-    /** Tenggat yang berlaku: yang disetujui, atau yang diminta selama belum ada keputusan. */
-    public function dueAt(): CarbonInterface
+    public function isRequest(): bool
+    {
+        return $this->type === BorrowingType::Request;
+    }
+
+    /** Tenggat yang berlaku: yang disetujui, atau yang diminta selama belum ada keputusan. Minta tidak punya tenggat. */
+    public function dueAt(): ?CarbonInterface
     {
         return $this->approved_due_at ?? $this->requested_due_at;
     }
@@ -90,9 +99,13 @@ class Borrowing extends Model
         }]);
     }
 
-    /** Ringkasan barang, misal "2 x Laptop ACER, Projector". */
+    /** Ringkasan barang, misal "2 x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
     public function itemSummary(): string
     {
+        if ($this->isRequest()) {
+            return $this->items->map(fn (BorrowingItem $item): string => "{$item->quantityLabel()} {$item->catalogItem->name}")->implode(', ');
+        }
+
         return $this->items
             ->groupBy('catalog_item_id')
             ->map(fn ($items) => ($items->count() > 1 ? $items->count().' x ' : '').$items->first()->catalogItem->name)

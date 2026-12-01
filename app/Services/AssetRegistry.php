@@ -6,6 +6,7 @@ use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
+use App\Models\CatalogItem;
 use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -26,6 +27,7 @@ class AssetRegistry
 
         return DB::transaction(function () use ($data, $actor): Asset {
             $asset = new Asset($data);
+            $this->refuseConsumable($asset);
             $this->validateStatus($asset);
             $asset->save();
             $this->audit->record('asset.created', $asset, $actor, null, $asset->getAttributes());
@@ -43,6 +45,10 @@ class AssetRegistry
             $this->followUps->lockBorrowings($asset->id);
             $asset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
             $asset->fill($data);
+
+            if ($asset->isDirty('catalog_item_id')) {
+                $this->refuseConsumable($asset);
+            }
 
             if ($asset->isDirty(self::PROTECTED_FIELDS)) {
                 if ($asset->activeAllocations()->exists()) {
@@ -78,6 +84,14 @@ class AssetRegistry
 
             return $asset->refresh();
         });
+    }
+
+    /** Satu jenis barang berada di satu mode saja: habis pakai memakai stok, bukan unit. */
+    private function refuseConsumable(Asset $asset): void
+    {
+        if (CatalogItem::query()->whereKey($asset->catalog_item_id)->where('is_consumable', true)->exists()) {
+            throw new WorkflowException('Barang habis pakai dicatat di menu Stok, bukan sebagai aset.');
+        }
     }
 
     private function validateStatus(Asset $asset): void

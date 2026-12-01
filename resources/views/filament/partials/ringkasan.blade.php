@@ -15,7 +15,8 @@
         <dt>Barang</dt>
         <dd>
             @foreach ($items as $item)
-                <span class="pikat-baris">{{ $item->catalogItem->name }}
+                <span class="pikat-baris">{{ $item->catalogItem->name }}@if ($item->isRequest()), {{ $item->quantityDetail() }}@endif
+
                     @if ($item->asset)
                         <span class="pikat-nomor">{{ $item->asset->inventory_number }}</span>
                     @endif
@@ -27,5 +28,7 @@
         </dd>
     </div>
     <div><dt>Tujuan</dt><dd>{{ $borrowing->purpose }}</dd></div>
-    <div><dt>{{ $borrowing->approved_due_at ? 'Tenggat' : 'Tenggat diminta' }}</dt><dd>{{ Waktu::tampil($borrowing->dueAt()) }}</dd></div>
+    @unless ($borrowing->isRequest())
+        <div><dt>{{ $borrowing->approved_due_at ? 'Tenggat' : 'Tenggat diminta' }}</dt><dd>{{ Waktu::tampil($borrowing->dueAt()) }}</dd></div>
+    @endunless
 </dl>

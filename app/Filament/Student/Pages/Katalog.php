@@ -8,11 +8,13 @@ use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Services\BorrowingWorkflow;
 use App\Services\CatalogStatus;
+use App\Services\ConsumableWorkflow;
 use App\Services\SanctionService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
@@ -37,6 +39,9 @@ class Katalog extends Page
 
     protected string $view = 'filament.student.katalog';
 
+    /** 'pinjam' atau 'minta'. */
+    public string $tab = 'pinjam';
+
     public string $cari = '';
 
     public string $kategori = '';
@@ -44,6 +49,17 @@ class Katalog extends Page
     /** @var array<int, int> [catalog_item_id => 1]. Diperiksa ulang di server saat diajukan. */
     #[Session]
     public array $keranjang = [];
+
+    /** @var array<int, int> [catalog_item_id => 1]. Jumlahnya diisi saat mengajukan. */
+    #[Session]
+    public array $keranjangMinta = [];
+
+    public function pilihTab(string $tab): void
+    {
+        $this->tab = $tab === 'minta' ? 'minta' : 'pinjam';
+        $this->kategori = '';
+        $this->resetPage();
+    }
 
     public function updatedCari(): void
     {
@@ -77,6 +93,64 @@ class Katalog extends Page
     public function hapus(int $id): void
     {
         unset($this->keranjang[$id]);
+    }
+
+    /** Menekan Minta juga memulai sanksi yang menunggu. */
+    public function tambahMinta(int $id): void
+    {
+        $item = CatalogItem::query()->requestable()->withStock()->find($id);
+
+        if ($item === null || $item->availableStock() < 1) {
+            return;
+        }
+
+        if ($blokir = app(SanctionService::class)->attempt(auth()->user())) {
+            Notification::make()->title('Belum bisa meminta')->body($blokir->pesan)->danger()->persistent()->send();
+
+            return;
+        }
+
+        $this->keranjangMinta[$id] = 1;
+    }
+
+    public function hapusMinta(int $id): void
+    {
+        unset($this->keranjangMinta[$id]);
+    }
+
+    public function ajukanMintaAction(): Action
+    {
+        return Action::make('ajukanMinta')
+            ->label('Ajukan permintaan')
+            ->icon(Heroicon::PaperAirplane)
+            ->disabled($this->keranjangMinta === [])
+            ->modalHeading('Ajukan permintaan')
+            ->modalDescription('Toolman menentukan jumlah yang diberikan. Barang ini tidak perlu dikembalikan.')
+            ->modalWidth(Width::Large)
+            ->schema(fn (): array => [
+                ...$this->barangMinta()->map(fn (CatalogItem $item): TextInput => $this->isianJumlah($item))->all(),
+                Textarea::make('purpose')->label('Tujuan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)
+                    ->validationMessages(['required' => 'Tulis untuk apa barang ini diminta.']),
+            ])
+            ->modalSubmitActionLabel('Ajukan')
+            ->action(function (Action $action, array $data, ConsumableWorkflow $workflow): void {
+                $jumlah = [];
+
+                // Hanya barang yang tampil di jendela. Yang sudah tidak dapat diminta ikut hilang dari keranjang.
+                foreach ($this->barangMinta()->modelKeys() as $id) {
+                    $jumlah[$id] = (int) ($data["jumlah_{$id}"] ?? 0);
+                }
+
+                Jalankan::aksi(
+                    $action,
+                    fn () => $workflow->request(auth()->user(), $data['purpose'], $jumlah),
+                    'Permintaan terkirim',
+                    'Tunggu keputusan Toolman. Kamu bisa memantaunya di Pinjaman saya.',
+                );
+
+                $this->keranjangMinta = [];
+                $this->redirect(PinjamanSaya::getUrl());
+            });
     }
 
     public function ajukanAction(): Action
@@ -130,9 +204,11 @@ class Katalog extends Page
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
+        $minta = $this->tab === 'minta';
         $like = '%'.addcslashes(trim($this->cari), '%_\\').'%';
 
-        $barang = CatalogItem::query()->listed()->withCardCounts()
+        $barang = CatalogItem::query()
+            ->when($minta, fn (Builder $query) => $query->requestable()->withStock(), fn (Builder $query) => $query->listed()->withCardCounts())
             ->with(['category', 'manufacturer', 'coverPhoto'])
             ->when(trim($this->cari) !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('name', 'ilike', $like)
@@ -147,9 +223,10 @@ class Katalog extends Page
             'sanksi' => app(SanctionService::class)->state(auth()->user()),
             'dipegang' => $this->dipegang(),
             // Teks siap tampil, bukan properti Livewire, supaya data siswa lain tidak ikut tersimpan di browser.
-            'peminjam' => app(CatalogStatus::class)->borrowers($barang->pluck('id')->all()),
-            'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $items->listed())->orderBy('name')->pluck('name', 'id'),
+            'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->pluck('id')->all()),
+            'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())->orderBy('name')->pluck('name', 'id'),
             'totalKeranjang' => count($this->keranjang),
+            'totalMinta' => count($this->keranjangMinta),
         ];
     }
 
@@ -163,6 +240,30 @@ class Katalog extends Page
     private function lewatBatas(): Collection
     {
         return $this->barangKeranjang()->filter(fn (CatalogItem $item): bool => $item->isAfterCutoff(now()));
+    }
+
+    private function isianJumlah(CatalogItem $item): TextInput
+    {
+        $tersedia = $item->availableStock();
+        $batas = min($tersedia, $item->max_per_request ?? $tersedia);
+
+        return TextInput::make("jumlah_{$item->id}")
+            ->label($item->name)
+            ->numeric()->integer()->minValue(1)->maxValue($batas)->required()
+            ->suffix($item->stockBalance->unit)
+            ->helperText("Tersedia {$item->stockBalance->label($tersedia)}."
+                .($item->max_per_request === null ? '' : " Maksimal {$item->stockBalance->label($item->max_per_request)} per permintaan."))
+            ->validationMessages([
+                'required' => 'Isi jumlahnya.',
+                'min' => 'Jumlah minimal 1.',
+                'max' => 'Paling banyak '.$item->stockBalance->label($batas).'.',
+            ]);
+    }
+
+    /** @return Collection<int, CatalogItem> */
+    private function barangMinta(): Collection
+    {
+        return CatalogItem::query()->requestable()->withStock()->whereKey(array_keys($this->keranjangMinta))->orderBy('name')->get();
     }
 
     /** @return Collection<int, CatalogItem> */

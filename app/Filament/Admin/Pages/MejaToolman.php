@@ -9,6 +9,7 @@ use App\Filament\Admin\Widgets\AntreanRusak;
 use App\Filament\Admin\Widgets\AntreanSanksi;
 use App\Filament\Admin\Widgets\AntreanTambahWaktu;
 use App\Filament\Admin\Widgets\AntreanSiapDiambil;
+use App\Filament\Admin\Widgets\AntreanStokMenipis;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -38,7 +39,7 @@ class MejaToolman extends Page
     /** @return array<int, class-string> */
     protected function antrean(): array
     {
-        return [AntreanPersetujuan::class, AntreanTambahWaktu::class, AntreanSiapDiambil::class, AntreanDipinjam::class, AntreanPemeriksaan::class, AntreanRusak::class, AntreanSanksi::class];
+        return [AntreanPersetujuan::class, AntreanTambahWaktu::class, AntreanSiapDiambil::class, AntreanDipinjam::class, AntreanPemeriksaan::class, AntreanRusak::class, AntreanSanksi::class, AntreanStokMenipis::class];
     }
 
     /** @return array<string, mixed> */

@@ -20,18 +20,18 @@
         </dl>
     </article>
 
-    <x-filament::section heading="Riwayat pinjam">
+    <x-filament::section heading="Riwayat pinjam dan minta">
         @if ($riwayat->isEmpty())
-            <p class="pikat-bantu">Siswa ini belum pernah mengajukan pinjaman.</p>
+            <p class="pikat-bantu">Siswa ini belum pernah mengajukan pinjaman atau permintaan.</p>
         @else
             <div class="pikat-gulir">
                 <table class="pikat-tabel">
-                    <thead><tr><th scope="col">Barang</th><th scope="col">Unit</th><th scope="col">Diajukan</th><th scope="col">Status</th></tr></thead>
+                    <thead><tr><th scope="col">Barang</th><th scope="col">Unit atau jumlah</th><th scope="col">Diajukan</th><th scope="col">Status</th></tr></thead>
                     <tbody>
                         @foreach ($riwayat as $item)
                             <tr wire:key="riwayat-{{ $item->id }}">
                                 <td>{{ $item->catalogItem->name }}</td>
-                                <td class="pikat-nomor">{{ $item->asset?->inventory_number ?? '-' }}</td>
+                                <td class="pikat-nomor">{{ $item->isRequest() ? $item->quantityLabel() : ($item->asset?->inventory_number ?? '-') }}</td>
                                 <td>{{ Waktu::tampil($item->borrowing->requested_at) }}</td>
                                 <td><x-filament::badge :color="$item->item_status->getColor()">{{ $item->item_status->getLabel() }}</x-filament::badge></td>
                             </tr>

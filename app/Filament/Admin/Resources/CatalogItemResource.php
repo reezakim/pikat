@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
 use App\Filament\Support\FotoBarang;
 use App\Models\CatalogItem;
+use App\Services\StockService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -43,7 +44,7 @@ class CatalogItemResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('coverPhoto')->withAvailableCount()->withCount('assets');
+        return parent::getEloquentQuery()->with(['coverPhoto', 'stockBalance'])->withAvailableCount()->withCount('assets');
     }
 
     public static function form(Schema $schema): Schema
@@ -56,13 +57,24 @@ class CatalogItemResource extends Resource
             Textarea::make('specification')->label('Spesifikasi')->rows(2),
             // Teks, bukan pemilih waktu, supaya selalu 24 jam dan tidak ikut digeser zona waktu.
             TextInput::make('borrow_cutoff_time')->label('Batas jam pinjam (WIB)')
+                ->hidden(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
                 ->placeholder('13:00')->mask('99:99')
                 ->rule('date_format:H:i')
                 ->validationMessages(['date_format' => 'Tulis jam 00:00 sampai 23:59, misal 13:00.'])
                 ->formatStateUsing(fn (?string $state): ?string => filled($state) ? substr($state, 0, 5) : null)
                 ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null)
                 ->helperText('Kosongkan bila tanpa batas. Lewat jam ini siswa tetap bisa mengajukan, Toolman yang memutuskan.'),
-            Toggle::make('is_borrowable')->label('Boleh dipinjam siswa')->default(true),
+            TextInput::make('max_per_request')->label('Maksimal per permintaan')
+                ->visible(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+                ->numeric()->integer()->minValue(1)->maxValue(CatalogItem::MAX_PER_REQUEST)
+                ->suffix(fn (?CatalogItem $record): ?string => $record?->stockBalance?->unit)
+                ->helperText('Kosongkan bila tanpa batas.'),
+            TextInput::make('low_stock_threshold')->label('Ambang stok menipis')
+                ->visible(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+                ->numeric()->integer()->minValue(0)->maxValue(StockService::MAX)
+                ->suffix(fn (?CatalogItem $record): ?string => $record?->stockBalance?->unit)
+                ->helperText('Muncul di Meja Toolman bila saldo sama dengan atau di bawah angka ini. Kosongkan bila tidak perlu.'),
+            Toggle::make('is_borrowable')->label(fn (?CatalogItem $record): string => $record?->is_consumable ? 'Boleh diminta siswa' : 'Boleh dipinjam siswa')->default(true),
             Toggle::make('is_active')->label('Aktif')->default(true)->helperText('Matikan untuk mengarsipkan.'),
         ]);
     }
@@ -78,7 +90,9 @@ class CatalogItemResource extends Resource
                 TextColumn::make('category.name')->label('Kategori'),
                 TextColumn::make('manufacturer.name')->label('Pabrikan')->placeholder('-')->searchable(),
                 TextColumn::make('available_count')->label('Tersedia')
-                    ->formatStateUsing(fn (CatalogItem $record) => "{$record->available_count} dari {$record->assets_count} unit"),
+                    ->formatStateUsing(fn (CatalogItem $record) => $record->is_consumable
+                        ? ($record->stockBalance?->label() ?? 'Belum ada stok')
+                        : "{$record->available_count} dari {$record->assets_count} unit"),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->filters([

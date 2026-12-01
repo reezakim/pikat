@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BorrowingType;
 use App\Enums\ConditionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
@@ -14,10 +15,10 @@ use Illuminate\Database\Eloquent\Builder;
 /** Ringkasan riwayat siswa, dihitung dari data transaksi. */
 class StudentHistory
 {
-    /** Transaksi yang pernah disetujui. */
+    /** Peminjaman yang pernah disetujui. Minta tidak dihitung. */
     public function borrowedCount(User $student): int
     {
-        return Borrowing::query()->whereBelongsTo($student)->whereNotNull('approved_at')->count();
+        return Borrowing::query()->whereBelongsTo($student)->where('type', BorrowingType::Loan)->whereNotNull('approved_at')->count();
     }
 
     /** @return LengthAwarePaginator<int, BorrowingItem> */

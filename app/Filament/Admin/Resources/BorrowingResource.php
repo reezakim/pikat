@@ -54,6 +54,7 @@ class BorrowingResource extends Resource
                     ->label('Nomor')
                     ->extraAttributes(['class' => 'pikat-nomor'])
                     ->searchable(query: fn (Builder $query, string $search) => $query->search($search)),
+                TextColumn::make('type')->label('Jenis')->badge(),
                 TextColumn::make('user.name')->label('Siswa')->description(fn (Borrowing $record) => $record->user->class_name),
                 TextColumn::make('barang')->label('Barang')->state(fn (Borrowing $record) => $record->itemSummary())->wrap(),
                 TextColumn::make('tenggat')->label('Tenggat')->state(fn (Borrowing $record) => Waktu::tampil($record->dueAt()))->wrap(),
@@ -78,13 +79,16 @@ class BorrowingResource extends Resource
         return $schema->components([
             Section::make('Pengajuan')->columns(['sm' => 2])->columnSpanFull()->schema([
                 TextEntry::make('status')->label('Status')->badge(),
+                TextEntry::make('type')->label('Jenis')->badge(),
                 TextEntry::make('transaction_number')->label('Nomor')->extraAttributes(['class' => 'pikat-nomor']),
                 TextEntry::make('user.name')->label('Siswa'),
                 TextEntry::make('user.class_name')->label('Kelas')->placeholder('Belum diisi'),
                 TextEntry::make('purpose')->label('Tujuan')->columnSpanFull(),
                 TextEntry::make('diajukan')->label('Diajukan')->state(fn (Borrowing $record) => Waktu::tampil($record->requested_at)),
-                TextEntry::make('diminta')->label('Tenggat diminta')->state(fn (Borrowing $record) => Waktu::tampil($record->requested_due_at)),
-                TextEntry::make('disetujui')->label('Tenggat disetujui')->state(fn (Borrowing $record) => Waktu::tampil($record->approved_due_at)),
+                TextEntry::make('diminta')->label('Tenggat diminta')->state(fn (Borrowing $record) => Waktu::tampil($record->requested_due_at))
+                    ->hidden(fn (Borrowing $record): bool => $record->isRequest()),
+                TextEntry::make('disetujui')->label('Tenggat disetujui')->state(fn (Borrowing $record) => Waktu::tampil($record->approved_due_at))
+                    ->hidden(fn (Borrowing $record): bool => $record->isRequest()),
                 TextEntry::make('approver.name')->label('Disetujui oleh')->placeholder('-'),
                 TextEntry::make('rejection_reason')->label('Alasan penolakan')->columnSpanFull()
                     ->visible(fn (Borrowing $record) => filled($record->rejection_reason)),
@@ -101,14 +105,20 @@ class BorrowingResource extends Resource
                 ]),
             RepeatableEntry::make('items')->label('Barang')->columnSpanFull()->columns(['sm' => 2])->schema([
                 TextEntry::make('catalogItem.name')->label('Barang'),
-                TextEntry::make('asset.inventory_number')->label('Unit')->placeholder('Belum dipilih')->extraAttributes(['class' => 'pikat-nomor']),
+                TextEntry::make('asset.inventory_number')->label('Unit')->placeholder('Belum dipilih')->extraAttributes(['class' => 'pikat-nomor'])
+                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
+                TextEntry::make('jumlah')->label('Jumlah')->state(fn (BorrowingItem $record): string => ucfirst($record->quantityDetail()))
+                    ->visible(fn (BorrowingItem $record): bool => $record->isRequest()),
                 TextEntry::make('item_status')->label('Status')->badge(),
                 TextEntry::make('batas')->label('Batas jam')->badge()->color('warning')->icon(Heroicon::Clock)
                     ->state(fn (BorrowingItem $record): ?string => $record->cutoffLabel())
                     ->visible(fn (BorrowingItem $record): bool => $record->after_cutoff),
-                TextEntry::make('diterima')->label('Diterima kembali')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->received_at)),
-                TextEntry::make('diperiksa')->label('Selesai diperiksa')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->completed_at)),
-                TextEntry::make('returnInspection.notes')->label('Catatan pemeriksaan')->placeholder('-'),
+                TextEntry::make('diterima')->label('Diterima kembali')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->received_at))
+                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
+                TextEntry::make('diperiksa')->label('Selesai diperiksa')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->completed_at))
+                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
+                TextEntry::make('returnInspection.notes')->label('Catatan pemeriksaan')->placeholder('-')
+                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
                 TextEntry::make('kerusakan')->label('Riwayat kerusakan')->columnSpanFull()
                     ->state(fn (BorrowingItem $record): ?string => $record->followUp?->historyLine())
                     ->visible(fn (BorrowingItem $record): bool => $record->followUp !== null),

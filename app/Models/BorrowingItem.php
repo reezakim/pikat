@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\InspectionType;
 use App\Enums\TrackingMode;
+use App\Support\Satuan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,18 +15,22 @@ class BorrowingItem extends Model
 {
     public const TYPE_LOAN = 'loan';
 
+    public const TYPE_REQUEST = 'request';
+
     protected $fillable = [
-        'borrowing_id', 'catalog_item_id', 'tracking_mode_snapshot', 'asset_id', 'quantity_requested',
-        'quantity_issued', 'quantity_returned', 'quantity_consumed', 'unit_snapshot', 'item_status', 'after_cutoff',
+        'borrowing_id', 'catalog_item_id', 'tracking_mode_snapshot', 'asset_id', 'quantity_requested', 'quantity_approved',
+        'quantity_issued', 'quantity_returned', 'quantity_consumed', 'unit_snapshot', 'unit_note_snapshot', 'item_status', 'after_cutoff',
     ];
 
     protected $attributes = ['borrowing_type' => self::TYPE_LOAN, 'after_cutoff' => false];
 
-    /** borrower_id selalu disalin dari transaksinya, tidak pernah dari masukan. */
+    /** borrower_id dan borrowing_type selalu disalin dari transaksinya, tidak pernah dari masukan. */
     protected static function booted(): void
     {
         static::creating(function (BorrowingItem $item): void {
-            $item->borrower_id = Borrowing::query()->whereKey($item->borrowing_id)->value('user_id');
+            $borrowing = Borrowing::query()->toBase()->where('id', $item->borrowing_id)->first(['user_id', 'type']);
+            $item->borrower_id = $borrowing?->user_id;
+            $item->borrowing_type = $borrowing?->type ?? self::TYPE_LOAN;
         });
     }
 
@@ -35,6 +40,7 @@ class BorrowingItem extends Model
             'tracking_mode_snapshot' => TrackingMode::class,
             'item_status' => BorrowingItemStatus::class,
             'after_cutoff' => 'boolean',
+            'quantity_approved' => 'integer',
         ];
     }
 
@@ -71,6 +77,31 @@ class BorrowingItem extends Model
     public function followUp(): HasOne
     {
         return $this->hasOne(FollowUp::class);
+    }
+
+    public function isRequest(): bool
+    {
+        return $this->borrowing_type === self::TYPE_REQUEST;
+    }
+
+    /** Jumlah dengan satuan dan kemasan saat diajukan. */
+    public function quantityText(int $quantity): string
+    {
+        return Satuan::teks($quantity, $this->unit_snapshot, $this->unit_note_snapshot);
+    }
+
+    /** Jumlah yang berlaku: yang diberikan, atau yang diminta selama belum ada keputusan. */
+    public function quantityLabel(): string
+    {
+        return $this->quantityText($this->quantity_approved ?? (int) $this->quantity_requested);
+    }
+
+    /** Diminta dan diberikan, untuk rincian. */
+    public function quantityDetail(): string
+    {
+        $requested = 'diminta '.$this->quantityText((int) $this->quantity_requested);
+
+        return $this->quantity_approved === null ? $requested : "{$requested}, diberikan ".$this->quantityText($this->quantity_approved);
     }
 
     /** Lencana "Setelah 13.00", atau null bila diajukan sebelum batas jam. */

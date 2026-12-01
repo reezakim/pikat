@@ -163,3 +163,23 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Audit impor hanya satu baris: jumlah dibuat, jumlah dilewati, dan pelaku konsol. Impor tanpa akun baru tidak dicatat | Bunyi tugas, dan tidak ada yang berubah | tidak
 2026-12-01 | Nama atau kelas yang diawali tanda rumus diberi petik di CSV kredensial saja | Mencegah Excel menjalankannya. Data di database tidak diubah | tidak
 2026-12-01 | Penahanan permintaan Livewire bergantung pada proses PHP yang baru di tiap permintaan (Apache mod_php). Uji ulang sebelum memakai Octane atau sejenisnya | Livewire 4.4 melewati middleware bila rutenya sama dengan yang terakhir diperiksa di proses itu | tidak
+
+**P14: Minta barang habis pakai dan stok**
+
+2026-12-01 | `pikat:impor-aset` (P19) tidak ditemukan di repo, jadi pola `pikat:impor-stok` diambil dari `pikat:impor-siswa` dan daftar konvensi di tugas | Samakan lagi bila P19 masuk | ya
+2026-12-01 | `stock_balances` unik per jenis barang, menggantikan (jenis, lokasi) di ERD dan FEATURES-v2. Lokasinya disimpan di saldo, boleh kosong | Bunyi tugas. BR-003 tetap dipenuhi, satu jenis satu lokasi | ya
+2026-12-01 | Jenis pergerakan `initial`, `add`, `handover`, `correction`, menggantikan nama di ERD dan FEATURES-v2 | Bunyi tugas | tidak
+2026-12-01 | Tersedia = saldo dikurangi yang sudah disetujui tetapi belum diserahkan. Ambang "Stok menipis" memakai saldo | FEATURES-v2 bagian 5.6 dan bunyi tugas | tidak
+2026-12-01 | Toolman boleh memberi 0 untuk sebagian barang (item itu ditolak). Semua 0 harus lewat Tolak | Satu barang habis tidak boleh menahan barang lain | ya
+2026-12-01 | Koreksi diisi sebagai hasil hitung fisik, dan ditolak bila saldo berubah sejak jendela dibuka | Selisih yang dihitung dari saldo lama akan salah | tidak
+2026-12-01 | Permintaan yang disetujui tidak bisa diserahkan bila saldo turun karena koreksi, sampai stok ditambah | Stok tidak boleh negatif, dan pembatalan persetujuan belum ada | ya
+2026-12-01 | Satuan dan keterangan kemasan disalin ke item saat diajukan | Riwayat tidak berubah bila kemasannya berubah | tidak
+2026-12-01 | Kategori, merek, dan lokasi di CSV harus sudah ada di data master dan ditulis persis sama. Yang dibuat hanya jenis katalog | BR-005, tanpa menebak | ya
+2026-12-01 | `source_reference` yang sudah tercatat dilewati walau jumlahnya di berkas berbeda, dan selisihnya dilaporkan | Stok awal tidak boleh dikenakan dua kali. Perubahan lewat menu Stok | ya
+2026-12-01 | "Kali meminjam" dan grafik peminjaman hanya menghitung Pinjam | Minta bukan peminjaman | tidak
+2026-12-01 | `pikat:demo-reset` membatalkan serah-terima dan menghitung ulang saldo. Stok awal, penambahan, dan koreksi tetap, kecuali jenis demo yang diulang dari awal | Yang dihapus hanya transaksi. Data demo harus sama di tiap pengulangan | tidak
+2026-12-01 | Jenis bahan bisa dibuat dan diubah di menu Stok. Saldo hanya lewat Tambah stok atau Koreksi | Revisi pemilik | tidak
+2026-12-01 | Satuan boleh diubah tanpa konversi dan tercatat di audit. Permintaan lama tetap memakai satuan saat diajukan, riwayat stok memakai satuan sekarang | Salah ketik satuan harus bisa diperbaiki | ya
+2026-12-01 | Jenis dengan nama, merek, dan spesifikasi persis sama ditolak di formulir | Sama dengan kunci jenis di impor stok | tidak
+2026-12-01 | Tanda DATA DEMO pada jenis katalog ditaruh di spesifikasi, pada permintaan di tujuan, pada pergerakan di catatan | Katalog tidak punya kolom catatan | tidak
+2026-12-01 | Bila akun demo tidak ada atau tidak aktif, permintaan contoh dilewati dengan peringatan | Tidak mengarang akun siswa | tidak

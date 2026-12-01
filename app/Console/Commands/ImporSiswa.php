@@ -2,12 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\MasukanCsv;
 use App\Exceptions\WorkflowException;
 use App\Services\StudentImport;
 use App\Support\CsvSiswa;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
-use Symfony\Component\Console\Input\StreamableInputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -16,6 +16,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class ImporSiswa extends Command
 {
+    use MasukanCsv;
+
     protected $signature = 'pikat:impor-siswa
         {berkas : Berkas CSV, atau - untuk membaca dari stdin}
         {--dry-run : Tampilkan pratinjau dan galat tanpa menulis apa pun}';
@@ -57,23 +59,6 @@ class ImporSiswa extends Command
         return self::SUCCESS;
     }
 
-    private function readCsv(): string
-    {
-        $path = (string) $this->argument('berkas');
-
-        if ($path === '-') {
-            $stream = $this->input instanceof StreamableInputInterface ? $this->input->getStream() : null;
-
-            return (string) ($stream === null ? file_get_contents('php://stdin') : stream_get_contents($stream));
-        }
-
-        if (! is_file($path) || ! is_readable($path)) {
-            throw new WorkflowException('Berkas tidak ditemukan atau tidak bisa dibaca.');
-        }
-
-        return (string) file_get_contents($path);
-    }
-
     /** @param  list<array<string, mixed>>  $plan */
     private function report(array $plan): void
     {
@@ -113,24 +98,5 @@ class ImporSiswa extends Command
     private function plainCell(string $value): string
     {
         return preg_match('/\A[=+\-@]/', $value) === 1 ? "'".$value : $value;
-    }
-
-    private function actor(): string
-    {
-        $user = function_exists('posix_geteuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? null) : null;
-
-        return 'konsol'.($user === null ? '' : " ({$user})");
-    }
-
-    private function note(string $message): void
-    {
-        $this->output->getErrorStyle()->writeln($message, OutputInterface::OUTPUT_RAW);
-    }
-
-    private function fails(string $message): int
-    {
-        $this->note($message);
-
-        return self::FAILURE;
     }
 }

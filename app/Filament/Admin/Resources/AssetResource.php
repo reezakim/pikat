@@ -70,7 +70,8 @@ class AssetResource extends Resource
             TextInput::make('inventory_number')->label('Nomor inventaris')->required()->maxLength(255)
                 ->unique(ignoreRecord: true)
                 ->validationMessages(['unique' => 'Nomor inventaris ini sudah dipakai aset lain.']),
-            Select::make('catalog_item_id')->label('Barang')->required()->relationship('catalogItem', 'name')
+            Select::make('catalog_item_id')->label('Barang')->required()
+                ->relationship('catalogItem', 'name', fn (Builder $query) => $query->where('is_consumable', false))
                 ->searchable()->preload()->disabled($locked)
                 ->live()
                 // Foto model lama tidak berlaku untuk barang lain. Foto khusus aset tetap terpilih.

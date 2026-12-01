@@ -11,15 +11,19 @@ use App\Filament\Support\Jalankan;
 use App\Models\Asset;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
+use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
+use App\Services\ConsumableWorkflow;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -38,14 +42,29 @@ class BorrowingActions
             ->modalHeading('Tinjau pengajuan')
             ->modalWidth(Width::TwoExtraLarge)
             ->stickyModalFooter()
-            ->fillForm(fn (Borrowing $record): array => ['approved_due_at' => $record->requested_due_at])
-            ->schema(fn (Borrowing $record): array => [
+            ->fillForm(fn (Borrowing $record): array => $record->isRequest()
+                ? collect(self::quantityLimits($record))->mapWithKeys(fn (int $batas, int $id): array => ["jumlah_{$id}" => $batas])->all()
+                : ['approved_due_at' => $record->requested_due_at])
+            ->schema(fn (Borrowing $record): array => $record->isRequest() ? self::quantityInputs($record) : [
                 ...self::unitPickers($record),
                 IsianTenggat::buat('approved_due_at', 'Tenggat yang disetujui', 'Awalnya sama dengan tenggat yang diminta siswa.'),
             ])
             ->modalSubmitActionLabel('Setujui')
             ->extraModalFooterActions([self::reject()->cancelParentActions()])
-            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables): void {
+                if ($record->isRequest()) {
+                    $quantities = $record->items->mapWithKeys(fn (BorrowingItem $item): array => [$item->id => (int) $data["jumlah_{$item->id}"]])->all();
+
+                    Jalankan::aksi(
+                        $action,
+                        fn () => $consumables->approve($record, auth()->user(), $quantities),
+                        'Permintaan disetujui',
+                        'Stok berkurang saat barang diserahkan.',
+                    );
+
+                    return;
+                }
+
                 $allocations = [];
 
                 foreach ($record->items as $item) {
@@ -98,17 +117,21 @@ class BorrowingActions
             ->modalWidth(Width::Large)
             ->schema([
                 Textarea::make('notes')
-                    ->label('Catatan kondisi awal (opsional)')
+                    ->label(fn (Borrowing $record): string => $record->isRequest() ? 'Catatan (opsional)' : 'Catatan kondisi awal (opsional)')
                     ->maxLength(1000)
                     ->rows(2)
-                    ->helperText('Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
+                    ->helperText(fn (Borrowing $record): string => $record->isRequest()
+                        ? 'Stok langsung berkurang dan permintaan selesai.'
+                        : 'Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
             ])
             ->modalSubmitActionLabel('Serahkan')
-            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables) => Jalankan::aksi(
                 $action,
-                fn () => $workflow->checkout($record, auth()->user(), $data['notes'] ?? null),
+                fn () => $record->isRequest()
+                    ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
+                    : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null),
                 'Barang diserahkan',
-                'Status sekarang: Sedang dipinjam.',
+                $record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.',
             ));
     }
 
@@ -239,6 +262,47 @@ class BorrowingActions
                 ->required()
                 ->validationMessages(['required' => 'Pilih satu unit.']);
         })->all();
+    }
+
+    /** @return array<int, TextInput> */
+    private static function quantityInputs(Borrowing $record): array
+    {
+        $catalog = self::catalogStock($record);
+        $limits = self::quantityLimits($record);
+
+        return $record->items->map(function (BorrowingItem $item) use ($catalog, $limits): TextInput {
+            $barang = $catalog[$item->catalog_item_id];
+            $batas = $limits[$item->id];
+
+            return TextInput::make("jumlah_{$item->id}")
+                ->label("Jumlah {$barang->name} yang diberikan")
+                ->numeric()->integer()->minValue(0)->maxValue($batas)->required()
+                ->suffix($item->unit_snapshot)
+                ->helperText('Diminta '.$item->quantityText((int) $item->quantity_requested)
+                    .', tersedia '.$item->quantityText($barang->availableStock()).'. Isi 0 bila tidak diberikan.')
+                ->validationMessages(['max' => 'Paling banyak '.$item->quantityText($batas).'.', 'min' => 'Paling sedikit 0.']);
+        })->all();
+    }
+
+    /** @return array<int, int> [borrowing_item_id => jumlah terbanyak yang boleh diberikan] */
+    private static function quantityLimits(Borrowing $record): array
+    {
+        $catalog = self::catalogStock($record);
+
+        return $record->items->mapWithKeys(function (BorrowingItem $item) use ($catalog): array {
+            $barang = $catalog[$item->catalog_item_id];
+
+            return [$item->id => min(array_filter(
+                [(int) $item->quantity_requested, $barang->availableStock(), $barang->max_per_request],
+                fn (?int $nilai): bool => $nilai !== null,
+            ))];
+        })->all();
+    }
+
+    /** @return EloquentCollection<int, CatalogItem> */
+    private static function catalogStock(Borrowing $record): EloquentCollection
+    {
+        return CatalogItem::query()->withStock()->whereKey($record->items->pluck('catalog_item_id'))->get()->keyBy('id');
     }
 
     /** @return array<int, string> */

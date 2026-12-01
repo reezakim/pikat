@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * Satu-satunya tempat yang mengubah status peminjaman.
+ * Satu-satunya tempat yang mengubah status peminjaman. Alur Minta ada di ConsumableWorkflow, kecuali penolakan.
  *
  * Urutan kunci selalu sama: transaksi, lalu item, lalu aset (urut id), supaya tidak saling mengunci.
  */
@@ -172,6 +172,7 @@ class BorrowingWorkflow
         try {
             return DB::transaction(function () use ($borrowing, $actor, $allocations, $approvedDueAt): Borrowing {
                 $borrowing = $this->lock($borrowing, BorrowingStatus::PendingApproval, 'Pengajuan ini sudah diproses.');
+                $this->refuseRequest($borrowing);
 
                 $items = $borrowing->items()->lockForUpdate()->get();
 
@@ -263,6 +264,7 @@ class BorrowingWorkflow
 
         return DB::transaction(function () use ($borrowing, $actor, $notes): Borrowing {
             $borrowing = $this->lock($borrowing, BorrowingStatus::Approved, 'Transaksi ini tidak sedang menunggu diambil.');
+            $this->refuseRequest($borrowing);
 
             $items = $borrowing->items()->lockForUpdate()->get();
             $assets = $this->lockAssets($items->pluck('asset_id')->all());
@@ -428,6 +430,13 @@ class BorrowingWorkflow
             if (isset($held[$item->id])) {
                 throw new WorkflowException("Kamu masih meminjam {$item->name} ({$held[$item->id]}). Kembalikan dulu sebelum meminjam lagi.");
             }
+        }
+    }
+
+    private function refuseRequest(Borrowing $borrowing): void
+    {
+        if ($borrowing->isRequest()) {
+            throw new WorkflowException('Permintaan barang habis pakai diproses tanpa unit dan tenggat.');
         }
     }
 

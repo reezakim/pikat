@@ -26,7 +26,7 @@ abstract class AntreanPeminjaman extends Antrean
             ->where('status', $this->status())
             ->search($this->cari)
             ->with(['user', 'items.catalogItem', 'items.asset'])
-            ->orderByRaw('COALESCE(approved_due_at, requested_due_at)');
+            ->orderByRaw('COALESCE(approved_due_at, requested_due_at, requested_at)');
 
         return $this->siapkan($table, $query, ...$this->teks())
             ->columns($this->kolom(
@@ -47,7 +47,11 @@ abstract class AntreanPeminjaman extends Antrean
                         ->icon(Heroicon::Clock),
                 ],
                 TextColumn::make('tenggat')
-                    ->state(fn (Borrowing $record): string => ($record->isPastDue() ? 'Lewat tenggat: ' : 'Tenggat: ').Waktu::tampil($record->dueAt()))
+                    ->state(fn (Borrowing $record): string => match (true) {
+                        $record->isRequest() => 'Diminta '.Waktu::tampil($record->requested_at).', tanpa tenggat',
+                        $record->isPastDue() => 'Lewat tenggat: '.Waktu::tampil($record->dueAt()),
+                        default => 'Tenggat: '.Waktu::tampil($record->dueAt()),
+                    })
                     ->color(fn (Borrowing $record): string => $record->isPastDue() ? 'danger' : 'gray')
                     ->wrap(),
                 TextColumn::make('status'),

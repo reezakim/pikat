@@ -39,10 +39,21 @@
 
             <dl class="pikat-ringkasan">
                 <div><dt>Tujuan</dt><dd>{{ $transaksi->purpose }}</dd></div>
-                <div>
-                    <dt>{{ $transaksi->approved_due_at ? 'Tenggat' : 'Tenggat diminta' }}</dt>
-                    <dd>{{ Waktu::tampil($transaksi->dueAt()) }}</dd>
-                </div>
+                @if ($transaksi->isRequest())
+                    <div>
+                        <dt>Jumlah</dt>
+                        <dd>
+                            @foreach ($transaksi->items as $item)
+                                <span class="pikat-baris">{{ $item->catalogItem->name }}: {{ $item->quantityDetail() }}</span>
+                            @endforeach
+                        </dd>
+                    </div>
+                @else
+                    <div>
+                        <dt>{{ $transaksi->approved_due_at ? 'Tenggat' : 'Tenggat diminta' }}</dt>
+                        <dd>{{ Waktu::tampil($transaksi->dueAt()) }}</dd>
+                    </div>
+                @endif
                 @if ($transaksi->isPastDue())
                     <div><dt>Perhatian</dt><dd class="pikat-bahaya">Sudah lewat tenggat. Segera kembalikan ke Toolman.</dd></div>
                 @endif
@@ -87,7 +98,7 @@
             @endif
         </article>
     @empty
-        <x-filament::empty-state icon="heroicon-o-clipboard-document-list" heading="Kamu belum pernah meminjam" description="Buka Katalog, pilih barang, lalu ajukan." />
+        <x-filament::empty-state icon="heroicon-o-clipboard-document-list" heading="Kamu belum pernah meminjam atau meminta" description="Buka Katalog, pilih barang, lalu ajukan." />
     @endforelse
 
     <x-filament::pagination :paginator="$pinjaman" />

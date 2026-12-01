@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Enums\BorrowingStatus;
 use App\Models\Borrowing;
 
-/** Langkah lini masa siswa: Diajukan, Disetujui, Dipinjam, Dikembalikan, Selesai. */
+/** Langkah lini masa siswa. Pinjam: Diajukan sampai Selesai. Minta: Diajukan, Disetujui, Diserahkan. */
 class LiniMasa
 {
     /**
@@ -20,6 +20,10 @@ class LiniMasa
             ];
         }
 
+        $labels = $borrowing->isRequest()
+            ? ['Diajukan', 'Disetujui', 'Diserahkan']
+            : ['Diajukan', 'Disetujui', 'Dipinjam', 'Dikembalikan', 'Selesai'];
+
         $current = match ($borrowing->status) {
             BorrowingStatus::PendingApproval => 0,
             BorrowingStatus::Approved => 1,
@@ -30,7 +34,7 @@ class LiniMasa
 
         $steps = [];
 
-        foreach (['Diajukan', 'Disetujui', 'Dipinjam', 'Dikembalikan', 'Selesai'] as $index => $label) {
+        foreach ($labels as $index => $label) {
             $steps[] = ['label' => $label, 'state' => match (true) {
                 $index < $current || $current === 4 => 'done',
                 $index === $current => 'current',

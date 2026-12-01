@@ -12,19 +12,20 @@ Akun dibuat oleh petugas. Tidak ada pendaftaran mandiri.
 
 | Peran | Masuk lewat | Yang bisa dilakukan |
 |---|---|---|
-| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang sekaligus, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
-| **Toolman** | `/admin` | Menyetujui atau menolak pengajuan, memilih unit, serah-terima, menerima kembali, memeriksa, memutuskan tambah tenggat, mencabut sanksi, meneruskan laporan kerusakan, mengelola aset, katalog, dan akun siswa |
-| **Kaprog** | `/admin` | Melihat ringkasan, grafik, daftar aset, dan profil siswa (hanya baca), serta menindaklanjuti kerusakan dan mengirim pesan ke siswa |
+| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang sekaligus, meminta barang habis pakai, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
+| **Toolman** | `/admin` | Menyetujui atau menolak pengajuan, memilih unit, serah-terima, menerima kembali, memeriksa, memutuskan tambah tenggat, mencabut sanksi, meneruskan laporan kerusakan, mengelola aset, katalog, stok, dan akun siswa |
+| **Kaprog** | `/admin` | Melihat ringkasan, grafik, daftar aset, stok, dan profil siswa (hanya baca), serta menindaklanjuti kerusakan dan mengirim pesan ke siswa |
 | **Admin** | `/admin` | Semua wewenang Toolman, mengelola akun semua peran, ringkasan dan grafik, serta menindaklanjuti kerusakan |
 
 Aturan yang dijaga di server, bukan hanya di tampilan:
 
 - Satu unit tidak bisa dialokasikan ke dua transaksi aktif, dan satu siswa memegang paling banyak satu unit per barang.
+- Stok barang habis pakai tidak pernah negatif, dan setiap perubahannya tercatat sebagai pergerakan yang tidak bisa diubah.
 - Aset yang diterima kembali belum tersedia sebelum pemeriksaan selesai.
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
 - Serah-terima, pengembalian, sanksi, dan perubahan akun tercatat di log audit.
 
-Belum tersedia: stok berbasis jumlah, barang habis pakai, paket, import CSV aset, ekspor laporan, notifikasi, dan QR.
+Belum tersedia: barang pinjaman berbasis jumlah, paket, import CSV aset, ekspor laporan, notifikasi, dan QR.
 
 ## Stack
 
@@ -61,7 +62,7 @@ Butuh Docker dengan plugin Compose. Perintah di bawah untuk Linux, macOS, atau G
    Akun `siswa`, `toolman`, `kaprog`, dan `admin` dibuat dengan kata sandi acak yang dicetak **sekali**. Untuk menentukannya sendiri, isi `PIKAT_PASSWORD_*` di `.env` sebelum langkah ini (minimal 12 karakter).
 5. Buka http://localhost:8080. Pemeriksaan kesehatan ada di `/up`.
 
-Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang **menghapus semua transaksi**.
+Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang **menghapus semua transaksi** dan memuat contoh stok serta permintaan bertanda DATA DEMO.
 
 Di Linux, `.env` harus bisa dibaca grup `www-data` di container: `sudo chgrp 33 .env && chmod 640 .env`.
 
@@ -106,6 +107,17 @@ docker compose exec -T -u www-data app php artisan pikat:impor-siswa - < siswa.c
 
 Siswa wajib mengganti kata sandi saat pertama masuk. Hapus kedua berkas setelah selesai. Panduan: [docs/IMPOR-SISWA.md](docs/IMPOR-SISWA.md).
 
+### Impor stok barang habis pakai
+
+Kolom: `nama, merek, spesifikasi, banyak, satuan, keterangan_kemasan, tahun, kategori, lokasi, source_reference`. Semua judul wajib ada. Merek, spesifikasi, keterangan kemasan, tahun, dan lokasi boleh kosong. Kategori, merek, dan lokasi harus sudah ada di menu Data, dengan lokasi ditulis lengkap (`Induk > Anak`).
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:impor-stok - --dry-run < stok.csv
+docker compose exec -T -u www-data app php artisan pikat:impor-stok - < stok.csv
+```
+
+Satu galat membatalkan semuanya. Tiap `source_reference` hanya dikenakan sekali, jadi aman diulang. Di luar produksi, tambahkan `--izinkan-non-produksi`.
+
 ### Cadangan dan pemulihan
 
 | | Linux | Windows |
@@ -127,11 +139,11 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 
 | Folder | Isi |
 |---|---|
-| `app/Services` | Aturan bisnis: peminjaman, sanksi, tambah tenggat, tindak lanjut |
+| `app/Services` | Aturan bisnis: peminjaman, permintaan, stok, sanksi, tambah tenggat, tindak lanjut |
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts` | Konfigurasi container, cadangan, dan pemulihan |
 | `tests/Feature` | Tes Pest |

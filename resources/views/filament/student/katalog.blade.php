@@ -1,6 +1,11 @@
 <x-filament-panels::page>
     @include('filament.student.spanduk-sanksi')
 
+    <x-filament::tabs label="Jenis pengajuan">
+        <x-filament::tabs.item :active="$tab !== 'minta'" wire:click="pilihTab('pinjam')">Pinjam</x-filament::tabs.item>
+        <x-filament::tabs.item :active="$tab === 'minta'" wire:click="pilihTab('minta')">Minta</x-filament::tabs.item>
+    </x-filament::tabs>
+
     <div class="pikat-saring">
         <div class="pikat-cari">
             <label for="cari-katalog">Cari barang</label>
@@ -24,15 +29,25 @@
     <div class="pikat-keranjang" aria-live="polite">
         <span>
             <x-filament::icon icon="heroicon-o-shopping-bag" class="pikat-ikon" />
-            {{ $totalKeranjang === 0 ? 'Keranjang kosong. Pilih barang yang ingin dipinjam.' : "Keranjang: {$totalKeranjang} unit" }}
+            @if ($tab === 'minta')
+                {{ $totalMinta === 0 ? 'Belum ada barang yang diminta. Barang di sini habis dipakai dan tidak dikembalikan.' : "Diminta: {$totalMinta} jenis barang" }}
+            @else
+                {{ $totalKeranjang === 0 ? 'Keranjang kosong. Pilih barang yang ingin dipinjam.' : "Keranjang: {$totalKeranjang} unit" }}
+            @endif
         </span>
-        @if ($totalKeranjang > 0)
+        @if ($tab === 'minta' && $totalMinta > 0)
+            {{ $this->ajukanMintaAction }}
+        @elseif ($tab !== 'minta' && $totalKeranjang > 0)
             {{ $this->ajukanAction }}
         @endif
     </div>
 
     @if ($barang->isEmpty())
         <x-filament::empty-state icon="heroicon-o-magnifying-glass" heading="Barang tidak ditemukan" description="Coba kata lain atau pilih semua kategori." />
+    @elseif ($tab === 'minta')
+        @include('filament.student.katalog-minta')
+
+        <x-filament::pagination :paginator="$barang" />
     @else
         <ul class="pikat-kartu-daftar">
             @foreach ($barang as $item)
