@@ -6,6 +6,7 @@ use App\Enums\BorrowingItemStatus;
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
+use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
 use App\Filament\Support\Jalankan;
@@ -61,7 +62,7 @@ class AssetResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['photo', 'catalogItem.coverPhoto', 'catalogItem.category', 'location', 'activeAllocations']);
+        return parent::getEloquentQuery()->with(['photo', 'catalogItem.coverPhoto', 'catalogItem.category', 'catalogItem.type', 'catalogItem.manufacturer', 'location', 'activeAllocations']);
     }
 
     public static function form(Schema $schema): Schema
@@ -113,10 +114,17 @@ class AssetResource extends Resource
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
                     ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto())),
-                TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable()->sortable()
+                TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable(['inventory_number', 'serial_number'])->sortable()
                     ->extraAttributes(['class' => 'pikat-nomor']),
-                TextColumn::make('catalogItem.name')->label('Barang')->searchable()->wrap()
-                    ->description(fn (Asset $record): string => 'Lokasi: '.$pohon->nama($record->location_id)),
+                // Jenis lama yang belum bertipe tampil dengan namanya.
+                TextColumn::make('tipe')->label('Tipe')->wrap()
+                    ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name)
+                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('catalogItem', fn (Builder $item) => $item->matching($search))),
+                TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap(),
+                TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap(),
+                TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)
+                    ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
+                TextColumn::make('lokasi')->label('Lokasi')->wrap()->state(fn (Asset $record): string => $pohon->nama($record->location_id)),
                 TextColumn::make('penanda')->label('Penanda')->badge()->placeholder('-')
                     ->state(fn (Asset $record): array => $record->markers())
                     ->color(fn (string $state): string => $state === Asset::MARK_VERIFY ? 'warning' : 'gray')
@@ -126,8 +134,9 @@ class AssetResource extends Resource
                 TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()
                     ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
             ])
-            ->searchPlaceholder('Nomor inventaris atau barang')
+            ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')
             ->filters([
+                KindFilters::aset(),
                 SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
                 SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
                 // Dicari, supaya ratusan jenis barang tidak dimuat sebagai pilihan.

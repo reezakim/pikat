@@ -4,6 +4,7 @@ namespace App\Filament\Student\Pages;
 
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
+use App\Models\AssetType;
 use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Services\BorrowingWorkflow;
@@ -46,6 +47,8 @@ class Katalog extends Page
 
     public string $kategori = '';
 
+    public string $tipe = '';
+
     /** @var array<int, int> [catalog_item_id => 1]. Diperiksa ulang di server saat diajukan. */
     #[Session]
     public array $keranjang = [];
@@ -58,6 +61,7 @@ class Katalog extends Page
     {
         $this->tab = $tab === 'minta' ? 'minta' : 'pinjam';
         $this->kategori = '';
+        $this->tipe = '';
         $this->resetPage();
     }
 
@@ -67,6 +71,12 @@ class Katalog extends Page
     }
 
     public function updatedKategori(): void
+    {
+        $this->tipe = '';
+        $this->resetPage();
+    }
+
+    public function updatedTipe(): void
     {
         $this->resetPage();
     }
@@ -205,26 +215,33 @@ class Katalog extends Page
     protected function getViewData(): array
     {
         $minta = $this->tab === 'minta';
-        $like = '%'.addcslashes(trim($this->cari), '%_\\').'%';
+        // Tiap kata harus cocok, karena nama turunan memisahkan tipe, model, dan pabrikan.
+        $kata = preg_split('/\s+/', mb_substr(trim($this->cari), 0, 100), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         $barang = CatalogItem::query()
             ->when($minta, fn (Builder $query) => $query->requestable()->withStock(), fn (Builder $query) => $query->listed()->withCardCounts())
-            ->with(['category', 'manufacturer', 'coverPhoto'])
-            ->when(trim($this->cari) !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->where('name', 'ilike', $like)
-                ->orWhere('specification', 'ilike', $like)
-                ->orWhereHas('manufacturer', fn (Builder $manufacturer) => $manufacturer->where('name', 'ilike', $like))))
+            ->with(['category', 'type', 'manufacturer', 'coverPhoto'])
+            ->tap(fn (Builder $query) => collect($kata)->each(fn (string $satu) => $query->matching($satu)))
             ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
+            ->when(ctype_digit($this->tipe), fn (Builder $query) => $query->where('type_id', (int) $this->tipe))
+            ->orderByType()
             ->orderBy('name')
             ->paginate(12);
 
         return [
             'barang' => $barang,
+            // Satu bagian per tipe di halaman ini. Kunci 0 untuk jenis tanpa tipe.
+            'kelompok' => $barang->getCollection()->groupBy(fn (CatalogItem $item): int => $item->type_id ?? 0),
             'sanksi' => app(SanctionService::class)->state(auth()->user()),
             'dipegang' => $this->dipegang(),
             // Teks siap tampil, bukan properti Livewire, supaya data siswa lain tidak ikut tersimpan di browser.
             'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->pluck('id')->all()),
             'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())->orderBy('name')->pluck('name', 'id'),
+            'daftarTipe' => AssetType::query()->with('category')
+                ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
+                ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())
+                ->orderBy('name')->orderBy('id')->get()
+                ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
             'totalKeranjang' => count($this->keranjang),
             'totalMinta' => count($this->keranjangMinta),
         ];

@@ -6,10 +6,8 @@ use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
-use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Location;
-use App\Models\Manufacturer;
 use App\Support\PohonLokasi;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,17 +20,17 @@ use Illuminate\Support\Str;
 class AssetImport
 {
     public const COLUMNS = [
-        'inventory_number', 'catalog_name', 'category', 'manufacturer', 'specification', 'year_acquired', 'location', 'serial_number',
+        'inventory_number', 'category', 'tipe', 'manufacturer', 'model', 'specification', 'year_acquired', 'location', 'serial_number',
         'condition_status', 'operational_status', 'source_reference', 'notes', 'perlu_verifikasi', 'unit_ke',
     ];
 
     private const REQUIRED = [
-        'catalog_name' => 'nama', 'category' => 'kategori', 'location' => 'lokasi', 'source_reference' => 'source_reference', 'unit_ke' => 'unit_ke',
+        'tipe' => 'tipe', 'category' => 'kategori', 'location' => 'lokasi', 'source_reference' => 'source_reference', 'unit_ke' => 'unit_ke',
     ];
 
     private const CONDITIONS = [ConditionStatus::Good, ConditionStatus::Fair, ConditionStatus::Damaged];
 
-    private const STATUSES = [OperationalStatus::Ready, OperationalStatus::PermanentPlacement, OperationalStatus::Unusable];
+    public const STATUSES = [OperationalStatus::Ready, OperationalStatus::PermanentPlacement, OperationalStatus::Unusable];
 
     public function __construct(private AuditLogger $audit) {}
 
@@ -40,7 +38,7 @@ class AssetImport
      * Hanya membaca.
      *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
-     * @return array{rows: list<array<string, mixed>>, codes: array<string, string>, categories: array<string, string>, locations: list<string>, manufacturers: list<string>, items: int}
+     * @return array{rows: list<array<string, mixed>>, codes: array<string, string>, categories: array<string, string>, locations: list<string>, types: list<string>, manufacturers: list<string>, items: int, warnings: list<string>, kinds: AssetKinds}
      *         codes dan categories berisi [nama => kode], categories hanya yang akan dibuat
      */
     public function plan(array $rows): array
@@ -50,18 +48,18 @@ class AssetImport
         $usedNumbers = Asset::query()->pluck('id', 'inventory_number')->all();
         $fileNumbers = array_count_values(array_filter(array_map($this->number(...), $rows), fn (string $number): bool => $number !== ''));
         $fileUnits = array_count_values(array_map($this->unitKey(...), $rows));
-        $new = ['categories' => [], 'locations' => [], 'manufacturers' => []];
-        $items = [];
+        $kinds = new AssetKinds($masters['categories']);
+        $newLocations = [];
         $plan = [];
 
         foreach ($rows as $row) {
             $values = $row['values'];
             $entry = [
                 'line' => $row['line'],
-                'name' => $values['catalog_name'],
+                'name' => $values['tipe'],
                 'number' => $this->number($row),
                 'status' => 'error',
-                'reason' => $row['error'] ?? $this->invalid($row, $fileUnits),
+                'reason' => $row['error'] ?? $this->rowError($row, $fileUnits),
             ];
 
             if ($entry['reason'] === null && isset($recorded[$this->unitKey($row)])) {
@@ -77,8 +75,12 @@ class AssetImport
             };
             $location = $this->path($values['location']);
             $entry['reason'] ??= $this->masterError($masters['categories'], $values['category'], 'kategori')
-                ?? $this->masterError($masters['locations'], $location, 'lokasi')
-                ?? $this->matchItem($values, $masters, $items);
+                ?? $this->masterError($masters['locations'], $location, 'lokasi');
+
+            if ($entry['reason'] === null) {
+                $kind = $kinds->match($values);
+                $entry['reason'] = $kind['error'];
+            }
 
             if ($entry['reason'] !== null) {
                 $plan[] = $entry;
@@ -86,12 +88,11 @@ class AssetImport
                 continue;
             }
 
-            foreach ([
-                ['categories', $values['category']], ['locations', $location], ['manufacturers', $values['manufacturer']],
-            ] as [$kind, $name]) {
-                if ($name !== '' && ! isset($masters[$kind][$name])) {
-                    $new[$kind][$name] = true;
-                }
+            $kinds->claim($kind['key']);
+            $entry['name'] = $kind['name'];
+
+            if (! isset($masters['locations'][$location])) {
+                $newLocations[$location] = true;
             }
 
             $plan[] = [
@@ -99,15 +100,15 @@ class AssetImport
                 'status' => 'new',
                 'category' => $values['category'],
                 'location' => $location,
-                'manufacturer' => $values['manufacturer'],
-                'specification' => $values['specification'],
+                'kind' => $kind['key'],
                 'period' => $values['year_acquired'] === '' ? null : $values['year_acquired'],
                 'condition' => ConditionStatus::from($values['condition_status']),
                 'operational' => OperationalStatus::from($values['operational_status']),
                 // Apa adanya, termasuk spasinya.
                 'reference' => $row['raw']['source_reference'],
                 'notes' => $row['raw']['notes'] === '' ? null : $row['raw']['notes'],
-                'verify' => mb_strtolower($values['perlu_verifikasi']) === 'ya',
+                'verify' => $this->needsVerification($values, $kind),
+                'unidentified' => $kind['unidentified'],
                 'unit' => (int) $values['unit_ke'],
             ];
         }
@@ -117,10 +118,13 @@ class AssetImport
         return [
             'rows' => $this->assignNumbers($plan, $codes, $usedNumbers),
             'codes' => $codes,
-            'categories' => array_intersect_key($codes, $new['categories']),
-            'locations' => array_map(strval(...), array_keys($new['locations'])),
-            'manufacturers' => array_map(strval(...), array_keys($new['manufacturers'])),
-            'items' => count(array_filter($items, fn (array $item): bool => $item['id'] === null)),
+            'categories' => array_intersect_key($codes, array_flip($kinds->newCategories())),
+            'locations' => array_map(strval(...), array_keys($newLocations)),
+            'types' => $kinds->newTypes(),
+            'manufacturers' => $kinds->newManufacturers(),
+            'items' => count($kinds->newItems()),
+            'warnings' => $kinds->warnings(),
+            'kinds' => $kinds,
         ];
     }
 
@@ -128,10 +132,10 @@ class AssetImport
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
      * @return array{created: int, catalog_created: int, skipped: int}
      */
-    public function commit(array $rows, bool $createMasters, string $actor): array
+    public function commit(array $rows, bool $createMasters, bool $createTypes, string $actor): array
     {
-        return DB::transaction(function () use ($rows, $createMasters, $actor): array {
-            DB::select("SELECT pg_advisory_xact_lock(hashtext('pikat:impor-aset'))");
+        return DB::transaction(function () use ($rows, $createMasters, $createTypes, $actor): array {
+            $this->lock();
 
             // Direncanakan ulang di bawah kunci, supaya nomor dan master yang dipakai adalah keadaan terbaru.
             $plan = $this->plan($rows);
@@ -141,9 +145,7 @@ class AssetImport
                 throw new WorkflowException('Masih ada galat, tidak ada yang ditulis.');
             }
 
-            if (! $createMasters && [...$plan['categories'], ...$plan['locations'], ...$plan['manufacturers']] !== []) {
-                throw new WorkflowException('Ada kategori, lokasi, atau merek yang belum ada. Tambahkan --buat-kategori untuk membuatnya.');
-            }
+            $this->requireOptions([...array_keys($plan['categories']), ...$plan['locations'], ...$plan['manufacturers']], $plan['types'], $createMasters, $createTypes);
 
             $new = $entries->where('status', 'new');
             $result = ['created' => $new->count(), 'catalog_created' => $plan['items'], 'skipped' => $entries->where('status', 'exists')->count()];
@@ -154,29 +156,10 @@ class AssetImport
 
             $categories = $this->ensureCategories($plan['codes']);
             $locations = $this->ensureLocations($new->pluck('location')->unique()->all());
-            $manufacturers = [];
-            $items = [];
 
             foreach ($new as $row) {
-                $manufacturer = null;
-
-                if ($row['manufacturer'] !== '') {
-                    $manufacturer = $manufacturers[$row['manufacturer']] ??= Manufacturer::query()->firstOrCreate(['name' => $row['manufacturer']])->id;
-                }
-
-                $specification = $row['specification'] === '' ? null : $row['specification'];
-                $key = $this->itemKey($row['name'], $row['manufacturer'], $row['specification']);
-
-                $items[$key] ??= (CatalogItem::query()->sameKind($row['name'], $manufacturer, $specification)->first()
-                    ?? CatalogItem::create([
-                        'name' => $row['name'],
-                        'category_id' => $categories[$row['category']],
-                        'manufacturer_id' => $manufacturer,
-                        'specification' => $specification,
-                    ]))->id;
-
                 (new Asset)->forceFill([
-                    'catalog_item_id' => $items[$key],
+                    'catalog_item_id' => $plan['kinds']->ensure($row['kind'], $categories[$row['category']]),
                     'location_id' => $locations[$row['location']],
                     'inventory_number' => $row['number'],
                     'serial_number' => null,
@@ -197,11 +180,43 @@ class AssetImport
         });
     }
 
+    /** Penomoran dan pembuatan master hanya oleh satu impor pada satu waktu. */
+    public function lock(): void
+    {
+        DB::select("SELECT pg_advisory_xact_lock(hashtext('pikat:impor-aset'))");
+    }
+
+    /**
+     * @param  list<string>  $masters
+     * @param  list<string>  $types
+     */
+    public function requireOptions(array $masters, array $types, bool $createMasters, bool $createTypes): void
+    {
+        if (! $createMasters && $masters !== []) {
+            throw new WorkflowException('Ada kategori, lokasi, atau merek yang belum ada. Tambahkan --buat-kategori untuk membuatnya.');
+        }
+
+        if (! $createTypes && $types !== []) {
+            throw new WorkflowException('Ada tipe yang belum ada. Tambahkan --buat-tipe untuk membuatnya.');
+        }
+    }
+
+    /**
+     * Tipe teknis tanpa pabrikan dan model selalu perlu verifikasi, apa pun isi kolomnya.
+     *
+     * @param  array<string, string>  $values
+     * @param  array{unidentified: bool}  $kind
+     */
+    public function needsVerification(array $values, array $kind): bool
+    {
+        return $kind['unidentified'] || mb_strtolower($values['perlu_verifikasi']) === 'ya';
+    }
+
     /**
      * @param  array{values: array<string, string>, raw: array<string, string>}  $row
      * @param  array<string, int>  $fileUnits
      */
-    private function invalid(array $row, array $fileUnits): ?string
+    public function rowError(array $row, array $fileUnits): ?string
     {
         $values = $row['values'];
 
@@ -211,7 +226,7 @@ class AssetImport
             }
         }
 
-        foreach (['catalog_name', 'category', 'manufacturer', 'year_acquired', 'inventory_number', 'source_reference'] as $column) {
+        foreach (['tipe', 'category', 'manufacturer', 'model', 'year_acquired', 'inventory_number', 'source_reference'] as $column) {
             if (mb_strlen($row['raw'][$column]) > 255) {
                 return "{$column} lebih dari 255 karakter";
             }
@@ -236,42 +251,6 @@ class AssetImport
             $fileUnits[$this->unitKey($row)] > 1 => 'source_reference dan unit_ke ganda di berkas',
             default => null,
         };
-    }
-
-    /**
-     * Jenis katalog menurut nama, merek, dan spesifikasi, termasuk yang muncul di baris sebelumnya.
-     *
-     * @param  array<string, string>  $values
-     * @param  array<string, array<string, mixed>>  $masters
-     * @param  array<string, array{id: ?int, category: string}>  $items
-     */
-    private function matchItem(array $values, array $masters, array &$items): ?string
-    {
-        $key = $this->itemKey($values['catalog_name'], $values['manufacturer'], $values['specification']);
-
-        if (! isset($items[$key])) {
-            $manufacturer = $values['manufacturer'] === '' ? null : ($masters['manufacturers'][$values['manufacturer']][0]['id'] ?? false);
-            // Merek yang belum ada berarti jenisnya pasti belum ada.
-            $found = $manufacturer === false
-                ? collect()
-                : CatalogItem::query()->with('category')->sameKind($values['catalog_name'], $manufacturer, $values['specification'])->get();
-            $item = $found->first();
-
-            $error = match (true) {
-                $found->count() > 1 => 'ada beberapa jenis katalog dengan nama, merek, dan spesifikasi ini',
-                $item?->is_consumable === true => 'jenis ini sudah tercatat sebagai barang habis pakai',
-                $item?->is_active === false => 'jenis ini sudah diarsipkan',
-                default => null,
-            };
-
-            if ($error !== null) {
-                return $error;
-            }
-
-            $items[$key] = ['id' => $item?->id, 'category' => $item?->category->name ?? $values['category']];
-        }
-
-        return $items[$key]['category'] === $values['category'] ? null : "kategori berbeda dengan jenis yang sama ({$items[$key]['category']})";
     }
 
     /**
@@ -388,7 +367,7 @@ class AssetImport
     }
 
     /** @return array<string, array<string, list<array<string, mixed>>>> */
-    private function masters(): array
+    public function masters(): array
     {
         $pohon = new PohonLokasi;
         $active = array_flip($pohon->aktif());
@@ -400,13 +379,11 @@ class AssetImport
                 ])->all())->all(),
             'locations' => collect($pohon->urut())->groupBy(fn (int $id): string => $pohon->nama($id))
                 ->map(fn ($ids) => $ids->map(fn (int $id): array => ['id' => $id, 'active' => isset($active[$id])])->all())->all(),
-            'manufacturers' => Manufacturer::query()->get(['id', 'name'])->groupBy('name')
-                ->map(fn ($group) => $group->map(fn (Manufacturer $manufacturer): array => ['id' => $manufacturer->id, 'active' => true])->all())->all(),
         ];
     }
 
     /** @param  array<string, list<array<string, mixed>>>  $master */
-    private function masterError(array $master, string $name, string $label): ?string
+    public function masterError(array $master, string $name, string $label): ?string
     {
         $found = $master[$name] ?? [];
 
@@ -476,19 +453,14 @@ class AssetImport
     }
 
     /** @param  array{values: array<string, string>, raw: array<string, string>}  $row */
-    private function unitKey(array $row): string
+    public function unitKey(array $row): string
     {
         return $this->key($row['raw']['source_reference'], $row['values']['unit_ke']);
     }
 
-    private function key(string $reference, string $unit): string
+    public function key(string $reference, string $unit): string
     {
         return $reference."\n".$unit;
-    }
-
-    private function itemKey(string $name, string $manufacturer, string $specification): string
-    {
-        return implode("\n", [$name, $manufacturer, $specification]);
     }
 
     /** @param  array{raw: array<string, string>}  $row */

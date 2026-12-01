@@ -31,6 +31,11 @@ class AssetRegistry
             $asset = new Asset($data);
             $this->refuseConsumable($asset);
             $this->validateStatus($asset);
+
+            if (CatalogItem::query()->with('type')->find($asset->catalog_item_id)?->requiresVerification()) {
+                $asset->forceFill(['needs_verification' => true]);
+            }
+
             $asset->save();
             $this->audit->record('asset.created', $asset, $actor, null, $asset->getAttributes());
 

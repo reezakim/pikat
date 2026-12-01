@@ -35,7 +35,7 @@ class FreshReset
         'Stok' => ['stock_balances', 'stock_movements'],
         'Audit log' => ['audit_logs'],
         // Dipertahankan dengan --simpan-aset.
-        self::ASSETS => ['assets', 'catalog_items', 'categories', 'locations', 'manufacturers', 'photos'],
+        self::ASSETS => ['assets', 'catalog_items', 'asset_types', 'categories', 'locations', 'manufacturers', 'photos'],
     ];
 
     /** Dikosongkan setelah transaksi selesai. */

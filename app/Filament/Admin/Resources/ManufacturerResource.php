@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources;
 use App\Filament\Admin\Resources\ManufacturerResource\Pages\ManageManufacturers;
 use App\Models\Manufacturer;
 use BackedEnum;
+use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -33,8 +34,25 @@ class ManufacturerResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            TextInput::make('name')->label('Nama')->required()->unique(ignoreRecord: true)->maxLength(255),
+            self::isianNama()->unique(ignoreRecord: true)
+                ->rule(fn (?Manufacturer $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                    $twin = Manufacturer::sameName((string) $value, $record?->id);
+
+                    if ($twin !== null && (string) $value !== $record?->name) {
+                        $fail(Manufacturer::DUPLICATE.": {$twin->name}.");
+                    }
+                }),
         ]);
+    }
+
+    /** Dipakai juga untuk membuat pabrikan di formulir Katalog. Di sana nama yang sudah ada langsung dipakai, bukan ditolak. */
+    public static function isianNama(): TextInput
+    {
+        return TextInput::make('name')->label('Nama')->required()->maxLength(255)
+            ->live(onBlur: true)
+            ->helperText(fn (?string $state): string => Manufacturer::looksLikeModel((string) $state)
+                ? 'Peringatan: tampak memuat kode model. Isi hanya merek, modelnya diisi di menu Katalog.'
+                : 'Hanya merek, misal TP-Link.');
     }
 
     public static function table(Table $table): Table

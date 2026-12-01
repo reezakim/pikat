@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Enums\BorrowingItemStatus;
 use App\Enums\TrackingMode;
+use App\Exceptions\WorkflowException;
+use App\Support\CsvBerkas;
+use App\Support\Kunci;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +23,7 @@ class CatalogItem extends Model
     public const MAX_PER_REQUEST = 30000;
 
     protected $fillable = [
-        'category_id', 'manufacturer_id', 'name', 'specification', 'tracking_mode', 'unit',
+        'category_id', 'type_id', 'manufacturer_id', 'model', 'name', 'specification', 'tracking_mode', 'unit',
         'is_borrowable', 'is_consumable', 'is_returnable', 'is_active', 'borrow_cutoff_time',
         'max_per_request', 'low_stock_threshold',
     ];
@@ -32,6 +35,79 @@ class CatalogItem extends Model
         'is_returnable' => true,
         'is_active' => true,
     ];
+
+    /** Kolom yang menentukan nama turunan, identitas, dan kategori jenis bertipe. */
+    private const KIND_FIELDS = ['type_id', 'manufacturer_id', 'model', 'specification', 'name', 'category_id'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (CatalogItem $item): void {
+            if ($item->isDirty(self::KIND_FIELDS)) {
+                $item->derive();
+            }
+        });
+    }
+
+    public static function derivedName(string $type, ?string $model, ?string $manufacturer): string
+    {
+        return implode(' - ', [
+            $type,
+            filled($model) ? $model : 'Tanpa model',
+            filled($manufacturer) ? $manufacturer : 'Tanpa pabrikan',
+        ]);
+    }
+
+    /** Sama untuk penulisan yang hanya berbeda huruf besar/kecil atau spasi. */
+    public static function identityKey(int $typeId, ?int $manufacturerId, ?string $model, ?string $specification): string
+    {
+        return hash('sha256', json_encode([$typeId, $manufacturerId, Kunci::dari($model), Kunci::dari($specification)], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Dipanggil setelah nama tipe atau pabrikan berubah.
+     *
+     * @param  Builder<CatalogItem>  $query
+     */
+    public static function refreshDerived(Builder $query): void
+    {
+        $query->whereNotNull('type_id')->get()->each(function (CatalogItem $item): void {
+            $item->derive();
+            $item->save();
+        });
+    }
+
+    /** Jenis tanpa tipe (data lama dan barang habis pakai) tetap memakai namanya sendiri. */
+    private function derive(): void
+    {
+        $this->model = CsvBerkas::rapikan((string) $this->model) ?: null;
+
+        if ($this->type_id === null) {
+            $this->identity_key = null;
+
+            return;
+        }
+
+        $type = AssetType::query()->findOrFail($this->type_id);
+        $this->category_id = $type->category_id;
+        $this->name = self::derivedName(
+            $type->name,
+            $this->model,
+            $this->manufacturer_id === null ? null : Manufacturer::query()->findOrFail($this->manufacturer_id)->name,
+        );
+        $this->identity_key = self::identityKey($type->id, $this->manufacturer_id, $this->model, $this->specification);
+
+        $twin = self::query()->where('identity_key', $this->identity_key)->when($this->exists, fn ($query) => $query->whereKeyNot($this->getKey()));
+
+        if ($twin->exists()) {
+            throw new WorkflowException('Jenis dengan tipe, pabrikan, model, dan spesifikasi ini sudah ada di Katalog.');
+        }
+    }
+
+    /** Tipe teknis tanpa pabrikan dan tanpa model tidak bisa dikenali, jadi unitnya diperiksa Toolman dulu. */
+    public function requiresVerification(): bool
+    {
+        return $this->type_id !== null && $this->type->is_technical && $this->manufacturer_id === null && blank($this->model);
+    }
 
     protected function casts(): array
     {
@@ -49,6 +125,11 @@ class CatalogItem extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function type(): BelongsTo
+    {
+        return $this->belongsTo(AssetType::class, 'type_id');
     }
 
     public function manufacturer(): BelongsTo
@@ -133,6 +214,19 @@ class CatalogItem extends Model
             ->whereHas('stockBalance');
     }
 
+    /** Pencarian: nama (memuat tipe, model, dan pabrikan bila bertipe), model, spesifikasi, atau pabrikan. */
+    #[Scope]
+    protected function matching(Builder $query, string $search): void
+    {
+        $like = '%'.addcslashes($search, '%_\\').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->where('catalog_items.name', 'ilike', $like)
+            ->orWhere('catalog_items.model', 'ilike', $like)
+            ->orWhere('catalog_items.specification', 'ilike', $like)
+            ->orWhereHas('manufacturer', fn (Builder $manufacturer) => $manufacturer->where('manufacturers.name', 'ilike', $like)));
+    }
+
     /** Jenis yang sama: nama, merek, dan spesifikasi persis sama. */
     #[Scope]
     protected function sameKind(Builder $query, string $name, ?int $manufacturerId, ?string $specification): void
@@ -140,6 +234,16 @@ class CatalogItem extends Model
         $query->where('name', $name)
             ->where('manufacturer_id', $manufacturerId)
             ->whereRaw("COALESCE(specification, '') = ?", [(string) $specification]);
+    }
+
+    /** Dikelompokkan per tipe. Jenis tanpa tipe di akhir. */
+    #[Scope]
+    protected function orderByType(Builder $query, string $direction = 'asc'): void
+    {
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+
+        $query->orderByRaw("(SELECT lower(asset_types.name) FROM asset_types WHERE asset_types.id = catalog_items.type_id) {$direction} NULLS LAST")
+            ->orderBy('catalog_items.type_id');
     }
 
     /** Memuat saldo dan jumlah yang sudah disetujui tetapi belum diserahkan. */

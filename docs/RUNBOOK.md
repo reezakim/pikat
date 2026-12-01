@@ -74,3 +74,9 @@ Tanpa terminal interaktif, tulis `--yakin --konfirmasi-host=HOST`. Jangan menyim
 - Bila perintah gagal, semuanya dibatalkan. Berkas yang gagal dihapus hanya menjadi peringatan dan dicatat di log.
 - "Ingat saya" milik Admin tetap berlaku, karena akunnya dipertahankan apa adanya.
 - Memulihkan: `sh scripts/restore.sh`, lihat [RESTORE-LINUX.md](RESTORE-LINUX.md).
+
+## Memperbarui aset yang sudah diimpor
+
+Untuk merapikan aset berstruktur lama menjadi Kategori > Tipe > Pabrikan > Model. Urutannya: cadangkan, migrasi, siapkan CSV, `--perbarui --dry-run`, `--perbarui`, periksa ulang, arsipkan jenis lama yang kosong. Perintah lengkap dan arti tiap alasan dilewati ada di [IMPOR-ASET.md](IMPOR-ASET.md) bagian 4.
+
+Bila data sekolah masih kosong dari transaksi dan verifikasi, pilihan lainnya adalah reset bersih lalu impor ulang dengan kolom baru.

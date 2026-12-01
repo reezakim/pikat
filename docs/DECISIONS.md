@@ -201,3 +201,25 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Tab peran hanya untuk Admin, dan filter Peran lama dihapus | Petugas lain hanya melihat siswa, dan tab sudah menggantikan filternya | tidak
 2026-12-01 | Jurusan dan rombel di filter hanya yang ada di data | Tidak menampilkan kelas karangan | tidak
 2026-12-01 | Mencari X, XI, XII, 10, 11, atau 12 menemukan tingkatnya untuk kelas yang terbaca | "XI" tidak boleh ikut menemukan XII | tidak
+
+**P23: tipe dan model aset, fase 1**
+
+2026-12-01 | Keunikan tipe, pabrikan, dan jenis memakai kolom pembanding, bukan indeks langsung pada nama | Data lama boleh berisi "TP-Link" dan "Tp-Link". Ganda lama dibiarkan dan dilaporkan, yang baru ditolak | tidak
+2026-12-01 | Jenis tanpa `type_id` tetap memakai nama lamanya. Kategori jenis bertipe selalu mengikuti kategori tipenya | Data lama tidak diubah migrasi | tidak
+2026-12-01 | Tipe nonteknis ditentukan kolom `is_technical`. Nilai awalnya dari `AssetType::NON_TECHNICAL`: kursi, meja, rak, lemari, papan tulis, termasuk yang diawali kata itu | Daftar selebihnya kebijakan sekolah. Yang tidak terdaftar dianggap teknis, jadi paling buruk masuk antrean Toolman | ya: lengkapi daftar
+2026-12-01 | Pabrikan yang tampak memuat kode model hanya diperingatkan, tidak ditolak | Ada merek berangka, misalnya 3Com | ya
+2026-12-01 | Tipe teknis tanpa pabrikan dan model ditandai walau CSV menulis `perlu_verifikasi` tidak. Berlaku juga untuk aset yang dibuat lewat layar | Bunyi tugas | tidak
+2026-12-01 | Tipe bernama sama di kategori berbeda adalah tipe yang berbeda, jadi galat "kategori berbeda" dihapus | Unik per kategori | tidak
+2026-12-01 | `--perbarui` tidak membuat aset baru. Baris tanpa unit tercatat dilewati | Penambahan lewat impor biasa | tidak
+2026-12-01 | `--perbarui` mengikuti `perlu_verifikasi` di berkas, termasuk dari ya menjadi tidak, selama belum disentuh petugas | Kolom itu termasuk yang diminta diubah. Akibatnya unit bisa langsung tampil ke siswa | ya
+2026-12-01 | "Status bukan dari impor" berarti status yang tidak bisa dihasilkan impor (dipinjam, menunggu pemeriksaan, perbaikan, pengisian daya), bukan status yang berbeda dari berkas | Kondisi dan status memang tidak diubah mode ini | ya
+2026-12-01 | `--perbarui` juga melewati unit yang jenis lamanya sedang diajukan siswa, dan unit yang akan pindah dari jenis yang tidak dipinjamkan ke jenis yang dipinjamkan | Pengajuan akan kehilangan unitnya, dan barang tersembunyi tidak boleh tampil karena dirapikan | tidak
+2026-12-01 | Jenis baru mewarisi larangan pinjam dan batas jam terawal dari jenis lamanya. Foto tidak ikut | Foto milik jenis lama, dan satu jenis lama bisa pecah menjadi beberapa | ya
+
+**P23: tipe dan model aset, fase 2**
+
+2026-12-01 | Formulir Katalog tidak lagi mengetik nama, kecuali barang habis pakai. Jenis lama boleh tetap tanpa tipe saat diubah, jenis baru wajib bertipe | Batas jam dan foto jenis lama tetap bisa diubah tanpa dipaksa dirapikan dulu | tidak
+2026-12-01 | Membuat tipe atau pabrikan di formulir Katalog dengan nama yang sudah ada langsung memakai yang ada | Mencegah ganda tanpa memutus pekerjaan petugas | tidak
+2026-12-01 | Katalog siswa dikelompokkan per tipe di tiap halaman. Jenis tanpa tipe masuk "Lainnya" di akhir | Tetap 12 barang per halaman | tidak
+2026-12-01 | Data demo: teks sumber dipisah apa adanya ("ACER ONE 14.Z1402-3563" menjadi ACER dan ONE 14.Z1402-3563). "Rakitan" tetap di pabrikan dengan model kosong | Tidak mengarang merek atau model | ya: "Rakitan" bukan merek
+2026-12-01 | Demo-reset mengubah jenis demo lama di tempat bila semua unitnya unit demo jenis itu | Foto dan batas jam tetap, tidak ada jenis kosong yang tertinggal | tidak

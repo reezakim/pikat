@@ -10,7 +10,7 @@
         <div class="pikat-cari">
             <label for="cari-katalog">Cari barang</label>
             <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
-                <x-filament::input id="cari-katalog" type="search" wire:model.live.debounce.400ms="cari" placeholder="Nama barang atau spesifikasi" />
+                <x-filament::input id="cari-katalog" type="search" wire:model.live.debounce.400ms="cari" placeholder="Tipe, pabrikan, model, atau spesifikasi" />
             </x-filament::input.wrapper>
         </div>
         <div class="pikat-kategori">
@@ -24,6 +24,19 @@
                 </x-filament::input.select>
             </x-filament::input.wrapper>
         </div>
+        @if ($daftarTipe->isNotEmpty())
+            <div class="pikat-kategori">
+                <label for="tipe-katalog">Tipe</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="tipe-katalog" wire:model.live="tipe">
+                        <option value="">Semua tipe</option>
+                        @foreach ($daftarTipe as $id => $nama)
+                            <option value="{{ $id }}">{{ $nama }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+        @endif
     </div>
 
     <div class="pikat-keranjang" aria-live="polite">
@@ -49,16 +62,27 @@
 
         <x-filament::pagination :paginator="$barang" />
     @else
-        <ul class="pikat-kartu-daftar">
-            @foreach ($barang as $item)
+        @foreach ($kelompok as $idTipe => $isi)
+        @if ($kelompok->count() > 1 || $idTipe !== 0)
+            <p class="pikat-judul-tipe" role="heading" aria-level="2">{{ $isi->first()->type->name ?? 'Lainnya' }}</p>
+        @endif
+        <ul class="pikat-kartu-daftar" wire:key="tipe-{{ $idTipe }}">
+            @foreach ($isi as $item)
                 @php($dipilih = isset($keranjang[$item->id]))
                 @php($nomor = $dipegang[$item->id] ?? null)
                 <li class="pikat-kartu" wire:key="barang-{{ $item->id }}">
                     <div>
                         <img class="pikat-foto-kartu" src="{{ \App\Filament\Support\FotoBarang::url($item->coverPhoto) }}" alt="{{ $item->name }}" loading="lazy">
                         <p class="pikat-kecil">{{ $item->category->name }}</p>
-                        <h2>{{ $item->name }}</h2>
-                        <p class="pikat-spek">{{ collect([$item->manufacturer?->name, $item->specification])->filter()->implode(', ') }}</p>
+                        @if ($item->type)
+                            <h2>{{ $item->type->name }}</h2>
+                            <p class="pikat-spek">Pabrikan: {{ $item->manufacturer->name ?? 'Tidak diketahui' }}</p>
+                            <p class="pikat-spek">Model: {{ $item->model ?? 'Tidak diketahui' }}</p>
+                            <p class="pikat-spek">{{ $item->specification }}</p>
+                        @else
+                            <h2>{{ $item->name }}</h2>
+                            <p class="pikat-spek">{{ collect([$item->manufacturer?->name, $item->specification])->filter()->implode(', ') }}</p>
+                        @endif
                     </div>
                     <div class="pikat-peminjam">
                         @if ($item->available_count > 0)
@@ -96,6 +120,7 @@
                 </li>
             @endforeach
         </ul>
+        @endforeach
 
         <x-filament::pagination :paginator="$barang" />
     @endif

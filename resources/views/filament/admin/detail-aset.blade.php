@@ -3,6 +3,7 @@
 
     <dl class="pikat-ringkasan">
         <div><dt>Barang</dt><dd>{{ $aset->catalogItem->name }}</dd></div>
+        <div><dt>Spesifikasi</dt><dd>{{ $aset->catalogItem->specification ?? 'Belum diisi' }}</dd></div>
         <div><dt>Kondisi</dt><dd>{{ $aset->condition_status->getLabel() }}</dd></div>
         @if ($aset->needs_verification)
             <div><dt>Verifikasi</dt><dd class="pikat-bahaya">Perlu verifikasi. Belum bisa dipinjam.</dd></div>

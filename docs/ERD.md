@@ -93,16 +93,27 @@ Akun siswa dibuat manual. Jangan membuat public registration route untuk siswa p
 - `is_active`
 - timestamps
 
+### `asset_types`
+- `id`
+- `category_id` FK
+- `name`, unik per kategori tanpa beda huruf besar/kecil (`name_key`)
+- `is_technical`
+- timestamps
+
 ### `manufacturers`
 - `id`
-- `name` unique
+- `name` unique, hanya merek
+- `name_key` nullable unique, pembanding tanpa beda huruf besar/kecil. Kosong untuk nama ganda dari data lama
 - timestamps
 
 ### `catalog_items`
 - `id`
-- `category_id` FK
+- `category_id` FK, sama dengan kategori tipenya
+- `type_id` nullable FK. Kosong untuk data lama dan barang habis pakai
 - `manufacturer_id` nullable FK
-- `name`
+- `model` nullable
+- `name`, dibentuk otomatis bila `type_id` terisi
+- `identity_key` nullable unique dari tipe, pabrikan, model, dan spesifikasi
 - `specification` nullable
 - `tracking_mode`: `individual` atau `quantity`
 - `unit` nullable; wajib untuk quantity

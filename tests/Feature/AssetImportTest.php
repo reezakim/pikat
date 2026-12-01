@@ -3,6 +3,7 @@
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\AuditLog;
 use App\Models\CatalogItem;
 use App\Models\Category;
@@ -16,7 +17,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 const JUDUL_ASET = [
-    'inventory_number', 'catalog_name', 'category', 'manufacturer', 'specification', 'year_acquired', 'location', 'serial_number',
+    'inventory_number', 'category', 'tipe', 'manufacturer', 'model', 'specification', 'year_acquired', 'location', 'serial_number',
     'condition_status', 'operational_status', 'source_reference', 'notes', 'perlu_verifikasi', 'unit_ke',
 ];
 
@@ -24,7 +25,7 @@ const JUDUL_ASET = [
 function csvAset(array $baris, string $pemisah = ','): string
 {
     $contoh = array_combine(JUDUL_ASET, [
-        '', 'Barang Palsu', 'Kategori Palsu', '', 'Tipe A', '2024', 'Induk Palsu > Ruang Palsu', '',
+        '', 'Kategori Palsu', 'Barang Palsu', '', 'Model Palsu', 'Spesifikasi A', '2024', 'Induk Palsu > Ruang Palsu', '',
         'good', 'ready', 'REF-1', 'Kondisi belum diverifikasi fisik.', 'tidak', '1',
     ]);
     $aliran = fopen('php://memory', 'r+b');
@@ -50,7 +51,7 @@ beforeEach(function () {
 
         return ['kode' => $kode, 'keluaran' => $keluaran->fetch()];
     };
-    $this->impor = fn (array $baris, array $opsi = []): array => ($this->jalankan)(csvAset($baris), ['--buat-kategori' => true, ...$opsi]);
+    $this->impor = fn (array $baris, array $opsi = []): array => ($this->jalankan)(csvAset($baris), ['--buat-kategori' => true, '--buat-tipe' => true, ...$opsi]);
     $this->kosong = fn () => expect([Asset::count(), CatalogItem::count(), Category::count(), Location::count(), Manufacturer::count(), AuditLog::count()])
         ->toBe([0, 0, 0, 0, 0, 0]);
 });
@@ -59,7 +60,7 @@ it('membuat aset, katalog, dan master dengan isi apa adanya', function () {
     $hasil = ($this->impor)([
         ['inventory_number' => 'LAMA-7', 'manufacturer' => 'Merek Palsu', 'source_reference' => 'R. 1,  No. 2', 'notes' => ' DATA  UJI ', 'perlu_verifikasi' => 'ya'],
         ['manufacturer' => 'Merek Palsu', 'unit_ke' => '2', 'condition_status' => 'damaged', 'operational_status' => 'unusable', 'notes' => ''],
-        ['catalog_name' => 'Barang Lain', 'unit_ke' => '3', 'operational_status' => 'permanent_placement'],
+        ['tipe' => 'Barang Lain', 'unit_ke' => '3', 'operational_status' => 'permanent_placement'],
     ]);
 
     expect($hasil['kode'])->toBe(0)->and($hasil['keluaran'])->toContain('3 aset dibuat, 2 jenis katalog dibuat');
@@ -110,7 +111,7 @@ it('membatalkan semuanya bila satu baris salah', function (array $ubah, string $
     }
     ($this->kosong)();
 })->with([
-    'nama kosong' => [['catalog_name' => ' '], 'nama kosong'],
+    'tipe kosong' => [['tipe' => ' '], 'tipe kosong'],
     'kategori kosong' => [['category' => ''], 'kategori kosong'],
     'lokasi kosong' => [['location' => ''], 'lokasi kosong'],
     'lokasi menggantung' => [['location' => 'Induk > '], 'lokasi tidak lengkap'],
@@ -127,7 +128,6 @@ it('membatalkan semuanya bila satu baris salah', function (array $ubah, string $
     'serial terisi' => [['serial_number' => 'A-1'], 'serial_number harus kosong'],
     'nomor ganda di berkas' => [['inventory_number' => 'A-1'], 'nomor inventaris ganda'],
     'unit ganda di berkas' => [['unit_ke' => '1'], 'unit_ke ganda'],
-    'kategori berbeda' => [['category' => 'Kategori Lain'], 'kategori berbeda'],
 ]);
 
 it('menolak nomor inventaris yang sudah dipakai di database', function () {
@@ -164,8 +164,8 @@ it('melanjutkan nomor tertinggi dan kode yang sudah dipakai kategori itu', funct
         ['category' => 'Komputer', 'inventory_number' => 'PIKAT-CMP-210'],
         ['category' => 'Komputer', 'unit_ke' => '2'],
         // Awalan yang sama tidak memakai kode kategori lain.
-        ['category' => 'CMP', 'catalog_name' => 'Lain', 'unit_ke' => '3'],
-        ['category' => 'Komputer Meja', 'catalog_name' => 'Meja', 'unit_ke' => '4'],
+        ['category' => 'CMP', 'tipe' => 'Lain', 'unit_ke' => '3'],
+        ['category' => 'Komputer Meja', 'tipe' => 'Meja', 'unit_ke' => '4'],
     ]);
 
     expect(Asset::whereNotNull('source_unit')->orderBy('source_unit')->pluck('inventory_number')->all())
@@ -184,21 +184,26 @@ it('mengunci penomoran sehingga dua impor bersamaan tidak memakai nomor yang sam
     config(['database.connections.pgsql_lain' => config('database.connections.pgsql')]);
     $lain = DB::connection('pgsql_lain');
     $kategori = $lain->table('categories')->insertGetId(['name' => 'Kategori Bersamaan', 'code' => 'ZZQ', 'is_active' => true]);
-    $katalog = $lain->table('catalog_items')->insertGetId(['category_id' => $kategori, 'name' => 'Barang Bersamaan']);
+    $tipe = $lain->table('asset_types')->insertGetId(['category_id' => $kategori, 'name' => 'Barang Bersamaan', 'name_key' => 'barang bersamaan']);
+    $katalog = $lain->table('catalog_items')->insertGetId([
+        'category_id' => $kategori, 'type_id' => $tipe, 'name' => 'Barang Bersamaan', 'model' => 'Model Palsu',
+        'identity_key' => CatalogItem::identityKey($tipe, null, 'Model Palsu', null),
+    ]);
     $lokasi = $lain->table('locations')->insertGetId(['name' => 'Lokasi Bersamaan', 'is_active' => true]);
 
     // Berjalan setelah transaksi tes dibatalkan, jadi barisnya sudah tidak terkunci.
-    $this->beforeApplicationDestroyed(function () use ($lain, $kategori, $katalog, $lokasi): void {
+    $this->beforeApplicationDestroyed(function () use ($lain, $kategori, $tipe, $katalog, $lokasi): void {
         while ($lain->transactionLevel() > 0) {
             $lain->rollBack();
         }
         $lain->table('assets')->where('catalog_item_id', $katalog)->delete();
         $lain->table('catalog_items')->where('id', $katalog)->delete();
+        $lain->table('asset_types')->where('id', $tipe)->delete();
         $lain->table('categories')->where('id', $kategori)->delete();
         $lain->table('locations')->where('id', $lokasi)->delete();
         $lain->disconnect();
     });
-    $baris = [['catalog_name' => 'Barang Bersamaan', 'specification' => '', 'category' => 'Kategori Bersamaan', 'location' => 'Lokasi Bersamaan']];
+    $baris = [['tipe' => 'Barang Bersamaan', 'specification' => '', 'category' => 'Kategori Bersamaan', 'location' => 'Lokasi Bersamaan']];
 
     // Impor lain sedang berjalan dan belum selesai.
     $lain->beginTransaction();
@@ -219,7 +224,7 @@ it('mengunci penomoran sehingga dua impor bersamaan tidak memakai nomor yang sam
 });
 
 it('membaca titik koma dan BOM', function () {
-    $hasil = ($this->jalankan)("\xEF\xBB\xBF".csvAset([['notes' => 'a, b']], ';'), ['--buat-kategori' => true]);
+    $hasil = ($this->jalankan)("\xEF\xBB\xBF".csvAset([['notes' => 'a, b']], ';'), ['--buat-kategori' => true, '--buat-tipe' => true]);
 
     expect($hasil['kode'])->toBe(0)->and(Asset::sole()->notes)->toBe('a, b');
 });
@@ -229,13 +234,13 @@ it('menolak jenis habis pakai, arsip, dan master yang mendua', function () {
     Category::factory()->create(['name' => 'Arsip', 'is_active' => false]);
     $kategori = Category::factory()->create(['name' => 'Kategori Palsu']);
     CatalogItem::factory()->for($kategori)->create([
-        'name' => 'Bahan', 'specification' => 'Tipe A', 'tracking_mode' => 'quantity', 'is_consumable' => true, 'is_returnable' => false,
+        'type_id' => AssetType::create(['category_id' => $kategori->id, 'name' => 'Bahan'])->id, 'model' => 'Model Palsu', 'specification' => 'Spesifikasi A', 'tracking_mode' => 'quantity', 'is_consumable' => true, 'is_returnable' => false,
     ]);
 
     foreach ([
         [['category' => 'Kembar'], 'lebih dari satu'],
         [['category' => 'Arsip'], 'sudah diarsipkan'],
-        [['catalog_name' => 'Bahan'], 'habis pakai'],
+        [['tipe' => 'Bahan'], 'habis pakai'],
     ] as [$ubah, $alasan]) {
         expect(($this->impor)([$ubah])['keluaran'])->toContain($alasan);
     }
@@ -243,7 +248,7 @@ it('menolak jenis habis pakai, arsip, dan master yang mendua', function () {
 });
 
 it('mencatat audit tanpa isi CSV', function () {
-    ($this->impor)([['catalog_name' => 'Barang Rahasia', 'source_reference' => 'REF-RAHASIA', 'inventory_number' => 'NOMOR-RAHASIA']]);
+    ($this->impor)([['tipe' => 'Barang Rahasia', 'source_reference' => 'REF-RAHASIA', 'inventory_number' => 'NOMOR-RAHASIA']]);
 
     $audit = AuditLog::sole();
     expect($audit->action)->toBe('asset.imported')

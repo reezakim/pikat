@@ -115,14 +115,12 @@ Siswa wajib mengganti kata sandi saat pertama masuk. Hapus kedua berkas setelah 
 
 ### Impor aset
 
-Kolomnya sama dengan `docs/seed/demo_assets.csv`, ditambah `perlu_verifikasi` (ya/tidak) dan `unit_ke`. `serial_number` harus kosong. `inventory_number` kosong dibuatkan nomor `PIKAT-<KODE>-<urut>`. Atur kodenya di menu Kategori sebelum impor bila tidak ingin ditentukan otomatis.
-
 ```bash
 docker compose exec -T -u www-data app php artisan pikat:impor-aset - --dry-run < aset.csv
-docker compose exec -T -u www-data app php artisan pikat:impor-aset - --buat-kategori < aset.csv
+docker compose exec -T -u www-data app php artisan pikat:impor-aset - --buat-kategori --buat-tipe < aset.csv
 ```
 
-Dry-run menampilkan nomor, kode, dan daftar kategori, lokasi, dan merek yang akan dibuat. Tanpa `--buat-kategori`, impor ditolak bila ada yang belum ada. Satu galat membatalkan semuanya, dan tiap `source_reference` + `unit_ke` hanya dibuat sekali. Bila sudah ada transaksi, cadangkan dulu lalu tambahkan `--yakin`. Unit yang perlu verifikasi tidak bisa dipinjam sampai Toolman menekan Verifikasi.
+Satu galat membatalkan semuanya, dan tiap `source_reference` + `unit_ke` hanya dibuat sekali. Kolom, contoh baris, dan cara memperbarui aset yang sudah diimpor: [docs/IMPOR-ASET.md](docs/IMPOR-ASET.md).
 
 ### Impor stok barang habis pakai
 

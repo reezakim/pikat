@@ -2,10 +2,15 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
 use App\Filament\Support\FotoBarang;
+use App\Filament\Support\Jalankan;
+use App\Models\AssetType;
 use App\Models\CatalogItem;
+use App\Models\Category;
+use App\Models\Manufacturer;
 use App\Services\StockService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -15,15 +20,18 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 class CatalogItemResource extends Resource
@@ -44,16 +52,52 @@ class CatalogItemResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['coverPhoto', 'stockBalance'])->withAvailableCount()->withCount('assets');
+        return parent::getEloquentQuery()->with(['coverPhoto', 'stockBalance', 'category', 'type', 'manufacturer'])->withAvailableCount()->withCount('assets');
     }
 
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            TextInput::make('name')->label('Nama barang')->required()->maxLength(255),
-            Select::make('category_id')->label('Kategori')->required()->relationship('category', 'name')->searchable()->preload(),
-            Select::make('manufacturer_id')->label('Pabrikan')->relationship('manufacturer', 'name')->searchable()->preload()
-                ->helperText('Kosongkan bila tidak diketahui.'),
+            // Hanya barang habis pakai yang namanya diketik. Jenis lain dibentuk dari tipe, model, dan pabrikan.
+            TextInput::make('name')->label('Nama barang')->required()->maxLength(255)
+                ->visible(fn (?CatalogItem $record): bool => $record !== null && $record->type_id === null)
+                ->disabled(fn (?CatalogItem $record): bool => ! $record?->is_consumable)
+                ->helperText(fn (?CatalogItem $record): ?string => $record?->is_consumable ? null : 'Jenis lama. Pilih tipe supaya namanya dibentuk otomatis.'),
+            Select::make('category_id')->label('Kategori')->required()->relationship('category', 'name')->searchable()->preload()
+                ->live()
+                ->afterStateUpdated(function (Get $get, Set $set): void {
+                    $cocok = AssetType::query()->whereKey((int) $get('type_id'))->where('category_id', (int) $get('category_id'))->exists();
+
+                    if (! $cocok) {
+                        $set('type_id', null);
+                    }
+                }),
+            Select::make('type_id')->label('Tipe')->searchable()->live()
+                ->hidden(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+                ->required(fn (?CatalogItem $record): bool => $record === null || $record->type_id !== null)
+                ->disabled(fn (Get $get): bool => blank($get('category_id')))
+                ->options(fn (Get $get): array => AssetType::query()->where('category_id', (int) $get('category_id'))->orderBy('name')->pluck('name', 'id')->all())
+                ->createOptionForm([TextInput::make('name')->label('Nama tipe')->required()->maxLength(100)->helperText('Misal Access Point. Tanpa merek dan model.')])
+                ->createOptionUsing(function (array $data, Get $get): int {
+                    Gate::authorize('create', AssetType::class);
+
+                    return AssetType::resolve(Category::query()->findOrFail((int) $get('category_id'))->id, $data['name'])->id;
+                })
+                ->validationMessages(['required' => 'Pilih tipe, atau buat baru lewat tanda tambah.']),
+            Select::make('manufacturer_id')->label('Pabrikan')->relationship('manufacturer', 'name')->searchable()->preload()->live()
+                ->createOptionForm([ManufacturerResource::isianNama()])
+                ->createOptionUsing(function (array $data): int {
+                    Gate::authorize('create', Manufacturer::class);
+
+                    return Manufacturer::resolve($data['name'])->id;
+                })
+                ->helperText('Hanya merek. Kosongkan bila tidak diketahui.'),
+            TextInput::make('model')->label('Model')->maxLength(255)->live(onBlur: true)
+                ->hidden(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+                ->helperText(fn (Get $get): string => blank($get('manufacturer_id')) && blank($get('model'))
+                    && (AssetType::query()->find((int) $get('type_id'))->is_technical ?? true)
+                        ? 'Peringatan: pabrikan dan model kosong. Unit baru jenis ini masuk antrean Perlu verifikasi dan tidak tampil ke siswa.'
+                        : 'Boleh kosong.'),
             Textarea::make('specification')->label('Spesifikasi')->rows(2),
             // Teks, bukan pemilih waktu, supaya selalu 24 jam dan tidak ikut digeser zona waktu.
             TextInput::make('borrow_cutoff_time')->label('Batas jam pinjam (WIB)')
@@ -85,10 +129,13 @@ class CatalogItemResource extends Resource
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
                     ->state(fn (CatalogItem $record): string => FotoBarang::url($record->coverPhoto)),
-                TextColumn::make('name')->label('Nama')->searchable()->sortable()
+                TextColumn::make('name')->label('Nama')->sortable()
+                    ->searchable(query: fn (Builder $query, string $search) => $query->matching($search))
                     ->description(fn (CatalogItem $record) => $record->specification)->wrap(),
                 TextColumn::make('category.name')->label('Kategori'),
-                TextColumn::make('manufacturer.name')->label('Pabrikan')->placeholder('-')->searchable(),
+                TextColumn::make('type.name')->label('Tipe')->placeholder('Belum bertipe'),
+                TextColumn::make('manufacturer.name')->label('Pabrikan')->placeholder('-'),
+                TextColumn::make('model')->label('Model')->placeholder('-'),
                 TextColumn::make('available_count')->label('Tersedia')
                     ->formatStateUsing(fn (CatalogItem $record) => $record->is_consumable
                         ? ($record->stockBalance?->label() ?? 'Belum ada stok')
@@ -96,15 +143,23 @@ class CatalogItemResource extends Resource
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('category_id')->label('Kategori')->relationship('category', 'name'),
+                KindFilters::katalog(),
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
+            ->groups([
+                Group::make('type_id')->label('Tipe')->titlePrefixedWithLabel(false)
+                    ->getKeyFromRecordUsing(fn (CatalogItem $record): string => (string) ($record->type_id ?? 0))
+                    ->getTitleFromRecordUsing(fn (CatalogItem $record): string => $record->type->name ?? 'Belum bertipe')
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query->orderByType($direction)),
+            ])
+            ->defaultGroup('type_id')
             ->defaultSort('name')
             ->recordActions([
                 Action::make('foto')->label('Foto')->icon(Heroicon::OutlinedPhoto)
                     ->visible(fn (CatalogItem $record): bool => auth()->user()->can('update', $record))
                     ->url(fn (CatalogItem $record): string => self::getUrl('foto', ['record' => $record])),
-                EditAction::make()->label('Ubah'),
+                EditAction::make()->label('Ubah')
+                    ->using(fn (EditAction $action, CatalogItem $record, array $data): CatalogItem => Jalankan::coba($action, fn () => tap($record)->update($data))),
             ])
             ->emptyStateHeading('Katalog masih kosong')
             ->emptyStateDescription('Tambahkan jenis barang lewat tombol di kanan atas.');

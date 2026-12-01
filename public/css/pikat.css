@@ -121,7 +121,8 @@
 
 /* Katalog siswa */
 .pikat-saring { display: grid; gap: 16px; }
-@media (min-width: 768px) { .pikat-saring { grid-template-columns: 1fr 240px; } }
+@media (min-width: 768px) { .pikat-saring { display: flex; flex-wrap: wrap; } .pikat-saring .pikat-cari { flex: 1 1 240px; } .pikat-saring .pikat-kategori { flex: 0 0 220px; } }
+.pikat-judul-tipe { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
 .pikat-keranjang { position: sticky; top: 64px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--pk-surface); border: 1px solid var(--pk-line); border-radius: 8px; font-size: 14px; }
 .pikat-keranjang > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .pikat-kartu-daftar { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); list-style: none; margin: 0; padding: 0; }

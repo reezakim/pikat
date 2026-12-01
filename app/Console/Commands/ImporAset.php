@@ -6,6 +6,7 @@ use App\Console\Concerns\MasukanCsv;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
 use App\Services\AssetImport;
+use App\Services\AssetReclassification;
 use App\Support\CsvBerkas;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
@@ -19,12 +20,14 @@ class ImporAset extends Command
         {berkas : Berkas CSV, atau - untuk membaca dari stdin}
         {--dry-run : Tampilkan pratinjau dan galat tanpa menulis apa pun}
         {--buat-kategori : Buat kategori, lokasi, dan merek yang belum ada}
+        {--buat-tipe : Buat tipe yang belum ada, di bawah kategori pada baris yang sama}
+        {--perbarui : Hanya rapikan tipe, pabrikan, model, spesifikasi, kategori, dan tanda verifikasi aset yang sudah diimpor}
         {--izinkan-non-produksi : Izinkan di luar lingkungan produksi}
         {--yakin : Lanjutkan walau sudah ada transaksi}';
 
-    protected $description = 'Buat aset dari CSV';
+    protected $description = 'Buat atau rapikan aset dari CSV';
 
-    public function handle(AssetImport $import): int
+    public function handle(AssetImport $import, AssetReclassification $reclassification): int
     {
         if (! $this->laravel->isProduction() && ! $this->option('izinkan-non-produksi')) {
             return $this->fails('Ditolak: lingkungan ini bukan produksi. Tambahkan --izinkan-non-produksi bila memang disengaja.');
@@ -36,8 +39,9 @@ class ImporAset extends Command
 
         try {
             $rows = CsvBerkas::baca($this->readCsv(), AssetImport::COLUMNS);
-            $plan = $import->plan($rows);
-            $this->report($plan);
+            $updating = (bool) $this->option('perbarui');
+            $plan = $updating ? $reclassification->plan($rows) : $import->plan($rows);
+            $updating ? $this->reportUpdate($plan) : $this->report($plan);
 
             if (in_array('error', array_column($plan['rows'], 'status'), true)) {
                 return $this->fails('Ada galat. Tidak ada yang ditulis.');
@@ -49,12 +53,19 @@ class ImporAset extends Command
                 return self::SUCCESS;
             }
 
-            $result = $import->commit($rows, (bool) $this->option('buat-kategori'), $this->actor());
+            $options = [(bool) $this->option('buat-kategori'), (bool) $this->option('buat-tipe'), $this->actor()];
+            $result = $updating ? $reclassification->commit($rows, ...$options) : $import->commit($rows, ...$options);
         } catch (WorkflowException $exception) {
             return $this->fails($exception->getMessage());
         } catch (QueryException) {
             // Pesan aslinya memuat isi CSV, jadi tidak diteruskan ke log.
             return $this->fails('Database menolak impor, mungkin ada perubahan yang bersamaan. Tidak ada yang ditulis. Jalankan --dry-run lagi.');
+        }
+
+        if ($updating) {
+            $this->note("{$result['updated']} aset diperbarui, {$result['catalog_created']} jenis katalog dibuat, {$result['skipped']} dilewati.");
+
+            return self::SUCCESS;
         }
 
         $this->note("{$result['created']} aset dibuat, {$result['catalog_created']} jenis katalog dibuat, {$result['skipped']} dilewati.");
@@ -67,7 +78,7 @@ class ImporAset extends Command
     {
         foreach ($plan['rows'] as $row) {
             $this->note("Baris {$row['line']}: ".match ($row['status']) {
-                'new' => "baru | {$row['number']} | {$row['name']} | {$row['condition']->value} | {$row['operational']->value}".($row['verify'] ? ' | perlu verifikasi' : ''),
+                'new' => "baru | {$row['number']} | {$row['name']} | {$row['condition']->value} | {$row['operational']->value}".self::verifyNote($row),
                 'exists' => "sudah ada | {$row['number']} | {$row['name']} (tidak diubah)",
                 default => "GALAT | {$row['name']} | {$row['reason']}",
             });
@@ -77,14 +88,66 @@ class ImporAset extends Command
             $this->note("Kode kategori {$name}: {$code}".(isset($plan['categories'][$name]) ? ' (kategori akan dibuat)' : ''));
         }
 
-        foreach (['locations' => 'Lokasi', 'manufacturers' => 'Merek'] as $kind => $label) {
+        $this->reportMasters($plan, ['locations' => 'Lokasi', 'types' => 'Tipe', 'manufacturers' => 'Merek']);
+
+        $count = array_count_values(array_column($plan['rows'], 'status'));
+        $this->note('Ringkasan: '.($count['new'] ?? 0).' baru, '.($count['exists'] ?? 0).' sudah ada, '.($count['error'] ?? 0)
+            ." galat, {$plan['items']} jenis katalog baru.");
+    }
+
+    /** @param  array<string, mixed>  $plan */
+    private function reportUpdate(array $plan): void
+    {
+        foreach ($plan['rows'] as $row) {
+            $this->note("Baris {$row['line']}: ".match ($row['status']) {
+                'update' => "diperbarui | {$row['number']} | {$row['name']}".self::verifyNote([...$row, 'unidentified' => $row['kind']['unidentified']]),
+                'same' => "sudah sesuai | {$row['number']} | {$row['name']}",
+                'skip' => 'dilewati | '.($row['number'] ?? $row['name'])." | {$row['reason']}",
+                default => "GALAT | {$row['name']} | {$row['reason']}",
+            });
+        }
+
+        $this->reportMasters($plan, ['categories' => 'Kategori', 'types' => 'Tipe', 'manufacturers' => 'Merek']);
+
+        $rows = collect($plan['rows']);
+
+        foreach ($rows->where('status', 'skip')->countBy('reason') as $reason => $total) {
+            $this->note("Dilewati karena {$reason}: {$total}");
+        }
+
+        foreach ($plan['emptied'] as $name) {
+            $this->note("Jenis lama menjadi tanpa unit (tidak dihapus): {$name}");
+        }
+
+        $count = $rows->countBy('status');
+        $this->note('Ringkasan: '.$count->get('update', 0).' diperbarui, '.$count->get('same', 0).' sudah sesuai, '.$count->get('skip', 0).' dilewati, '
+            .$count->get('error', 0)." galat, {$plan['items']} jenis katalog baru, ".count($plan['emptied']).' jenis lama tanpa unit.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $plan
+     * @param  array<string, string>  $labels
+     */
+    private function reportMasters(array $plan, array $labels): void
+    {
+        foreach ($labels as $kind => $label) {
             foreach ($plan[$kind] as $name) {
                 $this->note("{$label} akan dibuat: {$name}");
             }
         }
 
-        $count = array_count_values(array_column($plan['rows'], 'status'));
-        $this->note('Ringkasan: '.($count['new'] ?? 0).' baru, '.($count['exists'] ?? 0).' sudah ada, '.($count['error'] ?? 0)
-            ." galat, {$plan['items']} jenis katalog baru.");
+        foreach ($plan['warnings'] as $warning) {
+            $this->note("PERINGATAN: {$warning}");
+        }
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private static function verifyNote(array $row): string
+    {
+        return match (true) {
+            $row['unidentified'] => ' | perlu verifikasi (pabrikan dan model kosong)',
+            $row['verify'] => ' | perlu verifikasi',
+            default => '',
+        };
     }
 }
