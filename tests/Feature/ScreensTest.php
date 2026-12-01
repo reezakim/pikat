@@ -62,6 +62,9 @@ it('menampilkan jumlah tersedia yang benar dan membatasi keranjang', function ()
 });
 
 it('menyimpan tenggat siswa sebagai UTC dari masukan WIB', function () {
+    // Tanpa ini tes gagal bila menit berganti di tengah jalan.
+    $this->freezeTime();
+
     $borrowing = ($this->ajukan)();
 
     expect($borrowing->requested_due_at->setTimezone('Asia/Jakarta')->format('Y-m-d H:i'))
