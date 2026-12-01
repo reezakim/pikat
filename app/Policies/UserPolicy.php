@@ -4,11 +4,11 @@ namespace App\Policies;
 
 use App\Enums\RoleName;
 use App\Models\User;
-use App\Services\AccountHistory;
+use App\Services\MeaningfulHistory;
 
 /**
  * Admin mengelola semua akun. Toolman mengelola akun siswa saja. Kaprog hanya membaca akun siswa.
- * Akun hanya bisa dihapus Admin, selama belum punya riwayat.
+ * Hapus, arsip, dan pulih hanya Admin, ditentukan managesLifecycle(). Akun dengan riwayat bermakna hanya bisa diarsipkan.
  * Pemilik akun mengubah profilnya lewat updateProfile, bukan update.
  */
 class UserPolicy
@@ -52,17 +52,48 @@ class UserPolicy
     /** Siapa yang melihat tombol Hapus. Boleh tidaknya menghapus ditentukan delete. */
     public function offerDelete(User $user, User $account): bool
     {
-        return $this->isAdmin($user) && ! $user->is($account) && ! $this->isLastActiveAdmin($account);
+        return $this->managesLifecycle($user) && ! $user->is($account) && ! $this->isLastActiveAdmin($account);
+    }
+
+    public function archive(User $user, User $account): bool
+    {
+        return $this->offerDelete($user, $account) && $account->is_active;
+    }
+
+    public function restore(User $user, User $account): bool
+    {
+        return $this->managesLifecycle($user) && ! $account->is_active;
+    }
+
+    public function viewArchive(User $user): bool
+    {
+        return $this->managesLifecycle($user);
+    }
+
+    public function archiveClass(User $user): bool
+    {
+        return $this->managesLifecycle($user);
+    }
+
+    public function bulkDelete(User $user): bool
+    {
+        return $this->managesLifecycle($user);
     }
 
     public function delete(User $user, User $account): bool
     {
-        return $this->offerDelete($user, $account) && ! app(AccountHistory::class)->exists($account);
+        return $this->offerDelete($user, $account) && ! app(MeaningfulHistory::class)->accountHasHistory($account);
     }
 
     public function deleteAny(): bool
     {
         return false;
+    }
+
+    /** Satu tempat untuk mengubah siapa yang boleh menghapus, mengarsipkan, dan memulihkan akun. */
+    private function managesLifecycle(User $user): bool
+    {
+        return $this->isAdmin($user);
     }
 
     private function isLastActiveAdmin(User $account): bool

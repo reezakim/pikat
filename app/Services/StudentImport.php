@@ -129,7 +129,6 @@ class StudentImport
                     'password' => $hashes[$index],
                     'student_number' => $row['nis'] === '' ? null : $row['nis'],
                     'class_name' => $row['class'],
-                    'is_active' => true,
                     'must_change_password' => true,
                 ])->save();
             }

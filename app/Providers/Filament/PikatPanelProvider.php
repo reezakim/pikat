@@ -66,7 +66,7 @@ abstract class PikatPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
-            // Persisten: akun yang dinonaktifkan atau wajib ganti kata sandi langsung tertahan, termasuk pada permintaan Livewire.
+            // Persisten: akun yang diarsipkan atau wajib ganti kata sandi langsung tertahan, termasuk pada permintaan Livewire.
             ->authMiddleware([Authenticate::class, WajibGantiSandi::class], isPersistent: true);
     }
 }

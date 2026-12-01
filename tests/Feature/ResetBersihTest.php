@@ -235,7 +235,7 @@ it('menolak bila CASCADE akan menjalar ke tabel yang dipertahankan', function ()
 });
 
 it('menolak bila tidak ada Admin aktif', function (string $keadaan) {
-    $this->admin->forceFill($keadaan === 'nonaktif' ? ['is_active' => false] : ['role_id' => Role::idFor(RoleName::Toolman)])->save();
+    $this->admin->forceFill($keadaan === 'nonaktif' ? ['archived_at' => now()] : ['role_id' => Role::idFor(RoleName::Toolman)])->save();
     $sebelum = isiDatabase();
 
     ($this->yakin)()->expectsOutputToContain('tidak ada Admin aktif')->assertFailed();

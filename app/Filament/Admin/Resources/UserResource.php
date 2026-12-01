@@ -2,8 +2,11 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
 use App\Enums\RoleName;
 use App\Filament\Admin\Actions\AccountActions;
+use App\Filament\Admin\Actions\ArchiveActions;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Filters\ClassFilters;
 use App\Filament\Admin\Resources\UserResource\Pages\ManageUsers;
 use App\Filament\Admin\Resources\UserResource\Pages\ViewUser;
@@ -11,24 +14,21 @@ use App\Filament\Support\FotoProfil;
 use App\Filament\Support\Jalankan;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\AccountHistory;
 use App\Services\AccountManager;
+use App\Services\MeaningfulHistory;
 use App\Support\Kelas;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -92,17 +92,18 @@ class UserResource extends Resource
                 ->live(onBlur: true)
                 ->helperText(fn (?string $state): string => self::bacaanKelas($state))
                 // Memakai kelas yang sudah ada supaya satu kelas tidak ditulis dengan beberapa ejaan.
-                ->datalist(fn (): array => User::query()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all()),
+                ->datalist(fn (): array => User::query()->active()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all()),
             FotoProfil::isian(),
-            Toggle::make('is_active')->label('Aktif')->default(true)
-                ->helperText('Akun nonaktif tidak dapat masuk.'),
         ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => app(AccountHistory::class)->addFlag($query)->withOtherActivePeerFlag())
+            ->modifyQueryUsing(fn (Builder $query): Builder => app(MeaningfulHistory::class)->addAccountFlag($query)
+                ->withOtherActivePeerFlag()->with('archiver')
+                // Untuk Admin, akun arsip dipisahkan lewat tab.
+                ->unless(auth()->user()?->can('viewArchive', User::class), fn (Builder $query) => $query->active()))
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->circular()->imageSize(40)
                     ->state(fn (User $record): string => filament()->getUserAvatarUrl($record)),
@@ -116,12 +117,13 @@ class UserResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search) => $query->classMatches($search))
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderByClass($direction))
                     ->description(fn (User $record): ?string => $record->hasUntidyClass() ? self::BELUM_RAPI : null),
-                IconColumn::make('is_active')->label('Aktif')->boolean(),
                 TextColumn::make('last_login_at')->label('Terakhir masuk')->dateTime('j M Y H.i')->placeholder('Belum pernah'),
+                TextColumn::make('archived_at')->label('Diarsipkan')->dateTime('j M Y H.i')->wrap()
+                    ->visible(fn ($livewire): bool => $livewire instanceof ManageUsers && $livewire->activeTab === ManageUsers::TAB_ARSIP)
+                    ->description(fn (User $record): string => collect([$record->archiver?->name, $record->archive_reason])->filter()->implode(': ')),
             ])
             ->filters([
                 ...ClassFilters::semua(),
-                TernaryFilter::make('is_active')->label('Aktif'),
             ], layout: FiltersLayout::AboveContent)
             // Satu klik langsung menyaring, tanpa tombol Terapkan.
             ->deferFilters(false)
@@ -137,8 +139,11 @@ class UserResource extends Resource
 
                         return $user;
                     }),
+                ArchiveActions::arsipkan(),
+                ArchiveActions::pulihkan(),
                 AccountActions::hapus(),
             ])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::User)])
             ->emptyStateHeading('Tidak ada pengguna')
             ->emptyStateDescription(fn (): string => match (true) {
                 (bool) auth()->user()?->hasRole(RoleName::Admin) => 'Ubah pencarian, atau buat akun lewat tombol di kanan atas. Periksa peran sebelum menyimpan.',

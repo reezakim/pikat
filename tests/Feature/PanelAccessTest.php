@@ -36,7 +36,7 @@ it('mengizinkan login dan mencatat waktunya', function (string $panel, RoleName 
     ['admin', RoleName::Admin], ['admin', RoleName::Toolman], ['admin', RoleName::Kaprog], ['student', RoleName::Student],
 ]);
 
-it('menolak login akun nonaktif', function (string $panel, RoleName $role) {
+it('menolak login akun arsip', function (string $panel, RoleName $role) {
     User::factory()->role($role)->inactive()->create(['username' => 'budi']);
 
     masuk($panel, 'budi')->assertHasFormErrors(['username']);
@@ -53,11 +53,11 @@ it('menolak kata sandi salah dan panel yang bukan haknya', function () {
     $this->assertGuest();
 });
 
-it('mengeluarkan akun yang dinonaktifkan di tengah sesi', function () {
+it('mengeluarkan akun yang diarsipkan di tengah sesi', function () {
     $student = User::factory()->create();
     $this->actingAs($student)->get('/siswa/katalog')->assertOk();
 
-    $student->update(['is_active' => false]);
+    $student->forceFill(['archived_at' => now()])->save();
     $this->actingAs($student->fresh())->get('/siswa/katalog')->assertForbidden();
 });
 

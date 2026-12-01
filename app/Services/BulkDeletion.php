@@ -2,12 +2,8 @@
 
 namespace App\Services;
 
-use App\Enums\BorrowingItemStatus;
 use App\Enums\BulkTarget;
-use App\Enums\OperationalStatus;
-use App\Enums\StockMovementType;
 use App\Exceptions\WorkflowException;
-use App\Models\BorrowingItem;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +13,15 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Hapus massal, khusus Admin. Yang masih dipakai atau punya riwayat ditahan, sisanya dihapus dalam satu transaksi.
+ * Hapus massal, khusus Admin. Yang ditahan MeaningfulHistory tetap, sisanya dihapus dalam satu transaksi.
  *
- * Tabel dan kolom hanya dari kelas ini, tidak pernah dari masukan.
+ * Tabel hanya dari BulkTarget, tidak pernah dari masukan.
  */
 class BulkDeletion
 {
     public const AUDIT_ACTION = 'bulk.deleted';
 
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private MeaningfulHistory $history, private AccountEraser $eraser) {}
 
     /**
      * Hanya membaca.
@@ -37,7 +33,7 @@ class BulkDeletion
     {
         Gate::forUser($actor)->authorize('bulkDelete', $target->model());
 
-        return $this->inspect($target, $ids);
+        return $this->inspect($target, $ids, $actor);
     }
 
     /**
@@ -51,10 +47,10 @@ class BulkDeletion
 
         try {
             [$plan, $files] = DB::transaction(function () use ($target, $ids, $confirmed, $actor): array {
-                $this->lock($target, $ids);
+                $actor = $this->lock($target, $ids, $actor);
 
                 // Dinilai ulang di bawah kunci: keadaan bisa berubah sejak pratinjau dibuka.
-                $plan = $this->inspect($target, $ids);
+                $plan = $this->inspect($target, $ids, $actor);
                 $count = count($plan['deletable']);
 
                 if ($count === 0) {
@@ -90,15 +86,20 @@ class BulkDeletion
      * @param  array<int, int>  $ids
      * @return array{deletable: array<int, string>, held: array<int, array{name: string, reason: string}>}
      */
-    private function inspect(BulkTarget $target, array $ids): array
+    private function inspect(BulkTarget $target, array $ids, User $actor): array
     {
         $names = $this->names($target, $ids);
         $reasons = [];
 
-        foreach ($this->checks($target, array_keys($names)) as $reason => $found) {
+        foreach ($this->history->reasons($target, array_keys($names)) as $reason => $found) {
             foreach ($found as $id) {
                 $reasons[$id][$reason] = $reason;
             }
+        }
+
+        // Akun sendiri selalu tersisa, jadi Admin aktif terakhir tidak mungkin ikut terhapus.
+        if ($target === BulkTarget::User && isset($names[$actor->id])) {
+            $reasons[$actor->id]['akun'] = 'akun Anda sendiri';
         }
 
         $plan = ['deletable' => [], 'held' => []];
@@ -115,111 +116,6 @@ class BulkDeletion
     }
 
     /**
-     * Alasan menahan. Data dengan riwayat tidak pernah dihapus massal (BR-072).
-     *
-     * @param  array<int, int>  $ids
-     * @return array<string, array<int, int>> [alasan => id yang ditahan]
-     */
-    private function checks(BulkTarget $target, array $ids): array
-    {
-        return match ($target) {
-            BulkTarget::Manufacturer => [
-                'masih dipakai katalog' => $this->references('catalog_items', 'manufacturer_id', $ids),
-            ],
-            BulkTarget::Location => [
-                'masih dipakai aset' => $this->references('assets', 'location_id', $ids),
-                'masih dipakai saldo stok' => $this->references('stock_balances', 'location_id', $ids),
-                'punya sub-lokasi' => $this->references('locations', 'parent_id', $ids),
-            ],
-            BulkTarget::Category => [
-                'masih punya tipe' => $this->references('asset_types', 'category_id', $ids),
-                'masih punya jenis katalog' => $this->references('catalog_items', 'category_id', $ids),
-                'punya sub-kategori' => $this->references('categories', 'parent_id', $ids),
-            ],
-            BulkTarget::AssetType => [
-                'masih dipakai katalog' => $this->references('catalog_items', 'type_id', $ids),
-            ],
-            BulkTarget::CatalogItem => $this->catalogChecks($ids),
-            BulkTarget::Asset => [
-                'sedang dipinjam' => [
-                    ...$this->references('borrowing_items', 'asset_id', $ids, fn ($query) => $query->whereIn('item_status', BorrowingItemStatus::activeAllocations())),
-                    ...$this->references('assets', 'id', $ids, fn ($query) => $query->whereIn('operational_status', [OperationalStatus::Borrowed, OperationalStatus::PendingInspection])),
-                ],
-                'pernah dipinjam atau diminta' => $this->references('borrowing_items', 'asset_id', $ids),
-                'punya laporan kerusakan' => $this->references('follow_ups', 'asset_id', $ids),
-                // Pembuatan lewat layar bukan perubahan. Impor dicatat tanpa subject_id.
-                'pernah diverifikasi atau diubah petugas' => $this->references('audit_logs', 'subject_id', $ids,
-                    fn ($query) => $query->where('subject_type', 'assets')->where('action', '<>', 'asset.created')),
-            ],
-            BulkTarget::Stock => $this->stockChecks($ids),
-        };
-    }
-
-    /**
-     * @param  array<int, int>  $ids
-     * @return array<string, array<int, int>>
-     */
-    private function catalogChecks(array $ids): array
-    {
-        return [
-            'masih punya aset' => $this->references('assets', 'catalog_item_id', $ids),
-            'punya peminjaman' => $this->references('borrowing_items', 'catalog_item_id', $ids, fn ($query) => $query->where('borrowing_type', '<>', BorrowingItem::TYPE_REQUEST)),
-            'punya permintaan' => $this->references('borrowing_items', 'catalog_item_id', $ids, fn ($query) => $query->where('borrowing_type', BorrowingItem::TYPE_REQUEST)),
-            'punya saldo stok' => $this->references('stock_balances', 'catalog_item_id', $ids),
-            'punya pergerakan stok' => $this->references('stock_movements', 'catalog_item_id', $ids),
-            'fotonya dipakai data lain' => $this->sharedPhotos($ids),
-        ];
-    }
-
-    /**
-     * Stok awal, penambahan, dan koreksi boleh ikut terhapus, serah-terima tidak.
-     *
-     * @param  array<int, int>  $ids  id saldo
-     * @return array<string, array<int, int>>
-     */
-    private function stockChecks(array $ids): array
-    {
-        $balances = DB::table('stock_balances')->whereIntegerInRaw('id', $ids)->pluck('id', 'catalog_item_id')->all();
-        $items = array_keys($balances);
-
-        $checks = [
-            'pernah ada serah-terima' => $this->references('stock_movements', 'catalog_item_id', $items, fn ($query) => $query->where('type', StockMovementType::Handover)),
-            'pernah diminta' => $this->references('borrowing_items', 'catalog_item_id', $items),
-            'masih punya aset' => $this->references('assets', 'catalog_item_id', $items),
-            'fotonya dipakai data lain' => $this->sharedPhotos($items),
-        ];
-
-        return array_map(fn (array $found): array => array_map(fn (int $item): int => $balances[$item], $found), $checks);
-    }
-
-    /**
-     * @param  array<int, int>  $ids
-     * @return array<int, int>
-     */
-    private function references(string $table, string $column, array $ids, ?callable $where = null): array
-    {
-        return DB::table($table)->whereIntegerInRaw($column, $ids)
-            ->when($where !== null, $where)
-            ->distinct()->pluck($column)->all();
-    }
-
-    /**
-     * Jenis yang fotonya masih terpasang di aset, atau menjadi sampul jenis lain.
-     *
-     * @param  array<int, int>  $items
-     * @return array<int, int>
-     */
-    private function sharedPhotos(array $items): array
-    {
-        return DB::table('photos')->whereIntegerInRaw('catalog_item_id', $items)
-            ->where(fn ($query) => $query
-                ->whereExists(fn ($assets) => $assets->from('assets')->whereColumn('assets.photo_id', 'photos.id'))
-                ->orWhereExists(fn ($covers) => $covers->from('catalog_items')->whereColumn('catalog_items.photo_id', 'photos.id')
-                    ->whereColumn('catalog_items.id', '<>', 'photos.catalog_item_id')))
-            ->distinct()->pluck('catalog_item_id')->all();
-    }
-
-    /**
      * @param  array<int, int>  $ids
      * @return array<int, string>
      */
@@ -229,15 +125,27 @@ class BulkDeletion
 
         return match ($target) {
             BulkTarget::Asset => $query->pluck('inventory_number', 'id')->all(),
+            BulkTarget::User => $query->selectRaw("id, name || ' (' || username || ')' AS label")->pluck('label', 'id')->all(),
             BulkTarget::Stock => $query->join('catalog_items', 'catalog_items.id', '=', 'stock_balances.catalog_item_id')
                 ->pluck('catalog_items.name', 'stock_balances.id')->all(),
             default => $query->pluck('name', 'id')->all(),
         };
     }
 
-    /** @param  array<int, int>  $ids */
-    private function lock(BulkTarget $target, array $ids): void
+    /**
+     * @param  array<int, int>  $ids
+     * @return User pelaku, dibaca ulang bila akun ikut dikunci
+     */
+    private function lock(BulkTarget $target, array $ids, User $actor): User
     {
+        if ($target === BulkTarget::User) {
+            // Pelaku ikut dikunci: ia harus masih Admin aktif sampai transaksi selesai.
+            $locked = User::query()->whereIntegerInRaw('id', [...$ids, $actor->id])->orderBy('id')->lockForUpdate()->get()->find($actor->id);
+            Gate::forUser($locked)->authorize('bulkDelete', User::class);
+
+            return $locked;
+        }
+
         // Urutan sama dengan StockRegistry: jenis katalog lebih dulu, lalu saldonya.
         if ($target === BulkTarget::Stock) {
             DB::table('catalog_items')->whereIn('id', DB::table('stock_balances')->whereIntegerInRaw('id', $ids)->select('catalog_item_id'))
@@ -245,6 +153,8 @@ class BulkDeletion
         }
 
         DB::table($target->value)->whereIntegerInRaw('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
+
+        return $actor;
     }
 
     /**
@@ -255,6 +165,13 @@ class BulkDeletion
     {
         if ($target === BulkTarget::CatalogItem) {
             return [$this->deleteCatalog($ids), []];
+        }
+
+        if ($target === BulkTarget::User) {
+            // Audit cukup menyimpan nama pengguna, seperti hapus tunggal.
+            $usernames = DB::table('users')->whereIntegerInRaw('id', $ids)->orderBy('id')->pluck('username')->all();
+
+            return [$this->eraser->erase($ids), ['names' => $usernames]];
         }
 
         if ($target === BulkTarget::Stock) {

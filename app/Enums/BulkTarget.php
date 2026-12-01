@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Manufacturer;
 use App\Models\StockBalance;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 /** Data yang bisa dihapus massal. Nilainya nama tabel. */
@@ -21,6 +22,7 @@ enum BulkTarget: string
     case CatalogItem = 'catalog_items';
     case Asset = 'assets';
     case Stock = 'stock_balances';
+    case User = 'users';
 
     /** @return class-string<Model> */
     public function model(): string
@@ -33,6 +35,7 @@ enum BulkTarget: string
             self::CatalogItem => CatalogItem::class,
             self::Asset => Asset::class,
             self::Stock => StockBalance::class,
+            self::User => User::class,
         };
     }
 
@@ -46,6 +49,7 @@ enum BulkTarget: string
             self::CatalogItem => 'jenis katalog',
             self::Asset => 'aset',
             self::Stock => 'jenis stok',
+            self::User => 'akun',
         };
     }
 }

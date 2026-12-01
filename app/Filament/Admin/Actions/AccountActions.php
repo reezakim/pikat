@@ -6,8 +6,8 @@ use App\Filament\Admin\Resources\UserResource;
 use App\Filament\Admin\Resources\UserResource\Pages\ViewUser;
 use App\Filament\Support\Jalankan;
 use App\Models\User;
-use App\Services\AccountHistory;
 use App\Services\AccountManager;
+use App\Services\MeaningfulHistory;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -26,11 +26,8 @@ class AccountActions
             ->label('Hapus')
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
-            ->visible(fn (?User $record): bool => $record !== null && Gate::allows('offerDelete', $record))
-            ->disabled(fn (?User $record, AccountHistory $history): bool => $record !== null && $history->shown($record))
-            ->tooltip(fn (?User $record, AccountHistory $history): ?string => $record !== null && $history->shown($record)
-                ? AccountHistory::BLOCKED
-                : null)
+            ->visible(fn (?User $record, MeaningfulHistory $history): bool => $record !== null
+                && Gate::allows('offerDelete', $record) && ! $history->accountShown($record))
             ->modalHeading('Hapus akun')
             ->modalDescription('Akun dihapus permanen dan tidak bisa dikembalikan.')
             ->modalWidth(Width::Large)

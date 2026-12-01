@@ -38,12 +38,12 @@ class AccountManager
 
     private const AVATAR_SIDE = 512;
 
-    private const AUDITED = ['role_id', 'name', 'username', 'student_number', 'class_name', 'is_active'];
+    private const AUDITED = ['role_id', 'name', 'username', 'student_number', 'class_name'];
 
     /** Yang boleh dikirim Toolman untuk akun siswa. Nama pengguna dan peran tidak termasuk. */
-    private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password', 'is_active'];
+    private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password'];
 
-    public function __construct(private AuditLogger $audit, private ImageProcessor $images, private AccountHistory $history) {}
+    public function __construct(private AuditLogger $audit, private ImageProcessor $images, private MeaningfulHistory $history, private AccountEraser $eraser) {}
 
     /** @param  array<string, mixed>  $data */
     public function create(array $data, User $actor): User
@@ -85,11 +85,10 @@ class AccountManager
             unset($data['password']);
         }
 
-        $losesAdmin = ! ($data['is_active'] ?? true)
-            || (isset($data['role_id']) && (int) $data['role_id'] !== Role::idFor(RoleName::Admin));
+        $losesAdmin = isset($data['role_id']) && (int) $data['role_id'] !== Role::idFor(RoleName::Admin);
 
         if ($user->is($actor) && $losesAdmin) {
-            throw new WorkflowException('Anda tidak bisa menonaktifkan atau menurunkan peran akun sendiri.');
+            throw new WorkflowException('Anda tidak bisa menurunkan peran akun sendiri.');
         }
 
         $avatar = Arr::pull($data, 'avatar');
@@ -119,7 +118,7 @@ class AccountManager
         }));
     }
 
-    /** Hapus permanen, hanya untuk akun tanpa riwayat apa pun. */
+    /** Hapus permanen, hanya untuk akun tanpa riwayat bermakna. */
     public function delete(User $user, User $actor): void
     {
         Gate::forUser($actor)->authorize('offerDelete', $user);
@@ -136,8 +135,8 @@ class AccountManager
                 $actor = $locked->get($actor->id) ?? throw new AuthorizationException;
                 Gate::forUser($actor)->authorize('offerDelete', $account);
 
-                if ($this->history->exists($account)) {
-                    throw new WorkflowException(AccountHistory::BLOCKED.'.');
+                if ($this->history->accountHasHistory($account)) {
+                    throw new WorkflowException(MeaningfulHistory::BLOCKED.'.');
                 }
 
                 Gate::forUser($actor)->authorize('delete', $account);
@@ -145,8 +144,7 @@ class AccountManager
                 $before = ['id' => $account->id, 'username' => $account->username, 'role' => $account->role->name->value];
                 $avatar = $account->avatar_path;
 
-                DB::table(config('session.table', 'sessions'))->where('user_id', $account->id)->delete();
-                $account->delete();
+                $this->eraser->erase([$account->id]);
                 $this->audit->record('user.deleted', $account, $actor, $before);
 
                 if ($avatar !== null) {
@@ -154,9 +152,9 @@ class AccountManager
                 }
             });
         } catch (QueryException $exception) {
-            // Jaring pengaman: rujukan yang belum ada di AccountHistory tetap ditahan foreign key.
+            // Jaring pengaman: rujukan yang belum ada di MeaningfulHistory tetap ditahan foreign key.
             if (in_array((string) $exception->getCode(), ['23001', '23503'], true)) {
-                throw new WorkflowException(AccountHistory::BLOCKED.'.');
+                throw new WorkflowException(MeaningfulHistory::BLOCKED.'.');
             }
 
             throw $exception;

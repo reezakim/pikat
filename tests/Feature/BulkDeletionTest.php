@@ -13,6 +13,7 @@ use App\Filament\Admin\Resources\CategoryResource\Pages\ManageCategories;
 use App\Filament\Admin\Resources\LocationResource\Pages\ManageLocations;
 use App\Filament\Admin\Resources\ManufacturerResource\Pages\ManageManufacturers;
 use App\Filament\Admin\Resources\StockResource\Pages\ManageStock;
+use App\Filament\Admin\Resources\UserResource\Pages\ManageUsers;
 use App\Models\Asset;
 use App\Models\AssetType;
 use App\Models\AuditLog;
@@ -68,6 +69,7 @@ beforeEach(function () {
         BulkTarget::CatalogItem => CatalogItem::factory()->create(),
         BulkTarget::Asset => Asset::factory()->create(),
         BulkTarget::Stock => ($this->stok)('Bahan salah'),
+        BulkTarget::User => User::factory()->create(),
     };
 
     $this->pinjam = function (Asset $aset): array {
@@ -123,6 +125,7 @@ beforeEach(function () {
                 app(AssetRegistry::class)->verify($a, $this->toolman, ConditionStatus::Good);
             }),
             'stok diserahkan' => tap(($this->stok)('Bahan'), fn ($s) => ($this->minta)($s, true)),
+            'akun berriwayat' => tap(User::factory()->role(RoleName::Toolman)->create(), fn (User $u) => app(AssetRegistry::class)->update(Asset::factory()->create(), ['notes' => 'x'], $u)),
             'stok diminta' => tap(($this->stok)('Bahan'), fn ($s) => ($this->minta)($s, false)),
         };
     };
@@ -136,6 +139,7 @@ dataset('semua menu', [
     'katalog' => [BulkTarget::CatalogItem, ManageCatalogItems::class, 'katalog aset'],
     'aset' => [BulkTarget::Asset, ManageAssets::class, 'aset diubah'],
     'stok' => [BulkTarget::Stock, ManageStock::class, 'stok diserahkan'],
+    'akun' => [BulkTarget::User, ManageUsers::class, 'akun berriwayat'],
 ]);
 
 it('menghapus yang aman dan melaporkan yang ditahan di tiap menu', function (BulkTarget $target, string $halaman, string $keadaan) {
@@ -188,6 +192,7 @@ it('menahan dengan alasan yang benar', function (BulkTarget $target, string $kea
     [BulkTarget::Asset, 'aset diverifikasi', 'pernah diverifikasi atau diubah petugas'],
     [BulkTarget::Stock, 'stok diserahkan', 'pernah ada serah-terima'],
     [BulkTarget::Stock, 'stok diminta', 'pernah diminta'],
+    [BulkTarget::User, 'akun berriwayat', 'punya catatan verifikasi atau pekerjaan lain'],
 ]);
 
 it('menghapus hanya yang aman dalam satu batch campuran', function () {
@@ -260,7 +265,12 @@ it('menyembunyikan aksi dari Toolman dan Kaprog, dan menolak panggilan langsung'
         ->call('callMountedAction');
 
     expect(AuditLog::where('action', BulkDeletion::AUDIT_ACTION)->exists())->toBeFalse()
-        ->and($aman->fresh())->not->toBeNull()->and($this->admin->can('delete', $aman))->toBeFalse();
+        ->and($aman->fresh())->not->toBeNull();
+
+    // Hapus tunggal hanya ada untuk akun (P18).
+    if ($target !== BulkTarget::User) {
+        expect($this->admin->can('delete', $aman))->toBeFalse();
+    }
 })->with('semua menu');
 
 it('menyembunyikan aksi dari Kaprog di menu yang boleh dibukanya', function (string $halaman) {
@@ -270,7 +280,7 @@ it('menyembunyikan aksi dari Kaprog di menu yang boleh dibukanya', function (str
 
 it('membatalkan semuanya bila gagal di tengah', function (BulkTarget $target) {
     $aman = ($this->aman)($target);
-    $tabel = ['assets', 'catalog_items', 'stock_balances', 'stock_movements', 'photos', 'locations', 'categories', 'asset_types', 'manufacturers'];
+    $tabel = ['assets', 'catalog_items', 'stock_balances', 'stock_movements', 'photos', 'locations', 'categories', 'asset_types', 'manufacturers', 'users'];
     $isi = fn (): array => array_map(fn (string $nama): string => DB::table($nama)->orderBy('id')->get()->toJson(), $tabel);
     $sebelum = $isi();
     // Audit ditulis terakhir, jadi semua penghapusan sudah terjadi di dalam transaksi.

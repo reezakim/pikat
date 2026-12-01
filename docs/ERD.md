@@ -70,7 +70,7 @@ erDiagram
 - `student_number` nullable, unique jika terisi
 - `class_name` nullable
 - `tingkat`, `jurusan`, `rombel` nullable, hasil baca `class_name`
-- `is_active`
+- `archived_at`, `archived_by` (FK users), `archive_reason` nullable. Aktif berarti `archived_at` kosong
 - `last_login_at` nullable
 - timestamps
 

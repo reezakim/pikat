@@ -8,9 +8,9 @@ use App\Filament\Admin\Resources\UserResource\Pages\ViewUser;
 use App\Models\Asset;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Services\AccountHistory;
 use App\Services\AccountManager;
 use App\Services\BorrowingWorkflow;
+use App\Services\MeaningfulHistory;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -83,9 +83,15 @@ function riwayatAkun(string $kolom, User $akun): void
 /** @return list<string> */
 function kolomRujukan(): array
 {
-    return collect(AccountHistory::REFERENCES)
-        ->flatMap(fn (array $columns, string $table) => array_map(fn (string $column) => "{$table}.{$column}", $columns))
-        ->values()->all();
+    return rujukanTerdaftar(...array_values(MeaningfulHistory::ACCOUNT));
+}
+
+/** @return list<string> */
+function rujukanTerdaftar(array ...$kelompok): array
+{
+    return collect($kelompok)->flatMap(fn (array $tabel) => collect($tabel)->flatMap(
+        fn (array $kolom, string $nama) => array_map(fn (string $satu) => "{$nama}.{$satu}", $kolom),
+    )->values())->values()->all();
 }
 
 beforeEach(function () {
@@ -153,17 +159,17 @@ it('menolak akun dengan riwayat', function (string $kolom) {
 
     expect($this->admin->can('offerDelete', $this->salah))->toBeTrue()
         ->and($this->admin->can('delete', $this->salah))->toBeFalse()
-        ->and(fn () => $this->accounts->delete($this->salah, $this->admin))->toThrow(WorkflowException::class, AccountHistory::BLOCKED)
+        ->and(fn () => $this->accounts->delete($this->salah, $this->admin))->toThrow(WorkflowException::class, MeaningfulHistory::BLOCKED)
         ->and(User::find($this->salah->id))->not->toBeNull()
         ->and(AuditLog::where('action', 'user.deleted')->exists())->toBeFalse();
 })->with(fn () => kolomRujukan());
 
-it('menampilkan tombol nonaktif pada akun dengan riwayat, dan menolak panggilan langsung', function () {
+it('menyembunyikan Hapus pada akun dengan riwayat, dan menolak panggilan langsung', function () {
     riwayatAkun('approvals.reviewer_id', $this->salah);
     $this->actingAs($this->admin);
     $hapus = TestAction::make('hapus')->table($this->salah);
 
-    Livewire::test(ManageUsers::class)->assertActionVisible($hapus)->assertActionDisabled($hapus)
+    Livewire::test(ManageUsers::class)->assertActionHidden($hapus)->assertActionVisible(TestAction::make('arsipkan')->table($this->salah))
         ->call('mountAction', 'hapus', [], ['table' => true, 'recordKey' => (string) $this->salah->id])
         ->assertSet('mountedActions', [])
         ->call('callMountedAction');
@@ -171,18 +177,27 @@ it('menampilkan tombol nonaktif pada akun dengan riwayat, dan menolak panggilan 
     expect(User::find($this->salah->id))->not->toBeNull();
 });
 
-it('mencakup semua foreign key ke users, dan semuanya ON DELETE RESTRICT', function () {
-    $rujukan = collect(DB::select(<<<'SQL'
+it('mendaftarkan setiap rujukan ke users sebagai menahan atau tidak menahan', function () {
+    $kunciAsing = collect(DB::select(<<<'SQL'
         SELECT c.conrelid::regclass::text || '.' || a.attname AS kolom, c.confdeltype::text AS aksi
         FROM pg_constraint c
         CROSS JOIN LATERAL unnest(c.conkey) AS k(nomor)
         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.nomor
         WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass
-        SQL));
-
+        SQL))->pluck('aksi', 'kolom');
+    // Rujukan tanpa kunci asing dikenali dari nama kolomnya.
+    $tanpaKunci = collect(DB::select("SELECT table_name || '.' || column_name AS kolom FROM information_schema.columns
+        WHERE table_schema = 'public' AND column_name LIKE '%user_id'"))->pluck('kolom');
     // borrower_id merujuk users lewat borrowings (id, user_id).
-    expect($rujukan->pluck('kolom')->push('borrowing_items.borrower_id')->all())->toEqualCanonicalizing(kolomRujukan())
-        ->and($rujukan->pluck('aksi')->unique()->all())->toBe(['r']);
+    $skema = $kunciAsing->keys()->merge($tanpaKunci)->push('borrowing_items.borrower_id')->unique()->values()->all();
+
+    $menahan = kolomRujukan();
+    $tidak = rujukanTerdaftar(MeaningfulHistory::ACCOUNT_IGNORED);
+
+    expect([...$menahan, ...$tidak])->toEqualCanonicalizing($skema)->and(array_intersect($menahan, $tidak))->toBe([])
+        // Yang menahan dijaga RESTRICT, yang tidak menahan tidak boleh menggagalkan penghapusan.
+        ->and($kunciAsing->only($menahan)->unique()->values()->all())->toBe(['r'])
+        ->and($kunciAsing->only($tidak)->all())->toBe(['users.archived_by' => 'n']);
 });
 
 it('menolak menghapus diri sendiri', function () {
@@ -200,8 +215,8 @@ it('menolak menghapus Admin aktif terakhir', function () {
     $pelaku = User::factory()->role(RoleName::Admin)->create();
     expect($pelaku->can('delete', $this->admin))->toBeTrue();
 
-    // Pelaku dinonaktifkan selagi sesinya masih memegang data lama.
-    User::query()->whereKey($pelaku->id)->update(['is_active' => false]);
+    // Pelaku diarsipkan selagi sesinya masih memegang data lama.
+    User::query()->whereKey($pelaku->id)->update(['archived_at' => now()]);
 
     expect($pelaku->is_active)->toBeTrue()
         ->and($pelaku->can('delete', $this->admin))->toBeFalse()
@@ -211,7 +226,7 @@ it('menolak menghapus Admin aktif terakhir', function () {
 
 it('memeriksa ulang pelaku dari database, bukan dari sesi', function () {
     $pelaku = User::factory()->role(RoleName::Admin)->create();
-    User::query()->whereKey($pelaku->id)->update(['is_active' => false]);
+    User::query()->whereKey($pelaku->id)->update(['archived_at' => now()]);
 
     expect(fn () => $this->accounts->delete($this->salah, $pelaku))->toThrow(AuthorizationException::class)
         ->and(User::find($this->salah->id))->not->toBeNull();

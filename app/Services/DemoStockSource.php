@@ -106,7 +106,7 @@ class DemoStockSource
 
     private function account(string $username, RoleName $role): ?User
     {
-        return User::query()->where('username', $username)->where('is_active', true)
+        return User::query()->where('username', $username)->active()
             ->whereRelation('role', 'name', $role->value)->first();
     }
 }

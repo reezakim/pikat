@@ -88,3 +88,13 @@ Khusus Admin, di menu Pabrikan, Lokasi, Kategori, Tipe, Katalog, Aset, dan Stok.
 - Urutan mengosongkan data salah impor: Aset, Katalog, Tipe, lalu Kategori, Pabrikan, dan Lokasi (anak sebelum induk).
 - Jenis stok yang belum pernah diserahkan atau diminta terhapus bersama catatan stok awal, penambahan, dan koreksinya.
 - Pabrikan ganda: pakai **Gabungkan ke...** di barisnya. Bila ada jenis yang sama di kedua pabrikan, penggabungan dibatalkan dan jenisnya disebutkan.
+
+## Arsip akun
+
+Khusus Admin, di menu Pengguna. Akun arsip tidak bisa masuk dan hilang dari daftar, tetapi namanya tetap tampil di riwayat.
+
+- **Arsipkan** dan **Pulihkan** ada di baris akun, yang arsip di tab Arsip. Setelah dipulihkan, pemilik wajib mengganti kata sandi saat masuk.
+- **Arsipkan kelas** untuk siswa lulus: pilih tingkat (jurusan dan rombel bila perlu), periksa pratinjau, lalu ketik nama kelasnya. Siswa dengan pinjaman atau sanksi yang belum selesai dilewati dan disebutkan.
+- **Hapus** hanya muncul untuk akun tanpa riwayat. Hapus massal menampilkan alasan tiap akun yang ditahan.
+
+Migrasi 000012 mengubah semua akun nonaktif menjadi arsip dan menghapus kolom lamanya. Cadangkan sebelum migrasi.

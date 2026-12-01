@@ -237,7 +237,7 @@ it('menolak langkah yang diulang atau melompat', function () {
 });
 
 it('hanya mengizinkan Toolman dan Admin memproses', function (RoleName $role, bool $active, bool $allowed) {
-    $actor = User::factory()->role($role)->create(['is_active' => $active]);
+    $actor = User::factory()->role($role)->create(['archived_at' => $active ? null : now()]);
     // Siswa berbeda untuk tiap pengajuan, karena barangnya sama.
     $ask = fn () => ($this->ask)(1, User::factory()->create());
     $calls = [

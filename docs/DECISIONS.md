@@ -236,3 +236,16 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Katalog juga ditahan bila punya pergerakan stok tanpa saldo, atau fotonya dipakai data lain | Dijaga foreign key | tidak
 2026-12-01 | Gabung pabrikan dibatalkan seluruhnya bila ada jenis yang sama di tujuan | Menyatukan dua jenis berarti memindahkan aset dan riwayatnya, di luar tugas | ya
 2026-12-01 | Menu Tipe dibuat, karena hapus massal Tipe membutuhkannya. Kategori tipe tidak bisa diubah | Mengubah kategori memindahkan semua barangnya | tidak
+
+**P22: hapus akun dan arsip akun**
+
+2026-12-01 | `MeaningfulHistory` menjadi satu-satunya definisi riwayat, untuk akun (P18, P22) dan hapus massal (P24). `AccountHistory` dihapus | Tidak boleh ada dua definisi | tidak
+2026-12-01 | Catatan audit "ganti kata sandi" dan "ubah profil" atas nama sendiri tidak menahan. Pelakunya dikosongkan saat akun dihapus, subjeknya tetap menunjuk akun itu | Ini yang selama ini menahan akun yang hanya pernah masuk. Tidak ada audit login di sistem | ya
+2026-12-01 | Catatan audit lain atas nama akun (membuat akun, mengubah aset, impor) tetap menahan, begitu juga foto barang yang diunggahnya | Tidak ada di daftar tugas, tetapi menghapusnya menghilangkan pelaku dari audit. BR-070 | ya
+2026-12-01 | Kolom `users.is_active` dihapus. Akun nonaktif dipindah menjadi arsip dengan waktu migrasi dan alasan tertulis | Waktu nonaktif tidak pernah tercatat, jadi tidak dikarang | tidak
+2026-12-01 | Toolman tidak bisa lagi menonaktifkan siswa. Menggantikan R1 dan A11 di FEATURES-v2 | Bunyi tugas: arsip hanya Admin | ya
+2026-12-01 | Satu akun boleh diarsipkan walau masih punya pinjaman atau sanksi, dengan peringatan. "Arsipkan kelas" melewatinya | Bunyi tugas, dan sama dengan nonaktif sebelumnya | ya
+2026-12-01 | Akun tanpa riwayat juga boleh diarsipkan | Pengganti nonaktif, dan kelas yang lulus berisi keduanya | tidak
+2026-12-01 | "Sanksi aktif" termasuk yang menunggu mulai. Pinjaman aktif termasuk pengajuan dan tindak lanjut kerusakan | Kewajibannya belum selesai | ya
+2026-12-01 | Filter Pengajuan tetap memuat siswa arsip | Laporan lama harus tetap bisa dicari | tidak
+2026-12-01 | Arsip juga mengganti token "ingat saya" | Sesi dicabut tidak cukup bila cookie lama masih berlaku | tidak

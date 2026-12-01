@@ -164,19 +164,20 @@ it('membatasi siapa yang boleh membuka foto', function () {
     $this->actingAs($this->admin)->get(route('media.avatar', $this->kaprog))->assertNotFound();
 });
 
-it('mengizinkan Toolman mengoreksi siswa lewat layar, termasuk kata sandi dan status', function () {
+it('mengizinkan Toolman mengoreksi siswa lewat layar, termasuk kata sandi tetapi bukan status arsip', function () {
     Filament::setCurrentPanel('admin');
     $this->actingAs($this->toolman);
 
     Livewire::test(ManageUsers::class)
         ->callAction(TestAction::make('edit')->table($this->student), [
-            'name' => 'Koreksi', 'class_name' => 'XI TKJ 2', 'student_number' => '123', 'password' => 'sandi-setel-ulang', 'is_active' => false,
+            'name' => 'Koreksi', 'class_name' => 'XI TKJ 2', 'student_number' => '123', 'password' => 'sandi-setel-ulang',
         ])
         ->assertHasNoFormErrors();
 
     $fresh = $this->student->fresh();
     expect($fresh)->name->toBe('Koreksi')->class_name->toBe('XI TKJ 2')->student_number->toBe('123')
-        ->is_active->toBeFalse()->username->toBe('siswa1');
+        ->username->toBe('siswa1');
+    expect($this->toolman->can('archive', $this->student))->toBeFalse();
     expect(Hash::check('sandi-setel-ulang', $fresh->password))->toBeTrue()
         ->and(json_encode(AuditLog::all()))->not->toContain('sandi-setel-ulang');
 });
@@ -184,7 +185,7 @@ it('mengizinkan Toolman mengoreksi siswa lewat layar, termasuk kata sandi dan st
 it('menolak Toolman menyentuh akun Admin, Toolman, dan Kaprog', function (RoleName $role) {
     $target = User::factory()->role($role)->create(['name' => 'Asli']);
 
-    foreach ([['name' => 'X'], ['password' => 'sandi-setel-ulang'], ['is_active' => false], ['avatar' => ($this->foto)()]] as $data) {
+    foreach ([['name' => 'X'], ['password' => 'sandi-setel-ulang'], ['class_name' => 'X'], ['avatar' => ($this->foto)()]] as $data) {
         expect(fn () => $this->accounts->update($target, $data, $this->toolman))->toThrow(AuthorizationException::class);
     }
 

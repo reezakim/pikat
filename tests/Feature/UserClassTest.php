@@ -238,10 +238,10 @@ it('menampilkan tab peran dengan jumlah yang benar hanya untuk Admin', function 
     $tabs = $halaman->instance()->getCachedTabs();
     $jumlah = fn (): array => array_map(fn ($tab) => [$tab->getLabel(), $tab->getBadge()], $halaman->instance()->getCachedTabs());
 
-    expect(array_keys($tabs))->toBe(['semua', 'student', 'toolman', 'kaprog', 'admin'])
+    expect(array_keys($tabs))->toBe(['semua', 'student', 'toolman', 'kaprog', 'admin', 'arsip'])
         ->and($jumlah())->toBe([
             'semua' => ['Semua', '4'], 'student' => ['Siswa', '2'], 'toolman' => ['Toolman', '1'],
-            'kaprog' => ['Kaprog', '0'], 'admin' => ['Admin', '1'],
+            'kaprog' => ['Kaprog', '0'], 'admin' => ['Admin', '1'], 'arsip' => ['Arsip', '0'],
         ]);
 
     foreach (['student' => ['Siswa A', 'Siswa B'], 'toolman' => ['Toolman A'], 'kaprog' => [], 'admin' => ['Zz Admin']] as $tab => $tampil) {
@@ -321,7 +321,7 @@ it('tetap melindungi Admin aktif terakhir di daftar', function () {
 
     expect($bacaDaftar($lain)->hasOtherActivePeer())->toBeTrue()->and($lain->hasOtherActivePeer())->toBeTrue();
 
-    $this->admin->update(['is_active' => false]);
+    $this->admin->forceFill(['archived_at' => now()])->save();
 
     expect($bacaDaftar($lain)->hasOtherActivePeer())->toBeFalse()->and($lain->fresh()->hasOtherActivePeer())->toBeFalse()
         // Nilai daftar sama dengan nilai yang dibaca langsung dari database.

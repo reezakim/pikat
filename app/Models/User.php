@@ -9,6 +9,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,15 +22,15 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     private const OTHER_ACTIVE_FLAG = 'has_other_active_peer';
 
-    protected $fillable = ['role_id', 'name', 'username', 'password', 'student_number', 'class_name', 'is_active'];
+    protected $fillable = ['role_id', 'name', 'username', 'password', 'student_number', 'class_name'];
 
-    // avatar_path dan must_change_password sengaja tidak fillable: hanya layanan yang mengisinya.
+    // avatar_path, must_change_password, dan kolom arsip sengaja tidak fillable: hanya layanan yang mengisinya.
     // tingkat, jurusan, dan rombel juga tidak: selalu hasil baca class_name.
     protected $hidden = ['password', 'remember_token', 'avatar_path'];
 
     protected $with = ['role'];
 
-    protected $attributes = ['is_active' => true, 'must_change_password' => false];
+    protected $attributes = ['must_change_password' => false];
 
     /** Satu tempat untuk formulir, impor, dan seeder, supaya kolom turunan tidak pernah berbeda dari class_name. */
     protected static function booted(): void
@@ -48,7 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     {
         return [
             'password' => 'hashed',
-            'is_active' => 'boolean',
+            'archived_at' => 'datetime',
             'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
             'tingkat' => 'integer',
@@ -68,6 +69,29 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function sanctions(): HasMany
     {
         return $this->hasMany(BorrowingSanction::class);
+    }
+
+    /** Aktif berarti tidak diarsipkan. Hanya dibaca, diubah lewat AccountArchive. */
+    protected function isActive(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->archived_at === null);
+    }
+
+    public function archiver(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'archived_by');
+    }
+
+    /** @param  Builder<User>  $query */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('users.archived_at');
+    }
+
+    /** @param  Builder<User>  $query */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereNotNull('users.archived_at');
     }
 
     /** Siswa yang kelasnya kosong atau tidak bisa dibaca. */
@@ -136,14 +160,14 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
      */
     public function scopeWithOtherActivePeerFlag(Builder $query): void
     {
-        $query->selectRaw('EXISTS (SELECT 1 FROM users AS lain WHERE lain.id <> users.id AND lain.role_id = users.role_id AND lain.is_active) AS '.self::OTHER_ACTIVE_FLAG);
+        $query->selectRaw('EXISTS (SELECT 1 FROM users AS lain WHERE lain.id <> users.id AND lain.role_id = users.role_id AND lain.archived_at IS NULL) AS '.self::OTHER_ACTIVE_FLAG);
     }
 
     /** Masih ada akun aktif lain dengan peran yang sama. */
     public function hasOtherActivePeer(): bool
     {
         return (bool) ($this->getAttributes()[self::OTHER_ACTIVE_FLAG]
-            ?? self::query()->whereKeyNot($this->getKey())->where('role_id', $this->role_id)->where('is_active', true)->exists());
+            ?? self::query()->whereKeyNot($this->getKey())->where('role_id', $this->role_id)->active()->exists());
     }
 
     public function hasRole(RoleName ...$roles): bool

@@ -59,7 +59,7 @@ class FreshReset
 
     public function activeAdmins(): int
     {
-        return User::query()->whereRelation('role', 'name', RoleName::Admin->value)->where('is_active', true)->count();
+        return User::query()->whereRelation('role', 'name', RoleName::Admin->value)->active()->count();
     }
 
     public function admins(): int
@@ -133,7 +133,7 @@ class FreshReset
         return $keepAssets ? array_diff_key(self::DELETED, [self::ASSETS => true]) : self::DELETED;
     }
 
-    /** @return list<int> termasuk Admin nonaktif */
+    /** @return list<int> termasuk Admin yang diarsipkan */
     private function adminIds(): array
     {
         return DB::table('users')->join('roles', 'roles.id', '=', 'users.role_id')

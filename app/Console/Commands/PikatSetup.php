@@ -79,7 +79,7 @@ class PikatSetup extends Command
                 }
 
                 $user = User::create(['role_id' => $role->id, 'name' => $name, 'username' => $username, 'password' => $password]);
-                $audit->record('setup.admin_created', $user, null, null, $user->only(['role_id', 'name', 'username', 'is_active']));
+                $audit->record('setup.admin_created', $user, null, null, $user->only(['role_id', 'name', 'username']));
 
                 return true;
             });

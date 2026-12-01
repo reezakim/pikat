@@ -19,7 +19,6 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'username' => fake()->unique()->userName(),
             'password' => 'kata-sandi-tes',
-            'is_active' => true,
         ];
     }
 
@@ -30,7 +29,7 @@ class UserFactory extends Factory
 
     public function inactive(): static
     {
-        return $this->state(['is_active' => false]);
+        return $this->state(['archived_at' => now()]);
     }
 
     private function roleId(RoleName $role): int

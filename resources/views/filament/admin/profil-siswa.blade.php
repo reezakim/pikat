@@ -10,7 +10,10 @@
                 <div><dt>Nama</dt><dd>{{ $siswa->name }}</dd></div>
                 <div><dt>Kelas</dt><dd>{{ $siswa->class_name ?? 'Belum diisi' }}</dd></div>
                 <div><dt>NIS</dt><dd>{{ $siswa->student_number ?? 'Belum diisi' }}</dd></div>
-                <div><dt>Status akun</dt><dd>{{ $siswa->is_active ? 'Aktif' : 'Nonaktif' }}</dd></div>
+                <div><dt>Status akun</dt><dd>{{ $siswa->is_active ? 'Aktif' : 'Diarsipkan '.Waktu::tampil($siswa->archived_at) }}</dd></div>
+                @if ($siswa->archive_reason)
+                    <div><dt>Alasan arsip</dt><dd>{{ $siswa->archive_reason }}</dd></div>
+                @endif
             </dl>
         </div>
         <dl class="pikat-angka">

@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\UserResource\Pages;
 
 use App\Filament\Admin\Actions\AccountActions;
+use App\Filament\Admin\Actions\ArchiveActions;
 use App\Filament\Admin\Actions\SanctionActions;
 use App\Filament\Admin\Resources\UserResource;
 use App\Services\StudentHistory;
@@ -11,7 +12,7 @@ use Filament\Resources\Pages\Page;
 use Illuminate\Support\Facades\Gate;
 use Livewire\WithPagination;
 
-/** Profil siswa untuk petugas. Aksinya mencabut sanksi (Toolman dan Admin) dan menghapus akun tanpa riwayat (Admin). */
+/** Profil siswa untuk petugas. Aksinya mencabut sanksi (Toolman dan Admin), serta mengarsipkan, memulihkan, dan menghapus akun (Admin). */
 class ViewUser extends Page
 {
     use InteractsWithRecord;
@@ -32,7 +33,7 @@ class ViewUser extends Page
 
     protected function getHeaderActions(): array
     {
-        return [SanctionActions::cabut(), AccountActions::hapus()];
+        return [SanctionActions::cabut(), ArchiveActions::arsipkan(), ArchiveActions::pulihkan(), AccountActions::hapus()];
     }
 
     /** @return array<string, mixed> */
