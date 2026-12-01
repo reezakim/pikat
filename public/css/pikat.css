@@ -82,6 +82,7 @@
 .pikat-bantu { font-size: 14px; color: var(--pk-text-2); max-width: 70ch; }
 .pikat-bahaya { color: var(--pk-bad); font-weight: 600; }
 .pikat-baris { display: block; }
+.pikat-daftar-hapus { max-height: 220px; overflow-y: auto; padding: 8px 12px; border: 1px solid var(--pk-line); border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }
 
 /* Merek */
 .pikat-merek { display: inline-flex; align-items: center; gap: 8px; height: 40px; font-size: 20px; font-weight: 600; color: var(--pk-text); }

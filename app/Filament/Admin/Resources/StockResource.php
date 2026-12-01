@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Actions\StockActions;
 use App\Filament\Admin\Resources\StockResource\Pages\ManageStock;
 use App\Models\CatalogItem;
@@ -68,6 +70,7 @@ class StockResource extends Resource
                 CatalogItem::query()->select('name')->whereColumn('catalog_items.id', 'stock_balances.catalog_item_id'),
             ))
             ->recordActions([StockActions::tambah(), StockActions::koreksi(), StockActions::ubahJenis(), StockActions::riwayat()])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::Stock)])
             ->emptyStateHeading('Belum ada stok')
             ->emptyStateDescription('Jenis bahan habis pakai dan stok awalnya muncul di sini.');
     }

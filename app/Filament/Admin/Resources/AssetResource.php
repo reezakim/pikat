@@ -3,9 +3,11 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\BulkTarget;
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
@@ -183,6 +185,7 @@ class AssetResource extends Resource
                     ->after(fn (ManageAssets $livewire) => $livewire->hitungUlangTab()),
             ])
             ->toolbarActions([
+                HapusMassal::buat(BulkTarget::Asset),
                 BulkAction::make('pasangFoto')->label('Pasang foto model')->icon(Heroicon::OutlinedPhoto)
                     ->visible(fn (): bool => (bool) auth()->user()?->isOperator())
                     ->modalHeading('Pasang foto model')

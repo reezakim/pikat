@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Resources\LocationResource\Pages\ManageLocations;
 use App\Models\Location;
 use BackedEnum;
@@ -61,6 +63,7 @@ class LocationResource extends Resource
             ->filters([TernaryFilter::make('is_active')->label('Aktif')])
             ->defaultSort('name')
             ->recordActions([EditAction::make()->label('Ubah')])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::Location)])
             ->emptyStateHeading('Belum ada lokasi')
             ->emptyStateDescription('Tambahkan lokasi lewat tombol di kanan atas.');
     }

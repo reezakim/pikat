@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
@@ -161,6 +163,7 @@ class CatalogItemResource extends Resource
                 EditAction::make()->label('Ubah')
                     ->using(fn (EditAction $action, CatalogItem $record, array $data): CatalogItem => Jalankan::coba($action, fn () => tap($record)->update($data))),
             ])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::CatalogItem)])
             ->emptyStateHeading('Katalog masih kosong')
             ->emptyStateDescription('Tambahkan jenis barang lewat tombol di kanan atas.');
     }

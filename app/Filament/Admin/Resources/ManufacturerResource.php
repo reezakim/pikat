@@ -2,6 +2,9 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
+use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Actions\ManufacturerActions;
 use App\Filament\Admin\Resources\ManufacturerResource\Pages\ManageManufacturers;
 use App\Models\Manufacturer;
 use BackedEnum;
@@ -63,7 +66,8 @@ class ManufacturerResource extends Resource
                 TextColumn::make('catalog_items_count')->label('Barang')->counts('catalogItems'),
             ])
             ->defaultSort('name')
-            ->recordActions([EditAction::make()->label('Ubah')])
+            ->recordActions([EditAction::make()->label('Ubah'), ManufacturerActions::gabungkan()])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::Manufacturer)])
             ->emptyStateHeading('Belum ada pabrikan')
             ->emptyStateDescription('Pabrikan boleh kosong bila tidak diketahui.');
     }

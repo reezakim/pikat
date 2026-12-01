@@ -80,3 +80,11 @@ Tanpa terminal interaktif, tulis `--yakin --konfirmasi-host=HOST`. Jangan menyim
 Untuk merapikan aset berstruktur lama menjadi Kategori > Tipe > Pabrikan > Model. Urutannya: cadangkan, migrasi, siapkan CSV, `--perbarui --dry-run`, `--perbarui`, periksa ulang, arsipkan jenis lama yang kosong. Perintah lengkap dan arti tiap alasan dilewati ada di [IMPOR-ASET.md](IMPOR-ASET.md) bagian 4.
 
 Bila data sekolah masih kosong dari transaksi dan verifikasi, pilihan lainnya adalah reset bersih lalu impor ulang dengan kolom baru.
+
+## Hapus massal dan gabungkan pabrikan
+
+Khusus Admin, di menu Pabrikan, Lokasi, Kategori, Tipe, Katalog, Aset, dan Stok. Centang baris, atau tekan "Pilih semua" untuk seluruh hasil pencarian dan filter, lalu **Hapus**. Pratinjau menyebut yang bisa dihapus dan yang ditahan beserta alasannya. Penghapusan baru berjalan setelah jumlahnya diketik, dan bersifat permanen, jadi cadangkan dulu.
+
+- Urutan mengosongkan data salah impor: Aset, Katalog, Tipe, lalu Kategori, Pabrikan, dan Lokasi (anak sebelum induk).
+- Jenis stok yang belum pernah diserahkan atau diminta terhapus bersama catatan stok awal, penambahan, dan koreksinya.
+- Pabrikan ganda: pakai **Gabungkan ke...** di barisnya. Bila ada jenis yang sama di kedua pabrikan, penggabungan dibatalkan dan jenisnya disebutkan.

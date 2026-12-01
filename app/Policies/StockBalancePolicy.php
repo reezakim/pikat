@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RoleName;
 use App\Models\User;
 
 /** Toolman dan Admin mengelola lewat StockRegistry dan StockService. Kaprog hanya melihat. */
@@ -41,5 +42,10 @@ class StockBalancePolicy
     public function deleteAny(): bool
     {
         return false;
+    }
+
+    public function bulkDelete(User $user): bool
+    {
+        return $user->is_active && $user->hasRole(RoleName::Admin);
     }
 }

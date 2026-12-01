@@ -224,3 +224,15 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Katalog siswa dikelompokkan per tipe di tiap halaman. Jenis tanpa tipe masuk "Lainnya" di akhir | Tetap 12 barang per halaman | tidak
 2026-12-01 | Data demo: teks sumber dipisah apa adanya ("ACER ONE 14.Z1402-3563" menjadi ACER dan ONE 14.Z1402-3563). "Rakitan" tetap di pabrikan dengan model kosong | Tidak mengarang merek atau model | ya: "Rakitan" bukan merek
 2026-12-01 | Demo-reset mengubah jenis demo lama di tempat bila semua unitnya unit demo jenis itu | Foto dan batas jam tetap, tidak ada jenis kosong yang tertinggal | tidak
+
+**P24: hapus massal dan gabungkan pabrikan**
+
+2026-12-01 | Definisi "riwayat bermakna" (P22) tidak ada di repo, jadi dipakai daftar "ditahan bila" di tugas P24 | Samakan lagi bila P22 masuk | ya
+2026-12-01 | **Pengecualian sadar atas BR-071:** jenis stok yang hanya punya stok awal, penambahan, atau koreksi boleh dihapus Admin bersama pergerakannya. Yang pernah diserahkan atau diminta tetap ditahan. Jumlah pergerakan yang terhapus dicatat di audit | Permintaan pemilik | ya
+2026-12-01 | Hak baru `bulkDelete`, khusus Admin. Hak `delete` tetap ditolak untuk semua | Hapus tunggal lewat jalur lain tetap tertutup, tes lama tidak dilonggarkan | tidak
+2026-12-01 | Aset yang hanya punya catatan "dibuat lewat layar" boleh dihapus. Catatan lain, termasuk ganti foto, menahan | Sama dengan akun di P18: pembuatan bukan perubahan | ya
+2026-12-01 | Aset berstatus Sedang dipinjam atau Menunggu pemeriksaan ditahan walau transaksinya sudah tidak ada | Statusnya belum diselesaikan petugas | tidak
+2026-12-01 | Lokasi dan kategori induk ditahan walau anaknya ikut terpilih. Sub-kategori juga menahan | Hapus anaknya dulu, lalu ulangi | tidak
+2026-12-01 | Katalog juga ditahan bila punya pergerakan stok tanpa saldo, atau fotonya dipakai data lain | Dijaga foreign key | tidak
+2026-12-01 | Gabung pabrikan dibatalkan seluruhnya bila ada jenis yang sama di tujuan | Menyatukan dua jenis berarti memindahkan aset dan riwayatnya, di luar tugas | ya
+2026-12-01 | Menu Tipe dibuat, karena hapus massal Tipe membutuhkannya. Kategori tipe tidak bisa diubah | Mengubah kategori memindahkan semua barangnya | tidak

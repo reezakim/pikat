@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BulkTarget;
+use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Resources\CategoryResource\Pages\ManageCategories;
 use App\Models\Category;
 use BackedEnum;
@@ -65,6 +67,7 @@ class CategoryResource extends Resource
             ->filters([TernaryFilter::make('is_active')->label('Aktif')])
             ->defaultSort('name')
             ->recordActions([EditAction::make()->label('Ubah')])
+            ->toolbarActions([HapusMassal::buat(BulkTarget::Category)])
             ->emptyStateHeading('Belum ada kategori')
             ->emptyStateDescription('Tambahkan kategori lewat tombol di kanan atas.');
     }
