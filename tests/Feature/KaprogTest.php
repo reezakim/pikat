@@ -186,8 +186,8 @@ it('melarang siswa dan Toolman melihat grafik, juga bila widget dipanggil langsu
     Livewire::test($widget)->assertForbidden();
 })->with([RoleName::Student, RoleName::Toolman])->with(GRAFIK);
 
-it('melarang siswa membuka Aset, Pengajuan, dan Ringkasan', function (string $url) {
-    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+it('mengalihkan siswa dari Aset, Pengajuan, dan Ringkasan ke panel siswa', function (string $url) {
+    $this->actingAs(User::factory()->create())->get($url)->assertRedirect('/siswa');
 })->with(['/admin/aset', '/admin/pengajuan', '/admin/ringkasan']);
 
 it('menampilkan Aset kepada Kaprog dengan tab, filter, dan detail', function () {

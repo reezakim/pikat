@@ -144,8 +144,8 @@ it('melarang siswa membuka Tindak lanjut', function () {
     $kasus = ($this->diteruskan)();
     $this->actingAs($this->student);
 
-    $this->get('/admin/tindak-lanjut')->assertForbidden();
-    $this->get("/admin/tindak-lanjut/{$kasus->id}")->assertForbidden();
+    $this->get('/admin/tindak-lanjut')->assertRedirect('/siswa');
+    $this->get("/admin/tindak-lanjut/{$kasus->id}")->assertRedirect('/siswa');
 });
 
 it('mengizinkan Kaprog dan Admin mengirim pesan, isinya tidak masuk audit log', function (string $peran) {

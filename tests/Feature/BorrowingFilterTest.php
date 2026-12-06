@@ -202,6 +202,7 @@ it('mempertahankan filter di sesi dan menyediakan Hapus filter', function () {
     ($this->periksa)(Livewire::test(ListBorrowings::class), $this->semua);
 });
 
-it('melarang siswa dan Kaprog membuka Pengajuan', function (RoleName $role) {
-    $this->actingAs(User::factory()->role($role)->create())->get('/admin/pengajuan')->assertForbidden();
-})->with([RoleName::Student, RoleName::Kaprog]);
+it('melarang siswa dan Kaprog membuka Pengajuan', function () {
+    $this->actingAs(User::factory()->role(RoleName::Kaprog)->create())->get('/admin/pengajuan')->assertForbidden();
+    $this->actingAs(User::factory()->create())->get('/admin/pengajuan')->assertRedirect('/siswa');
+});

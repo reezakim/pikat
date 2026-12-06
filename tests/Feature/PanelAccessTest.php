@@ -44,11 +44,11 @@ it('menolak login akun arsip', function (string $panel, RoleName $role) {
     $this->assertGuest();
 })->with([['admin', RoleName::Toolman], ['student', RoleName::Student]]);
 
-it('menolak kata sandi salah dan panel yang bukan haknya', function () {
+it('menolak kata sandi salah di kedua pintu', function () {
     User::factory()->create(['username' => 'siswa1']);
 
     masuk('student', 'siswa1', 'salah')->assertHasFormErrors(['username']);
-    masuk('admin', 'siswa1')->assertHasFormErrors(['username']);
+    masuk('admin', 'siswa1', 'salah')->assertHasFormErrors(['username']);
 
     $this->assertGuest();
 });
@@ -61,17 +61,21 @@ it('mengeluarkan akun yang diarsipkan di tengah sesi', function () {
     $this->actingAs($student->fresh())->get('/siswa/katalog')->assertForbidden();
 });
 
-it('melarang siswa membuka halaman panel admin mana pun', function () {
+it('mengalihkan siswa dari halaman panel admin mana pun ke panel siswa', function () {
     $this->actingAs(User::factory()->create());
 
     foreach (['/admin', '/admin/meja', '/admin/ringkasan', '/admin/pengajuan', '/admin/aset', '/admin/katalog', '/admin/kategori', '/admin/lokasi', '/admin/pabrikan', '/admin/pengguna'] as $url) {
-        $this->get($url)->assertForbidden();
+        $this->get($url)->assertRedirect('/siswa');
     }
 });
 
-it('melarang petugas membuka panel siswa', function () {
-    $this->actingAs(User::factory()->role(RoleName::Toolman)->create())->get('/siswa/katalog')->assertForbidden();
-});
+it('mengalihkan petugas dari panel siswa ke panel admin', function (RoleName $role) {
+    $this->actingAs(User::factory()->role($role)->create());
+
+    foreach (['/siswa', '/siswa/katalog', '/siswa/pinjaman'] as $url) {
+        $this->get($url)->assertRedirect('/admin');
+    }
+})->with([RoleName::Admin, RoleName::Toolman, RoleName::Kaprog]);
 
 it('mengarahkan tamu ke login dan tidak punya route registrasi', function () {
     $this->get('/admin/meja')->assertRedirect('/admin/login');

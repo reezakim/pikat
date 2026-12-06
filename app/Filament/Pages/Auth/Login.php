@@ -2,12 +2,17 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Http\Responses\MasukKePanel;
+use App\Models\User;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
+use Filament\Panel;
 use Filament\Schemas\Components\Component;
 use Filament\Support\Components\Attributes\Exposed;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -33,7 +38,37 @@ class Login extends BaseLogin
             return null;
         }
 
-        return parent::authenticate();
+        if (parent::authenticate() === null) {
+            return null;
+        }
+
+        /** @var User $user */
+        $user = Filament::auth()->user();
+        $panel = Filament::getCurrentPanel();
+
+        return new MasukKePanel($this->tujuanSetelahMasuk($user->canAccessPanel($panel) ? $panel : $user->panelSendiri()));
+    }
+
+    /**
+     * Pintu login mana pun menerima akun dari kedua panel, lalu akun diarahkan ke panelnya sendiri.
+     * Akun diarsipkan tidak punya panel, jadi tetap ditolak dengan pesan yang sama seperti kata sandi salah.
+     */
+    protected function isUserAllowedToAccessPanel(Authenticatable $user): bool
+    {
+        return $user instanceof User && $user->panelSendiri() !== null;
+    }
+
+    /** Alamat yang dituju sebelum login hanya dipakai bila berada di dalam panel tujuan, supaya tidak ada open redirect. */
+    private function tujuanSetelahMasuk(Panel $panel): string
+    {
+        $beranda = url($panel->getPath());
+        $intended = session()->pull('url.intended');
+
+        if (is_string($intended) && ($intended === $beranda || str_starts_with($intended, $beranda.'/') || str_starts_with($intended, $beranda.'?'))) {
+            return $intended;
+        }
+
+        return $beranda;
     }
 
     /** Batas 5 kali per menit berlaku per nama pengguna, supaya satu kelas tidak saling mengunci. */

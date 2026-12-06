@@ -462,7 +462,7 @@ it('membatasi Kaprog hanya membaca stok, dan siswa tidak bisa membukanya', funct
     }
     expect(fn () => ($this->ajukan)(1, $this->kaprog))->toThrow(AuthorizationException::class)
         ->and(Gate::forUser($this->student)->allows('viewAny', StockBalance::class))->toBeFalse();
-    $this->actingAs($this->student)->get('/admin/stok')->assertForbidden();
+    $this->actingAs($this->student)->get('/admin/stok')->assertRedirect('/siswa');
 });
 
 it('menampilkan Stok menipis menurut ambang', function () {

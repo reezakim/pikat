@@ -194,7 +194,8 @@ it('melarang siswa dan Kaprog mengunggah atau mengubah foto', function (RoleName
     }
 
     expect(Photo::count())->toBe(1)->and($unit->fresh()->photo_id)->toBeNull();
-    $this->actingAs($actor)->get("/admin/katalog/{$this->laptop->id}/foto")->assertForbidden();
+    $halaman = $this->actingAs($actor)->get("/admin/katalog/{$this->laptop->id}/foto");
+    $role === RoleName::Student ? $halaman->assertRedirect('/siswa') : $halaman->assertForbidden();
 })->with([RoleName::Student, RoleName::Kaprog]);
 
 it('menampilkan aset dan foto kepada Kaprog tanpa tombol ubah', function () {

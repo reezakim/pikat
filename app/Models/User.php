@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\RoleName;
 use App\Support\Kelas;
 use Database\Factories\UserFactory;
+use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
@@ -211,5 +212,17 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'student' => $this->isStudent(),
             default => false,
         };
+    }
+
+    /** Panel yang boleh dibuka akun ini. Null bila tidak ada, misalnya akun diarsipkan. */
+    public function panelSendiri(): ?Panel
+    {
+        foreach (Filament::getPanels() as $panel) {
+            if ($this->canAccessPanel($panel)) {
+                return $panel;
+            }
+        }
+
+        return null;
     }
 }

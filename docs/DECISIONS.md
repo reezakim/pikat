@@ -260,3 +260,12 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-01 | Ambang Kabel Consol USB dan Kabel FO LC to LC 10 meter diisi 1. Batas per permintaan dikosongkan | Widget harus memuat yang menipis dan yang habis | ya
 2026-12-01 | Jenis katalog demo yang dipakai bersama aset nyata tidak diubah. Yang hanya berisi unit demo dibuka lagi bila diarsipkan | Data nyata tidak disentuh | tidak
 2026-12-01 | Siswa demo tetap satu akun dan sanksinya berjalan setelah demo-reset. Demo dimulai dengan Toolman mencabut sanksi | Keputusan pemilik (pilihan A) | tidak
+
+**P26: login di pintu mana pun**
+
+2026-12-06 | Kedua halaman login menerima akun dari kedua panel bila nama pengguna dan kata sandi benar, lalu mengarahkan ke panel akun itu. Akun diarsipkan tetap ditolak | Bunyi tugas | tidak
+2026-12-06 | Pesan gagal login tidak diubah, termasuk bagian "atau akun ini tidak bisa masuk lewat halaman ini". Sekarang bagian itu hanya berlaku untuk akun arsip | Bunyi tugas: pesan tetap sama dan tidak membedakan peran | ya: boleh dipersingkat bila pemilik mau
+2026-12-06 | Alamat tujuan sebelum login hanya dipakai bila berada di dalam panel tujuan akun itu. Selain itu diarahkan ke beranda panel | Mencegah open redirect dan lompatan ke panel yang bukan haknya | tidak
+2026-12-06 | Pengguna login yang membuka panel lain dialihkan ke beranda panelnya, termasuk permintaan Livewire. Akun tanpa panel (diarsipkan di tengah sesi) tetap 403 | Bunyi tugas. 403 untuk arsip sudah dites sebelumnya | tidak
+2026-12-06 | Alamat utama `/` tetap ke `/siswa`. Petugas yang sampai di `/siswa/login` sekarang bisa masuk, dan petugas yang sudah login dialihkan ke `/admin` | Masalahnya selesai tanpa mengubah route | tidak
+2026-12-06 | Batas percobaan login dihitung bersama untuk kedua pintu, karena kuncinya nama pengguna dan IP, bukan panel | Pintu lain tidak boleh memberi jatah percobaan tambahan | tidak

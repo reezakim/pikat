@@ -4,9 +4,9 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Support\AvatarInisial;
+use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\WajibGantiSandi;
 use Filament\FontProviders\LocalFontProvider;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -67,6 +67,7 @@ abstract class PikatPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             // Persisten: akun yang diarsipkan atau wajib ganti kata sandi langsung tertahan, termasuk pada permintaan Livewire.
-            ->authMiddleware([Authenticate::class, WajibGantiSandi::class], isPersistent: true);
+            // Akun dari panel lain dialihkan ke panelnya sendiri.
+            ->authMiddleware([ArahkanKePanelSendiri::class, WajibGantiSandi::class], isPersistent: true);
     }
 }
