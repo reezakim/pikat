@@ -155,7 +155,8 @@ it('tidak memercayai proxy mana pun secara bawaan', function () {
 it('mengunci contoh konfigurasi production', function () {
     $env = file_get_contents(base_path('.env.production.example'));
 
-    foreach (['APP_ENV=production', 'APP_DEBUG=false', 'SESSION_SECURE_COOKIE=true', 'LOG_LEVEL=warning', 'COMPOSE_PROJECT_NAME=pikat-prod'] as $baris) {
+    foreach (['APP_ENV=production', 'APP_DEBUG=false', 'SESSION_SECURE_COOKIE=true', 'SESSION_LIFETIME=30', 'SESSION_EXPIRE_ON_CLOSE=true',
+        'LOG_LEVEL=warning', 'COMPOSE_PROJECT_NAME=pikat-prod'] as $baris) {
         expect($env)->toMatch('/^'.preg_quote($baris, '/').'$/m');
     }
     expect($env)->not->toContain('PIKAT_PASSWORD_')->toMatch('/^APP_KEY=$/m')->toMatch('/^DB_PASSWORD=$/m');

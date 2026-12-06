@@ -1,7 +1,15 @@
+# Sama dengan docker-compose.prod.yml: log container dirotasi supaya tidak menghabiskan disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *logging
     ports:
       - "${APP_PORT:-8080}:80"
     volumes:
@@ -21,8 +29,9 @@ services:
       retries: 10
 
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${DB_DATABASE:?isi DB_DATABASE di .env}
       POSTGRES_USER: ${DB_USERNAME:?isi DB_USERNAME di .env}

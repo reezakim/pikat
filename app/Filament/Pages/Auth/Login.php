@@ -11,7 +11,9 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Panel;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Str;
@@ -77,6 +79,16 @@ class Login extends BaseLogin
         $username = $method === 'authenticate-ip' ? '' : Str::lower(trim((string) ($this->data['username'] ?? '')));
 
         return 'login:'.sha1(implode('|', [$method, $username, request()->ip()]));
+    }
+
+    /**
+     * Tanpa "Ingat saya": komputer lab dipakai bergantian, dan cookie remember bertahan berbulan-bulan.
+     * Karena isiannya tidak ada, nilai remember yang dikirim paksa dari browser tidak ikut terbaca.
+     */
+    #[Unexposed]
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([$this->getEmailFormComponent(), $this->getPasswordFormComponent()]);
     }
 
     protected function getEmailFormComponent(): Component

@@ -11,6 +11,7 @@ use App\Services\BorrowingWorkflow;
 use App\Services\CatalogStatus;
 use App\Services\ConsumableWorkflow;
 use App\Services\SanctionService;
+use App\Support\Keranjang;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -23,6 +24,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Session;
 use Livewire\WithPagination;
 
@@ -49,11 +51,16 @@ class Katalog extends Page
 
     public string $tipe = '';
 
-    /** @var array<int, int> [catalog_item_id => 1]. Diperiksa ulang di server saat diajukan. */
+    /**
+     * @var array<int, int> [catalog_item_id => 1]. Dikunci: hanya tambah() dan hapus() yang mengubahnya.
+     * Tetap dibaca lewat Keranjang::bersihkan(), dan diperiksa ulang di server saat diajukan.
+     */
+    #[Locked]
     #[Session]
     public array $keranjang = [];
 
-    /** @var array<int, int> [catalog_item_id => 1]. Jumlahnya diisi saat mengajukan. */
+    /** @var array<int, int> [catalog_item_id => 1]. Dikunci seperti keranjang. Jumlahnya diisi saat mengajukan. */
+    #[Locked]
     #[Session]
     public array $keranjangMinta = [];
 
@@ -90,6 +97,12 @@ class Katalog extends Page
             return;
         }
 
+        if (! isset($this->keranjang[$id]) && Keranjang::penuh($this->keranjang)) {
+            $this->beriTahuPenuh();
+
+            return;
+        }
+
         // Menekan Pinjam memulai sanksi yang menunggu, lalu langsung memberi tahu.
         if ($blokir = app(SanctionService::class)->attempt(auth()->user())) {
             Notification::make()->title('Belum bisa meminjam')->body($blokir->pesan)->danger()->persistent()->send();
@@ -97,7 +110,7 @@ class Katalog extends Page
             return;
         }
 
-        $this->keranjang[$id] = 1;
+        $this->keranjang = Keranjang::bersihkan($this->keranjang + [$id => 1]);
     }
 
     public function hapus(int $id): void
@@ -114,13 +127,19 @@ class Katalog extends Page
             return;
         }
 
+        if (! isset($this->keranjangMinta[$id]) && Keranjang::penuh($this->keranjangMinta)) {
+            $this->beriTahuPenuh();
+
+            return;
+        }
+
         if ($blokir = app(SanctionService::class)->attempt(auth()->user())) {
             Notification::make()->title('Belum bisa meminta')->body($blokir->pesan)->danger()->persistent()->send();
 
             return;
         }
 
-        $this->keranjangMinta[$id] = 1;
+        $this->keranjangMinta = Keranjang::bersihkan($this->keranjangMinta + [$id => 1]);
     }
 
     public function hapusMinta(int $id): void
@@ -133,7 +152,7 @@ class Katalog extends Page
         return Action::make('ajukanMinta')
             ->label('Ajukan permintaan')
             ->icon(Heroicon::PaperAirplane)
-            ->disabled($this->keranjangMinta === [])
+            ->disabled(Keranjang::bersihkan($this->keranjangMinta) === [])
             ->modalHeading('Ajukan permintaan')
             ->modalDescription('Toolman menentukan jumlah yang diberikan. Barang ini tidak perlu dikembalikan.')
             ->modalWidth(Width::Large)
@@ -168,7 +187,7 @@ class Katalog extends Page
         return Action::make('ajukan')
             ->label('Ajukan pinjaman')
             ->icon(Heroicon::PaperAirplane)
-            ->disabled($this->keranjang === [])
+            ->disabled(Keranjang::bersihkan($this->keranjang) === [])
             ->modalHeading('Ajukan pinjaman')
             ->modalWidth(Width::Large)
             ->modalContent(fn () => view('filament.student.isi-keranjang', ['barang' => $this->barangKeranjang()]))
@@ -187,11 +206,7 @@ class Katalog extends Page
             ])
             ->modalSubmitActionLabel(fn (): string => $this->lewatBatas()->isNotEmpty() ? 'Ajukan tetap' : 'Ajukan')
             ->action(function (Action $action, array $data, BorrowingWorkflow $workflow): void {
-                $jumlah = [];
-
-                foreach ($this->keranjang as $id => $nilai) {
-                    $jumlah[(int) $id] = (int) $nilai;
-                }
+                $jumlah = Keranjang::bersihkan($this->keranjang);
 
                 Jalankan::aksi(
                     $action,
@@ -242,9 +257,16 @@ class Katalog extends Page
                 ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())
                 ->orderBy('name')->orderBy('id')->get()
                 ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
-            'totalKeranjang' => count($this->keranjang),
-            'totalMinta' => count($this->keranjangMinta),
+            'totalKeranjang' => count(Keranjang::bersihkan($this->keranjang)),
+            'totalMinta' => count(Keranjang::bersihkan($this->keranjangMinta)),
         ];
+    }
+
+    private function beriTahuPenuh(): void
+    {
+        Notification::make()->title('Keranjang penuh')
+            ->body('Paling banyak '.Keranjang::MAKS_BARANG.' barang sekali ajukan. Ajukan dulu, lalu pilih lagi.')
+            ->warning()->send();
     }
 
     /** @return array<int, string> [catalog_item_id => nomor transaksi] */
@@ -280,12 +302,12 @@ class Katalog extends Page
     /** @return Collection<int, CatalogItem> */
     private function barangMinta(): Collection
     {
-        return CatalogItem::query()->requestable()->withStock()->whereKey(array_keys($this->keranjangMinta))->orderBy('name')->get();
+        return CatalogItem::query()->requestable()->withStock()->whereKey(array_keys(Keranjang::bersihkan($this->keranjangMinta)))->orderBy('name')->get();
     }
 
     /** @return Collection<int, CatalogItem> */
     private function barangKeranjang(): Collection
     {
-        return CatalogItem::query()->listed()->whereKey(array_keys($this->keranjang))->orderBy('name')->get();
+        return CatalogItem::query()->listed()->whereKey(array_keys(Keranjang::bersihkan($this->keranjang)))->orderBy('name')->get();
     }
 }

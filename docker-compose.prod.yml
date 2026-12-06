@@ -40,7 +40,7 @@ services:
 
   # Tanpa ports: database hanya bisa dijangkau dari jaringan proyek ini.
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     logging: *logging
     environment:

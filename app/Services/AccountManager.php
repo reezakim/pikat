@@ -32,6 +32,8 @@ class AccountManager
 
     public const CLASS_REQUIRED = 'Kelas wajib diisi untuk akun siswa.';
 
+    public const OWN_PASSWORD = 'Kata sandi akun sendiri diganti lewat Profil saya, dengan kata sandi lama.';
+
     public const PASSWORD_MIN = 10;
 
     public const PASSWORD_MAX = 72;
@@ -85,6 +87,11 @@ class AccountManager
             unset($data['password']);
         }
 
+        // Akun sendiri hanya lewat Profil saya, yang meminta kata sandi lama.
+        if (isset($data['password']) && $user->is($actor)) {
+            throw new WorkflowException(self::OWN_PASSWORD);
+        }
+
         $losesAdmin = isset($data['role_id']) && (int) $data['role_id'] !== Role::idFor(RoleName::Admin);
 
         if ($user->is($actor) && $losesAdmin) {
@@ -101,8 +108,7 @@ class AccountManager
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $before = $user->only(self::AUDITED);
 
-            // Kata sandi yang dipilih sendiri tidak perlu diganti lagi.
-            if (isset($data['password']) && ! $user->is($actor)) {
+            if (isset($data['password'])) {
                 $user->forceFill(['must_change_password' => true]);
             }
 

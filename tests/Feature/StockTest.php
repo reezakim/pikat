@@ -348,7 +348,7 @@ it('mengajukan Minta lewat layar dan menolak stok 0', function () {
         ->assertHasFormErrors(["jumlah_{$this->rj45->catalog_item_id}"]);
     expect(Borrowing::count())->toBe(0);
 
-    ($this->katalog)()->set('keranjangMinta', [$this->rj45->catalog_item_id => 1])
+    ($this->katalog)()->call('tambahMinta', $this->rj45->catalog_item_id)
         ->callAction('ajukanMinta', ["jumlah_{$this->rj45->catalog_item_id}" => 4, 'purpose' => 'Praktik'])
         ->assertHasNoFormErrors();
     expect((int) Borrowing::sole()->items()->sole()->quantity_requested)->toBe(4);

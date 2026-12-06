@@ -140,13 +140,15 @@ it('menandai akun yang dibuat atau disetel ulang lewat layar petugas', function 
     expect($siswa->fresh()->must_change_password)->toBeTrue();
 })->with([RoleName::Admin, RoleName::Toolman]);
 
-it('tidak menandai Admin yang menyetel kata sandinya sendiri', function () {
+it('menolak Admin menyetel kata sandinya sendiri lewat Kelola Pengguna', function () {
     // Aturan kelas di AccountManager membutuhkan peran Siswa.
     User::factory()->create();
     $admin = User::factory()->role(RoleName::Admin)->create();
-    app(AccountManager::class)->update($admin, ['password' => 'sandi-pilihan-sendiri'], $admin);
+    $lama = $admin->password;
 
-    expect($admin->fresh()->must_change_password)->toBeFalse();
+    expect(fn () => app(AccountManager::class)->update($admin, ['password' => 'sandi-pilihan-sendiri'], $admin))
+        ->toThrow(WorkflowException::class, AccountManager::OWN_PASSWORD);
+    expect($admin->fresh())->password->toBe($lama)->must_change_password->toBeFalse();
 });
 
 it('menutup foto siswa bagi petugas yang belum mengganti kata sandi', function () {

@@ -44,13 +44,14 @@ class DatabaseSeeder extends Seeder
 
             $password = filled($configured) ? $configured : Str::password(16, symbols: false);
 
-            User::create([
+            // Kata sandinya tertulis di .env atau di layar, jadi wajib diganti saat pertama masuk.
+            (new User)->fill([
                 'role_id' => Role::idFor($role),
                 'name' => $name,
                 'username' => $username,
                 'password' => $password,
                 'class_name' => $className,
-            ]);
+            ])->forceFill(['must_change_password' => true])->save();
 
             $this->command?->line(filled($configured)
                 ? "Akun {$username}: kata sandi dari .env."

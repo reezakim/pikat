@@ -22,6 +22,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -161,14 +162,15 @@ it('mengganti tombol menjadi Sudah kamu pinjam dan menolak masuk keranjang', fun
     ($this->katalog)($this->other)->assertDontSee('Sudah kamu pinjam')->assertDontSee($pertama->transaction_number);
 });
 
-it('menolak keranjang lama atau yang dimanipulasi', function () {
-    ($this->katalog)()->set('keranjang', [$this->laptop->id => 2])
-        ->callAction('ajukan', ($this->besok)())->assertNotified('Belum bisa diproses');
+it('menolak keranjang yang dimanipulasi atau sudah basi', function () {
+    // Keranjang dikunci: browser tidak bisa mengisinya langsung.
+    expect(fn () => ($this->katalog)()->set('keranjang', [$this->laptop->id => 2]))->toThrow(CannotUpdateLockedPropertyException::class);
     expect(Borrowing::count())->toBe(0);
 
+    // Halaman yang masih terbuka setelah barangnya diajukan di tempat lain.
+    $basi = ($this->katalog)()->call('tambah', $this->laptop->id);
     ($this->ajukan)($this->laptop);
-    ($this->katalog)()->set('keranjang', [$this->laptop->id => 1])
-        ->callAction('ajukan', ($this->besok)())->assertNotified('Belum bisa diproses');
+    $basi->callAction('ajukan', ($this->besok)())->assertNotified('Belum bisa diproses');
     expect(Borrowing::count())->toBe(1);
 });
 
@@ -235,7 +237,7 @@ it('meminta konfirmasi Ajukan tetap di layar setelah batas', function () {
     $page->callAction('ajukan', ($this->besok)())->assertHasFormErrors(['konfirmasi_batas']);
     expect(Borrowing::count())->toBe(0);
 
-    ($this->katalog)()->set('keranjang', [$this->laptop->id => 1])
+    ($this->katalog)()->call('tambah', $this->laptop->id)
         ->callAction('ajukan', [...($this->besok)(), 'konfirmasi_batas' => true])->assertHasNoFormErrors();
     expect(BorrowingItem::sole()->after_cutoff)->toBeTrue();
 });

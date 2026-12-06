@@ -1,6 +1,7 @@
 # Kode sumber. Build production (INSTALL_DEV=false) membuang tes, dokumen, dan data demo di tahap ini,
 # jadi tidak tertinggal di lapisan image akhir.
-FROM php:8.4-apache AS source
+# Versi image dipin. Naikkan dengan sadar, lalu jalankan suite tes penuh.
+FROM php:8.4.28-apache AS source
 ARG INSTALL_DEV=true
 WORKDIR /src
 COPY . .
@@ -8,14 +9,14 @@ RUN if [ "$INSTALL_DEV" != "true" ]; then \
         rm -rf tests docs phpunit.xml docker/postgres docker-compose*.yml .env*.example *.md; \
     fi
 
-FROM php:8.4-apache
+FROM php:8.4.28-apache
 
-COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions bcmath exif gd intl opcache pdo_pgsql zip \
     && a2enmod rewrite \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.3 /usr/bin/composer /usr/bin/composer
 COPY docker/uploads.ini $PHP_INI_DIR/conf.d/zz-pikat-uploads.ini
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 

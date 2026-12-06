@@ -95,6 +95,7 @@
 .pikat-kaki-login { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--pk-line); text-align: center; font-size: 14px; color: var(--pk-text-2); }
 .pikat-kaki-login img { height: 56px; width: auto; }
 .pikat-kaki-login a { color: var(--pk-primary); font-weight: 600; text-decoration: underline; padding: 8px; }
+.pikat-tautan { color: var(--pk-primary); font-weight: 600; text-decoration: underline; }
 
 /* Meja Toolman */
 .pikat-cari label, .pikat-kategori label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; }

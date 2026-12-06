@@ -61,7 +61,9 @@ beforeEach(function () {
         'lain' => [DueExtension::count(), BorrowingSanction::count(), FollowUp::count(), DB::table('inspections')->count(), DB::table('approvals')->count()],
         'master' => array_map(fn (string $tabel) => DB::table($tabel)->orderBy('id')->pluck('id')->all(), ['categories', 'locations', 'manufacturers', 'asset_types']),
     ];
+    // Akun seeder wajib ganti kata sandi saat pertama masuk. Di sini dianggap sudah diganti.
     $this->masuk = function (User $user, string $panel = 'admin'): void {
+        $user->forceFill(['must_change_password' => false])->save();
         Filament::setCurrentPanel($panel);
         $this->actingAs($user);
     };

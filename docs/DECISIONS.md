@@ -278,3 +278,16 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-06 | Pilihan filter "Sudah lewat" di bawah filter Waktu kembali menjadi "Terlambat". Filter "Terlambat saat dikembalikan" tetap | Pemetaan yang sama. Keduanya berbeda: satu masih dipinjam, satu sudah kembali | tidak
 2026-12-06 | Nama kolom, variabel, kelas (`IsianTenggat`), kunci filter `tenggat`, dan konstanta `LEWAT_TENGGAT` tidak diubah. Nama tes dan komentar kode juga tetap | Bunyi tugas | tidak
 2026-12-06 | `docs/UI-BRIEF.md` dan dokumen lain yang masih menyebut "tenggat" tidak diubah | Di luar bunyi tugas. Label di layar mengikuti tugas ini | ya: perbarui dokumen bila perlu
+
+**P30: perbaikan keamanan dari AUDIT-KEAMANAN.md**
+
+2026-12-06 | Kotak "Ingat saya" dihapus dari kedua halaman login. Nilai remember yang dikirim paksa dari browser tidak terbaca karena isiannya tidak ada | Temuan 2: komputer lab dipakai bergantian | tidak
+2026-12-06 | `.env.example` dan `.env.production.example` memakai `SESSION_LIFETIME=30` dan `SESSION_EXPIRE_ON_CLOSE=true`. Nilai production dikunci di ProductionTest | Temuan 2. Bunyi tugas: production diubah bersama ProductionTest | tidak
+2026-12-06 | Unggahan sementara Livewire hanya JPG, PNG, WebP sampai 5 MB, 10 kali per menit, berlaku 5 menit. `preview_mimes` dipersempit ke keempat ekstensi itu | Temuan 3. Satu-satunya isian unggah adalah foto (FotoProfil, FotoBarang) dengan batas yang sama | tidak
+2026-12-06 | Akun seeder dibuat dengan `must_change_password=true`. Akun yang sudah ada tidak diubah | Temuan 4. Seeder memang tidak menyentuh akun yang sudah ada | ya: akun demo di lingkungan yang sudah berjalan perlu diganti kata sandinya manual
+2026-12-06 | Admin tidak bisa mengganti kata sandinya sendiri di Pengguna: isiannya disembunyikan, tautan ke Profil saya ditampilkan, dan AccountManager menolaknya | Temuan 7: Profil saya meminta kata sandi lama | tidak
+2026-12-06 | Batas keranjang 20 barang per keranjang (pinjam dan minta masing-masing). Ini batas teknis, bukan kebijakan: layanan peminjaman tetap memeriksa setiap barang | Temuan 8. Tidak ada kebijakan sekolah tentang jumlah barang per pengajuan, jadi dipilih angka longgar | ya: ubah `Keranjang::MAKS_BARANG` bila sekolah punya angka
+2026-12-06 | Header keamanan dipasang lewat middleware global. HSTS hanya bila permintaan HTTPS dan APP_ENV=production | Temuan 10. HSTS di demo atau LAN membuat browser menolak alamat yang sama berbulan-bulan | tidak
+2026-12-06 | ServerTokens Prod dan ServerSignature Off ditulis di luar VirtualHost di `docker/apache.conf` | Berkas situs dimuat setelah `security.conf` bawaan Debian | tidak
+2026-12-06 | Host tepercaya: host APP_URL beserta subdomainnya, ditambah `localhost` untuk pemeriksaan kesehatan container. Host lain langsung 400 lewat `PeriksaHost` | Temuan 12. TrustHosts bawaan baru menolak saat host pertama dibaca, bisa di tengah render Blade sehingga menjadi 500 | ya: alamat lain (mis. nama mDNS) tidak bisa dipakai lagi tanpa mengubah APP_URL
+2026-12-06 | Image dipin: php:8.4.28-apache, composer:2.11.3, mlocati/php-extension-installer:2.13.4, postgres:17.12-alpine, cloudflare/cloudflared:2026.11.2 | Temuan 13. Versi PHP sama dengan yang dipakai saat pengembangan. PostgreSQL tetap di versi mayor 17, jadi volume data lama tetap terbaca | tidak

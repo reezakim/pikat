@@ -19,6 +19,8 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed();
+    // Akun seeder wajib ganti kata sandi saat pertama masuk. Di sini dianggap sudah diganti.
+    User::query()->update(['must_change_password' => false]);
     $this->student = User::firstWhere('username', 'siswa');
     $this->toolman = User::firstWhere('username', 'toolman');
     $this->unit = Asset::firstWhere('inventory_number', 'DEMO-015');

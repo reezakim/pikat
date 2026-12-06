@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\BulkTarget;
 use App\Enums\RoleName;
+use App\Filament\Admin\Pages\ProfilSaya;
 use App\Filament\Admin\Actions\AccountActions;
 use App\Filament\Admin\Actions\ArchiveActions;
 use App\Filament\Admin\Actions\HapusMassal;
@@ -23,6 +24,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -31,6 +33,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -81,7 +84,13 @@ class UserResource extends Resource
             TextInput::make('password')->label('Kata sandi')->password()->revealable()
                 ->required(fn (string $operation) => $operation === 'create')
                 ->minLength(10)->maxLength(72)->autocomplete('new-password')
-                ->helperText(fn (string $operation) => $operation === 'create' ? 'Minimal 10 karakter.' : 'Kosongkan bila tidak diganti.'),
+                ->helperText(fn (string $operation) => $operation === 'create' ? 'Minimal 10 karakter.' : 'Kosongkan bila tidak diganti.')
+                // AccountManager juga menolaknya. Di Profil saya kata sandi lama wajib diisi.
+                ->hidden(fn (?User $record): bool => self::akunSendiri($record)),
+            Text::make(fn (): HtmlString => new HtmlString('Kata sandi akun sendiri diganti lewat <a class="pikat-tautan" href="'
+                .e(ProfilSaya::getUrl()).'">Profil saya</a>, dengan kata sandi lama.'))
+                ->key('sandiSendiri')
+                ->visible(fn (?User $record): bool => self::akunSendiri($record)),
             TextInput::make('student_number')->label('NIS')
                 ->rule('regex:/^[0-9]{1,20}$/')
                 ->unique(ignoreRecord: true)
@@ -95,6 +104,11 @@ class UserResource extends Resource
                 ->datalist(fn (): array => User::query()->active()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all()),
             FotoProfil::isian(),
         ]);
+    }
+
+    private static function akunSendiri(?User $record): bool
+    {
+        return $record !== null && $record->is(auth()->user());
     }
 
     public static function table(Table $table): Table
