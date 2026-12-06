@@ -70,7 +70,7 @@ class DueExtensionService
             $this->ensureLater($grantedDueAt, $borrowing);
 
             if (! $grantedDueAt->isFuture()) {
-                throw new WorkflowException('Tenggat baru harus setelah waktu sekarang.');
+                throw new WorkflowException(__('peminjaman.galat_baru_setelah_sekarang'));
             }
 
             $before = $borrowing->approved_due_at;
@@ -117,9 +117,9 @@ class DueExtensionService
 
         return match (true) {
             $borrowing->status !== BorrowingStatus::Active => 'Tambah waktu hanya untuk barang yang sedang dipinjam.',
-            $borrowing->approved_due_at->isPast() => 'Tenggat sudah lewat, jadi tambah waktu tidak bisa diajukan lagi.',
+            $borrowing->approved_due_at->isPast() => __('peminjaman.galat_tambah_waktu_terlambat'),
             $extensions->contains('status', ExtensionStatus::Pending) => self::ONE_PENDING,
-            $extensions->last()?->status === ExtensionStatus::Rejected => 'Permintaan tambah waktu sebelumnya ditolak, jadi tenggat tetap.',
+            $extensions->last()?->status === ExtensionStatus::Rejected => __('peminjaman.galat_tambah_waktu_ditolak'),
             default => null,
         };
     }
@@ -146,7 +146,7 @@ class DueExtensionService
     private function ensureLater(CarbonInterface $dueAt, Borrowing $borrowing): void
     {
         if (! $dueAt->gt($borrowing->approved_due_at)) {
-            throw new WorkflowException('Tenggat baru harus setelah tenggat sekarang, '.Waktu::tampil($borrowing->approved_due_at).'.');
+            throw new WorkflowException(__('peminjaman.galat_baru_setelah_lama', ['waktu' => Waktu::tampil($borrowing->approved_due_at)]));
         }
     }
 

@@ -43,8 +43,8 @@ class PinjamanSaya extends Page
             ->schema(fn (array $arguments): array => [
                 IsianTenggat::buat(
                     'requested_due_at',
-                    'Tenggat baru',
-                    'Toolman yang memutuskan. Selama belum disetujui, tenggat lama tetap berlaku.',
+                    __('peminjaman.waktu_kembali_baru'),
+                    __('peminjaman.bantuan_tambah_waktu_siswa'),
                     $this->pinjamanSendiri($arguments)->approved_due_at,
                 ),
                 Textarea::make('reason')->label('Alasan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)

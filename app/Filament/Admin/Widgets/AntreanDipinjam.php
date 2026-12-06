@@ -23,7 +23,7 @@ class AntreanDipinjam extends AntreanPeminjaman
         return [
             'judul' => 'Sedang dipinjam',
             'kosong' => 'Tidak ada barang yang sedang dipinjam',
-            'saran' => 'Barang yang sudah diserahkan muncul di sini, tenggat terdekat di atas.',
+            'saran' => __('peminjaman.saran_dipinjam'),
         ];
     }
 }

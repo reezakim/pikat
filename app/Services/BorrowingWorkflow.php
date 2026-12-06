@@ -58,7 +58,7 @@ class BorrowingWorkflow
         }
 
         if ($dueAt->isPast()) {
-            throw new WorkflowException('Tenggat pengembalian harus setelah waktu sekarang.');
+            throw new WorkflowException(__('peminjaman.galat_setelah_sekarang'));
         }
 
         if ($quantities === []) {
@@ -166,7 +166,7 @@ class BorrowingWorkflow
         $this->authorizeProcessing($actor);
 
         if ($approvedDueAt->isPast()) {
-            throw new WorkflowException('Tenggat yang disetujui harus setelah waktu sekarang.');
+            throw new WorkflowException(__('peminjaman.galat_disetujui_setelah_sekarang'));
         }
 
         try {
@@ -436,7 +436,7 @@ class BorrowingWorkflow
     private function refuseRequest(Borrowing $borrowing): void
     {
         if ($borrowing->isRequest()) {
-            throw new WorkflowException('Permintaan barang habis pakai diproses tanpa unit dan tenggat.');
+            throw new WorkflowException(__('peminjaman.galat_minta_tanpa_waktu_kembali'));
         }
     }
 

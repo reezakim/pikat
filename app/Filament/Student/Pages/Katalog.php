@@ -176,7 +176,7 @@ class Katalog extends Page
                 Textarea::make('purpose')->label('Tujuan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)
                     ->validationMessages(['required' => 'Tulis untuk apa barang ini dipinjam.'])
                     ->helperText('Contoh: praktik konfigurasi jaringan.'),
-                IsianTenggat::buat('requested_due_at', 'Akan dikembalikan paling lambat', 'Toolman bisa mengubahnya saat menyetujui.'),
+                IsianTenggat::buat('requested_due_at', __('peminjaman.waktu_kembali'), 'Toolman bisa mengubahnya saat menyetujui.'),
                 // Dinilai ulang saat dikirim, jadi tetap muncul bila batasnya lewat selagi jendela terbuka.
                 Checkbox::make('konfirmasi_batas')->label('Ajukan tetap')
                     ->visible(fn (): bool => $this->lewatBatas()->isNotEmpty())

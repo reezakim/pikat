@@ -28,7 +28,7 @@ class ListBorrowings extends ListRecords
             'persetujuan' => $tab('Perlu persetujuan', 'persetujuan', fn (Builder $query) => $query->where('status', BorrowingStatus::PendingApproval)),
             'siap' => $tab('Siap diambil', 'siap', fn (Builder $query) => $query->where('status', BorrowingStatus::Approved)),
             'dipinjam' => $tab('Sedang dipinjam', 'dipinjam', fn (Builder $query) => $query->where('status', BorrowingStatus::Active)),
-            'lewat' => $tab('Lewat tenggat', 'lewat', fn (Builder $query) => $query->overdue()),
+            'lewat' => $tab(__('peminjaman.terlambat'), 'lewat', fn (Builder $query) => $query->overdue()),
             'tindak-lanjut' => $tab('Perlu tindak lanjut', 'tindak_lanjut', fn (Builder $query) => $query->needsFollowUp()),
         ];
     }

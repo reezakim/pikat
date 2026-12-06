@@ -315,7 +315,7 @@ it('memblokir Minta karena sanksi, dan tetap menyimpan waktu mulainya', function
 
     $this->travel(2)->hours();
     // Lewat tenggat dan belum kembali.
-    expect(fn () => ($this->ajukan)(1))->toThrow(WorkflowException::class, 'tenggatnya sudah lewat');
+    expect(fn () => ($this->ajukan)(1))->toThrow(WorkflowException::class, 'dulu, sudah terlambat');
 
     $flow->receive($pinjam, $this->toolman, [$item->id]);
     ($this->katalog)()->call('pilihTab', 'minta')
@@ -355,7 +355,7 @@ it('mengajukan Minta lewat layar dan menolak stok 0', function () {
 
     Livewire::test(PinjamanSaya::class)
         ->assertSee('4 bungkus (@50 pcs) Konektor RJ45')->assertSee('diminta 4 bungkus (@50 pcs)')
-        ->assertDontSee('Tenggat diminta');
+        ->assertDontSee('Waktu kembali yang diminta');
 });
 
 it('memproses Minta lewat layar Toolman', function () {
@@ -363,7 +363,7 @@ it('memproses Minta lewat layar Toolman', function () {
     $isian = "jumlah_{$borrowing->items()->sole()->id}";
     ($this->petugas)();
 
-    Livewire::test(AntreanPersetujuan::class)->assertSee('tanpa tenggat')->assertSee('5 bungkus (@50 pcs)')
+    Livewire::test(AntreanPersetujuan::class)->assertSee('tanpa waktu kembali')->assertSee('5 bungkus (@50 pcs)')
         ->callAction(TestAction::make('tinjau')->table($borrowing), [$isian => 6])->assertHasFormErrors([$isian]);
     Livewire::test(AntreanPersetujuan::class)
         ->callAction(TestAction::make('tinjau')->table($borrowing), [$isian => 2])->assertHasNoFormErrors();
@@ -382,7 +382,7 @@ it('menampilkan transaksi tanpa tenggat di semua layar petugas', function () {
     Livewire::test(ListBorrowings::class)->filterTable('type', 'request')->assertCanSeeTableRecords([$borrowing]);
     Livewire::test(ListBorrowings::class)->filterTable('tenggat', 'lewat')->assertCanNotSeeTableRecords([$borrowing]);
     Livewire::test(ViewBorrowing::class, ['record' => $borrowing->id])
-        ->assertSee('Diminta 5 bungkus (@50 pcs)')->assertDontSee('Tenggat disetujui');
+        ->assertSee('Diminta 5 bungkus (@50 pcs)')->assertDontSee('Waktu kembali yang disetujui');
     Livewire::test(ViewUser::class, ['record' => $this->student->id])->assertSee('5 bungkus (@50 pcs)');
     $this->get('/admin/meja')->assertOk()->assertSee('Stok menipis (0)');
 

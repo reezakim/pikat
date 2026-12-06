@@ -50,12 +50,12 @@
                     </div>
                 @else
                     <div>
-                        <dt>{{ $transaksi->approved_due_at ? 'Tenggat' : 'Tenggat diminta' }}</dt>
+                        <dt>{{ $transaksi->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt>
                         <dd>{{ Waktu::tampil($transaksi->dueAt()) }}</dd>
                     </div>
                 @endif
                 @if ($transaksi->isPastDue())
-                    <div><dt>Perhatian</dt><dd class="pikat-bahaya">Sudah lewat tenggat. Segera kembalikan ke Toolman.</dd></div>
+                    <div><dt>Perhatian</dt><dd class="pikat-bahaya">{{ __('peminjaman.perhatian_terlambat') }}</dd></div>
                 @endif
                 @if ($transaksi->rejection_reason)
                     <div><dt>Alasan ditolak</dt><dd>{{ $transaksi->rejection_reason }}</dd></div>

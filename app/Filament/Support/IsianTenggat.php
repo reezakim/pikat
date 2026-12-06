@@ -39,9 +39,9 @@ class IsianTenggat
                 $waktu = self::waktu($component);
 
                 if ($waktu !== null && ! $waktu->isFuture()) {
-                    $fail('Tenggat harus setelah waktu sekarang.');
+                    $fail(__('peminjaman.galat_setelah_sekarang'));
                 } elseif ($waktu !== null && $dari !== null && ! $waktu->gt($dari)) {
-                    $fail('Tenggat baru harus setelah tenggat sekarang, '.Waktu::tampil($dari).'.');
+                    $fail(__('peminjaman.galat_baru_setelah_lama', ['waktu' => Waktu::tampil($dari)]));
                 }
             })
             ->validationMessages(['required' => 'Isi kapan barang akan dikembalikan.'])

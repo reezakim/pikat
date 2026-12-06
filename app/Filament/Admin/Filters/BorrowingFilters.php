@@ -26,8 +26,8 @@ class BorrowingFilters
         return [
             SelectFilter::make('status')->label('Status')->multiple()->options(BorrowingStatus::class),
             SelectFilter::make('type')->label('Jenis')->options(BorrowingType::class),
-            SelectFilter::make('tenggat')->label('Tenggat')
-                ->options(['hari_ini' => 'Hari ini', '24_jam' => '24 jam ke depan', 'lewat' => 'Sudah lewat'])
+            SelectFilter::make('tenggat')->label(__('peminjaman.waktu_kembali'))
+                ->options(['hari_ini' => 'Hari ini', '24_jam' => '24 jam ke depan', 'lewat' => __('peminjaman.terlambat')])
                 ->query(fn (Builder $query, array $data): Builder => self::tenggat($query, $data['value'] ?? null)),
             self::diajukan(),
             SelectFilter::make('siswa')->label('Siswa')->searchable()

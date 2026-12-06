@@ -196,7 +196,7 @@ it('memblokir tanpa hitung mundur selama barang terlambat belum kembali', functi
     $this->travel(61)->minutes();
 
     ($this->katalog)()
-        ->assertSee('Kembalikan Laptop ACER dulu, tenggatnya sudah lewat.')->assertDontSee('Sisa waktu')
+        ->assertSee('Kembalikan Laptop ACER dulu, sudah terlambat.')->assertDontSee('Sisa waktu')
         ->call('tambah', $this->kabel->id)->assertSet('keranjang', [])->assertNotified('Belum bisa meminjam');
 
     expect(fn () => ($this->ajukan)())->toThrow(WorkflowException::class, 'Kembalikan Laptop ACER dulu');

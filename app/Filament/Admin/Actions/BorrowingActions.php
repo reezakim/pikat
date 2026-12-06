@@ -47,7 +47,7 @@ class BorrowingActions
                 : ['approved_due_at' => $record->requested_due_at])
             ->schema(fn (Borrowing $record): array => $record->isRequest() ? self::quantityInputs($record) : [
                 ...self::unitPickers($record),
-                IsianTenggat::buat('approved_due_at', 'Tenggat yang disetujui', 'Awalnya sama dengan tenggat yang diminta siswa.'),
+                IsianTenggat::buat('approved_due_at', __('peminjaman.waktu_kembali_disetujui'), __('peminjaman.bantuan_disetujui')),
             ])
             ->modalSubmitActionLabel('Setujui')
             ->extraModalFooterActions([self::reject()->cancelParentActions()])

@@ -29,7 +29,7 @@ class ExtensionActions
             ->schema(fn (DueExtension $record): array => [
                 IsianTenggat::buat(
                     'granted_due_at',
-                    'Tenggat baru',
+                    __('peminjaman.waktu_kembali_baru'),
                     'Awalnya sama dengan yang diminta siswa.',
                     $record->previous_due_at,
                 ),
@@ -39,7 +39,7 @@ class ExtensionActions
                 $action,
                 fn () => $extensions->approve($record, auth()->user(), Carbon::parse($data['granted_due_at'], 'UTC')),
                 'Tambah waktu disetujui',
-                'Tenggat transaksi sudah berubah.',
+                __('peminjaman.tambah_waktu_disetujui'),
             ));
     }
 
@@ -59,14 +59,14 @@ class ExtensionActions
                     ->maxLength(1000)
                     ->rows(3)
                     ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.'])
-                    ->helperText('Siswa akan membaca alasan ini. Tenggatnya tetap.'),
+                    ->helperText(__('peminjaman.bantuan_tolak_tambah_waktu')),
             ])
             ->modalSubmitActionLabel('Tolak')
             ->action(fn (Action $action, DueExtension $record, array $data, DueExtensionService $extensions) => Jalankan::aksi(
                 $action,
                 fn () => $extensions->reject($record, auth()->user(), $data['reason']),
                 'Tambah waktu ditolak',
-                'Tenggat transaksi tidak berubah.',
+                __('peminjaman.tambah_waktu_ditolak'),
             ));
     }
 
@@ -76,8 +76,11 @@ class ExtensionActions
             ->button()
             ->visible(fn (?DueExtension $record): bool => $record?->status === ExtensionStatus::Pending && Gate::allows('decide', DueExtension::class))
             ->modalWidth(Width::Large)
-            ->modalDescription(fn (DueExtension $record): string => 'Tenggat sekarang '.Waktu::tampil($record->previous_due_at)
-                .', diminta '.Waktu::tampil($record->requested_due_at).'. Alasan: '.$record->reason)
+            ->modalDescription(fn (DueExtension $record): string => __('peminjaman.modal_tambah_waktu', [
+                'waktu' => Waktu::tampil($record->previous_due_at),
+                'diminta' => Waktu::tampil($record->requested_due_at),
+                'alasan' => $record->reason,
+            ]))
             ->modalContent(fn (DueExtension $record) => view('filament.partials.ringkasan', [
                 'borrowing' => $record->borrowing,
                 'items' => $record->borrowing->items,

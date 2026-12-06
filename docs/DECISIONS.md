@@ -269,3 +269,12 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-06 | Pengguna login yang membuka panel lain dialihkan ke beranda panelnya, termasuk permintaan Livewire. Akun tanpa panel (diarsipkan di tengah sesi) tetap 403 | Bunyi tugas. 403 untuk arsip sudah dites sebelumnya | tidak
 2026-12-06 | Alamat utama `/` tetap ke `/siswa`. Petugas yang sampai di `/siswa/login` sekarang bisa masuk, dan petugas yang sudah login dialihkan ke `/admin` | Masalahnya selesai tanpa mengubah route | tidak
 2026-12-06 | Batas percobaan login dihitung bersama untuk kedua pintu, karena kuncinya nama pengguna dan IP, bukan panel | Pintu lain tidak boleh memberi jatah percobaan tambahan | tidak
+
+**P27: "tenggat" menjadi "waktu kembali"**
+
+2026-12-06 | Semua teks tampil untuk siswa dan petugas memakai "Waktu kembali", dan lewat waktunya disebut "Terlambat". Teksnya dikumpulkan di `lang/id/peminjaman.php` | Bunyi tugas | tidak
+2026-12-06 | Pesan galat layanan (WorkflowException) ikut diganti, karena tampil sebagai notifikasi | Bunyi tugas: termasuk pesan galat | tidak
+2026-12-06 | "Tenggat sudah lewat, jadi tambah waktu tidak bisa diajukan lagi" menjadi "Sudah terlambat, jadi ...", dan blokir pinjam menjadi "Kembalikan X dulu, sudah terlambat." | Pemetaan "lewat tenggat -> Terlambat", disesuaikan supaya wajar dibaca | tidak
+2026-12-06 | Pilihan filter "Sudah lewat" di bawah filter Waktu kembali menjadi "Terlambat". Filter "Terlambat saat dikembalikan" tetap | Pemetaan yang sama. Keduanya berbeda: satu masih dipinjam, satu sudah kembali | tidak
+2026-12-06 | Nama kolom, variabel, kelas (`IsianTenggat`), kunci filter `tenggat`, dan konstanta `LEWAT_TENGGAT` tidak diubah. Nama tes dan komentar kode juga tetap | Bunyi tugas | tidak
+2026-12-06 | `docs/UI-BRIEF.md` dan dokumen lain yang masih menyebut "tenggat" tidak diubah | Di luar bunyi tugas. Label di layar mengikuti tugas ini | ya: perbarui dokumen bila perlu

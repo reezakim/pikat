@@ -50,7 +50,7 @@
         @forelse ($terlambat as $item)
             <p class="pikat-catatan" wire:key="terlambat-{{ $item->id }}">
                 <strong>{{ $item->unitLabel() }}</strong><br>
-                Tenggat {{ Waktu::tampil($item->borrowing->approved_due_at) }}, diterima {{ Waktu::tampil($item->returnInspection->received_at) }}
+                {{ __('peminjaman.baris_profil_terlambat', ['waktu' => Waktu::tampil($item->borrowing->approved_due_at), 'diterima' => Waktu::tampil($item->returnInspection->received_at)]) }}
             </p>
         @empty
             <p class="pikat-bantu">Tidak ada pengembalian terlambat.</p>

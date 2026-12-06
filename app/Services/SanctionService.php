@@ -171,7 +171,7 @@ class SanctionService
 
         return $names === ''
             ? null
-            : new BlokirPinjam(BlokirPinjam::LEWAT_TENGGAT, "Kembalikan {$names} dulu, tenggatnya sudah lewat.");
+            : new BlokirPinjam(BlokirPinjam::LEWAT_TENGGAT, __('peminjaman.blokir_terlambat', ['barang' => $names]));
     }
 
     private function running(User $student): ?BlokirPinjam

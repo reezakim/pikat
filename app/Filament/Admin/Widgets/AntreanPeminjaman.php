@@ -48,9 +48,9 @@ abstract class AntreanPeminjaman extends Antrean
                 ],
                 TextColumn::make('tenggat')
                     ->state(fn (Borrowing $record): string => match (true) {
-                        $record->isRequest() => 'Diminta '.Waktu::tampil($record->requested_at).', tanpa tenggat',
-                        $record->isPastDue() => 'Lewat tenggat: '.Waktu::tampil($record->dueAt()),
-                        default => 'Tenggat: '.Waktu::tampil($record->dueAt()),
+                        $record->isRequest() => __('peminjaman.baris_tanpa_waktu_kembali', ['waktu' => Waktu::tampil($record->requested_at)]),
+                        $record->isPastDue() => __('peminjaman.baris_terlambat', ['waktu' => Waktu::tampil($record->dueAt())]),
+                        default => __('peminjaman.baris_waktu_kembali', ['waktu' => Waktu::tampil($record->dueAt())]),
                     })
                     ->color(fn (Borrowing $record): string => $record->isPastDue() ? 'danger' : 'gray')
                     ->wrap(),

@@ -20,7 +20,7 @@ class AntreanTambahWaktu extends Antrean
             ->with(['borrowing.user', 'borrowing.items.catalogItem', 'borrowing.items.asset'])
             ->orderBy('previous_due_at');
 
-        return $this->siapkan($table, $query, 'Tambah waktu menunggu', 'Tidak ada permintaan tambah waktu', 'Permintaan siswa untuk menambah tenggat muncul di sini.')
+        return $this->siapkan($table, $query, 'Tambah waktu menunggu', 'Tidak ada permintaan tambah waktu', __('peminjaman.saran_tambah_waktu'))
             ->columns($this->kolom(
                 ImageColumn::make('foto')->state(fn (DueExtension $record): string => filament()->getUserAvatarUrl($record->borrowing->user)),
                 TextColumn::make('borrowing.user.name'),
@@ -34,8 +34,10 @@ class AntreanTambahWaktu extends Antrean
                     TextColumn::make('alasan')->state(fn (DueExtension $record): string => 'Alasan: '.$record->reason)->wrap(),
                 ],
                 TextColumn::make('waktu')
-                    ->state(fn (DueExtension $record): string => 'Tenggat sekarang: '.Waktu::tampil($record->previous_due_at)
-                        .'. Diminta: '.Waktu::tampil($record->requested_due_at))
+                    ->state(fn (DueExtension $record): string => __('peminjaman.baris_waktu_kembali_sekarang', [
+                        'waktu' => Waktu::tampil($record->previous_due_at),
+                        'diminta' => Waktu::tampil($record->requested_due_at),
+                    ]))
                     ->color(fn (DueExtension $record): string => $record->previous_due_at->isPast() ? 'danger' : 'gray')
                     ->wrap(),
                 TextColumn::make('status'),

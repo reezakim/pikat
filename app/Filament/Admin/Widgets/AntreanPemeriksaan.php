@@ -31,8 +31,10 @@ class AntreanPemeriksaan extends Antrean
                     TextColumn::make('asset.inventory_number')->extraAttributes(['class' => 'pikat-nomor'])->color('gray'),
                 ],
                 TextColumn::make('diterima')
-                    ->state(fn (BorrowingItem $record): string => 'Diterima: '.Waktu::tampil($record->returnInspection?->received_at)
-                        .', tenggat: '.Waktu::tampil($record->borrowing->dueAt()))
+                    ->state(fn (BorrowingItem $record): string => __('peminjaman.baris_diterima', [
+                        'diterima' => Waktu::tampil($record->returnInspection?->received_at),
+                        'waktu' => Waktu::tampil($record->borrowing->dueAt()),
+                    ]))
                     ->color('gray')
                     ->wrap(),
                 TextColumn::make('item_status'),

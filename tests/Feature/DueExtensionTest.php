@@ -5,6 +5,7 @@ use App\Enums\ExtensionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\RoleName;
 use App\Exceptions\WorkflowException;
+use App\Filament\Admin\Resources\BorrowingResource\Pages\ListBorrowings;
 use App\Filament\Admin\Resources\BorrowingResource\Pages\ViewBorrowing;
 use App\Filament\Admin\Widgets\AntreanTambahWaktu;
 use App\Filament\Student\Pages\PinjamanSaya;
@@ -63,7 +64,7 @@ it('menyimpan permintaan tanpa mengubah tenggat', function () {
 it('tidak bisa diajukan setelah tenggat lewat', function () {
     $this->travelTo(($this->wib)('11:00:01'));
 
-    expect(fn () => ($this->minta)())->toThrow(WorkflowException::class, 'Tenggat sudah lewat');
+    expect(fn () => ($this->minta)())->toThrow(WorkflowException::class, 'Sudah terlambat, jadi tambah waktu tidak bisa diajukan lagi.');
     expect(DueExtension::count())->toBe(0);
 });
 
@@ -75,8 +76,8 @@ it('masih bisa diajukan tepat di tenggat', function () {
 
 it('mewajibkan alasan dan tenggat baru setelah tenggat sekarang', function () {
     expect(fn () => ($this->minta)('13:00', null, '  '))->toThrow(WorkflowException::class, 'Alasan tambah waktu');
-    expect(fn () => ($this->minta)('11:00'))->toThrow(WorkflowException::class, 'setelah tenggat sekarang');
-    expect(fn () => ($this->minta)('10:30'))->toThrow(WorkflowException::class, 'setelah tenggat sekarang');
+    expect(fn () => ($this->minta)('11:00'))->toThrow(WorkflowException::class, 'setelah waktu kembali sekarang');
+    expect(fn () => ($this->minta)('10:30'))->toThrow(WorkflowException::class, 'setelah waktu kembali sekarang');
     expect(DueExtension::count())->toBe(0);
 });
 
@@ -288,4 +289,28 @@ it('menghapus permintaan saat data demo dikembalikan', function () {
 
     $this->artisan('pikat:demo-reset --force')->assertSuccessful();
     expect(DueExtension::where('borrowing_id', $this->borrowing->id)->count())->toBe(0)->and(Borrowing::find($this->borrowing->id))->toBeNull();
+});
+
+it('memakai istilah waktu kembali dan terlambat di layar siswa dan Toolman', function () {
+    expect(collect(trans('peminjaman'))->filter(fn (string $teks) => str_contains(mb_strtolower($teks), 'tenggat')))->toBeEmpty();
+
+    Filament::setCurrentPanel('student');
+    $this->actingAs($this->student);
+    Livewire::test(PinjamanSaya::class)
+        ->assertSee(['Waktu kembali', 'Sel, 1 Des 2026 11.00 WIB'])
+        ->assertDontSee(['Tenggat', 'Terlambat. Segera kembalikan ke Toolman.']);
+
+    ($this->minta)('13:00');
+    Filament::setCurrentPanel('admin');
+    $this->actingAs($this->toolman);
+    Livewire::test(AntreanTambahWaktu::class)->assertSee('Waktu kembali sekarang: Sel, 1 Des 2026 11.00 WIB. Diminta: Sel, 1 Des 2026 13.00 WIB');
+    Livewire::test(ViewBorrowing::class, ['record' => $this->borrowing->id])
+        ->assertSee(['Waktu kembali yang diminta', 'Waktu kembali yang disetujui'])->assertDontSee('Tenggat');
+
+    $this->travelTo(($this->wib)('11:00:01'));
+    Livewire::test(ListBorrowings::class)->assertSee('Terlambat')->assertDontSee(['Tenggat', 'Lewat tenggat']);
+
+    Filament::setCurrentPanel('student');
+    $this->actingAs($this->student);
+    Livewire::test(PinjamanSaya::class)->assertSee('Terlambat. Segera kembalikan ke Toolman.')->assertDontSee('Tenggat');
 });
