@@ -1,6 +1,6 @@
 # Jaringan lokal tanpa HTTPS
 
-Panduan untuk membuka PIKAT production lewat `http://IP_SERVER:8081` di jaringan sekolah, tanpa Cloudflare Tunnel dan tanpa sertifikat. Bawaan production tetap HTTPS. Mode ini hanya diaktifkan lewat `.env`.
+Panduan untuk membuka PIKAT production lewat `http://IP_SERVER:8081` di jaringan sekolah, tanpa Cloudflare Tunnel dan tanpa sertifikat. Production mewajibkan tunnel dan HTTPS. Ini satu-satunya pengecualian, dan hanya diaktifkan lewat `.env`. `bin/siapkan-env production` selalu menulis mode tunnel, jadi ubah `.env` hasilnya dengan langkah di bawah.
 
 ## Risiko yang diterima
 
@@ -36,6 +36,8 @@ docker compose up -d --force-recreate --remove-orphans --wait
 
 Baris kedua harus menampilkan `name: pikat-prod`. `--remove-orphans` menghentikan container tunnel dari proyek ini.
 
+Saat menyala, `pikat:periksa-env` mencetak peringatan "tanpa https di production (mode jaringan lokal ...)" di `docker compose logs app`. Itu wajar di mode ini. Bila container malah berhenti dengan "APP_ENV=production butuh APP_URL https", `SESSION_SECURE_COOKIE=false` belum terpasang.
+
 ## Memeriksa
 
 1. Dari komputer lain di jaringan, buka `http://IP_SERVER:8081/up`.
@@ -62,7 +64,7 @@ Beralih bila salah satu terjadi:
 
 ## Kembali ke HTTPS
 
-1. Kembalikan kelima variabel ke nilai di `.env.production.example`, dengan `APP_URL` https yang sebenarnya.
+1. Jalankan `bin/siapkan-env production` (domain dan token tunnel), atau kembalikan kelima variabel ke nilai di `.env.production.example` dengan `APP_URL` https yang sebenarnya.
 2. Jalankan lagi perintah terapkan di atas, lalu pastikan halaman masuk memakai `https://` dan tidak bisa dipakai masuk lewat http.
 3. Hapus semua sesi dan "ingat saya", karena cookie lama pernah terkirim tanpa enkripsi. Semua pengguna harus masuk lagi:
 

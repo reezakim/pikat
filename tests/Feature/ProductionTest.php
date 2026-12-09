@@ -156,7 +156,9 @@ it('mengunci contoh konfigurasi production', function () {
     $env = file_get_contents(base_path('.env.production.example'));
 
     foreach (['APP_ENV=production', 'APP_DEBUG=false', 'SESSION_SECURE_COOKIE=true', 'SESSION_LIFETIME=30', 'SESSION_EXPIRE_ON_CLOSE=true',
-        'LOG_LEVEL=warning', 'COMPOSE_PROJECT_NAME=pikat-prod'] as $baris) {
+        'LOG_LEVEL=warning', 'LOG_STACK=daily', 'SESSION_ENCRYPT=true', 'COMPOSE_PROJECT_NAME=pikat-prod',
+        'COMPOSE_FILE=docker-compose.prod.yml:docker-compose.tunnel.yml', 'APP_PORT=127.0.0.1:8081',
+        'PIKAT_SUBNET=172.30.80.0/24', 'TRUSTED_PROXIES=172.30.80.0/24', 'APP_URL=', 'CLOUDFLARE_TUNNEL_TOKEN='] as $baris) {
         expect($env)->toMatch('/^'.preg_quote($baris, '/').'$/m');
     }
     expect($env)->not->toContain('PIKAT_PASSWORD_')->toMatch('/^APP_KEY=$/m')->toMatch('/^DB_PASSWORD=$/m');

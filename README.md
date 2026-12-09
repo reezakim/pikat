@@ -31,55 +31,61 @@ Belum tersedia: barang pinjaman berbasis jumlah, paket, ekspor laporan, notifika
 
 PHP 8.4, Laravel 13, Filament 5 (Livewire), PostgreSQL 17, dan Docker Compose. Tes memakai Pest.
 
-## Menjalankan di komputer lokal
+## Mode dan .env
 
-Butuh Docker dengan plugin Compose. Perintah di bawah untuk Linux, macOS, atau Git Bash.
+`.env` dibuat lewat satu pintu, `bin/siapkan-env`, dari [.env.example](.env.example) (demo) atau [.env.production.example](.env.production.example) (production). Container memeriksa `.env` saat menyala (`pikat:periksa-env`) dan berhenti dengan pesan di `docker compose logs app` bila `APP_KEY`, `APP_URL`, atau `APP_DEBUG` salah.
 
-1. Siapkan konfigurasi:
+| Mode | `COMPOSE_FILE` | `APP_ENV` | Cloudflare Tunnel | Akun pertama |
+|---|---|---|---|---|
+| Demo | `docker-compose.yml` | `demo` | tidak | `php artisan db:seed` |
+| Demo lewat internet | `docker-compose.yml:docker-compose.tunnel.yml` | `demo` | opsional | `php artisan db:seed` |
+| Production | `docker-compose.prod.yml:docker-compose.tunnel.yml` | `production` | wajib | `php artisan pikat:setup` atau pulihkan cadangan |
+| Production jaringan lokal (pengecualian) | `docker-compose.prod.yml` | `production` | tidak | sama dengan production |
+
+Setiap perubahan `.env` baru terpakai setelah `docker compose up -d --force-recreate app`. Ubah `.env` dengan penyunting biasa atau `bin/siapkan-env`, jangan dengan `sed -i`: `sed -i` membuat berkas baru, dan container yang sedang berjalan tetap membaca isi lama sampai dibuat ulang.
+
+## Menjalankan di komputer lokal (demo)
+
+Butuh Docker dengan plugin Compose dan bash. Perintah di bawah untuk Linux, macOS, atau Git Bash.
+
+1. Siapkan konfigurasi. Jawab `t` untuk pertanyaan Cloudflare:
 
    ```bash
-   cp .env.example .env
+   bin/siapkan-env demo
    ```
 
-   Isi `DB_PASSWORD` dengan kata sandi acak yang panjang, tanpa `$`, `#`, atau spasi (misalnya dari `openssl rand -hex 24`).
-2. Bangun image dan buat kunci aplikasi. Salin hasil perintah kedua ke `APP_KEY=` di `.env`:
-
-   ```bash
-   docker compose build
-   docker compose run --rm --no-deps --entrypoint php app artisan key:generate --show
-   ```
-3. Nyalakan. Migrasi berjalan otomatis:
+   Skrip membuat `APP_KEY` dan `DB_PASSWORD`, menulis `.env` dengan nama proyek `pikat-demo`, mengatur hak baca untuk container, lalu mencetak langkah berikutnya. Bila `.env` sudah ada, `APP_KEY` dan `DB_PASSWORD` lama dipakai ulang dan salinannya disimpan sebagai `.env.bak-TANGGAL`.
+2. Nyalakan. Migrasi berjalan otomatis:
 
    ```bash
-   docker compose up -d --wait
+   docker compose up -d --build --wait
    ```
-4. Isi data contoh:
+3. Isi data contoh:
 
    ```bash
    docker compose exec app php artisan db:seed
    ```
 
    Akun `siswa`, `toolman`, `kaprog`, dan `admin` dibuat dengan kata sandi acak yang dicetak **sekali**. Untuk menentukannya sendiri, isi `PIKAT_PASSWORD_*` di `.env` sebelum langkah ini (minimal 12 karakter).
-5. Buka http://localhost:8080. Pemeriksaan kesehatan ada di `/up`.
+4. Buka http://localhost:8080. Pemeriksaan kesehatan ada di `/up`.
+
+Tanpa skrip: `cp .env.example .env`, isi `DB_PASSWORD` (`openssl rand -hex 24`) dan `APP_KEY` (`echo "base64:$(openssl rand -base64 32)"`), lalu di Linux `sudo chgrp 33 .env && chmod 640 .env` supaya grup `www-data` di container bisa membacanya.
 
 Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang menghapus transaksi demo lalu memuat ulang aset, stok, dan transaksi contoh bertanda DATA DEMO. Aset, stok, dan transaksi nyata tidak disentuh. Sumbernya `docs/seed/demo_aset_dari_kir.csv` dan `docs/seed/demo_stok_dari_kir.csv`. Siswa demo sedang kena sanksi setelahnya, jadi cabut dulu sanksinya sebelum memperagakan pengajuan baru.
 
-Di Linux, `.env` harus bisa dibaca grup `www-data` di container: `sudo chgrp 33 .env && chmod 640 .env`.
+**Demo lewat internet.** Jawab `y` di `bin/siapkan-env demo`, lalu isi domain dan token tunnel. Skrip mengganti bersama-sama `COMPOSE_FILE`, `APP_URL` (https), `APP_PORT=127.0.0.1:8082`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=*`, dan `CLOUDFLARE_TUNNEL_TOKEN`. Daftar yang sama ada sebagai komentar di akhir `.env.example`.
 
 ## Production
 
-[docker-compose.prod.yml](docker-compose.prod.yml) berdiri sendiri: image tanpa paket dev dan data contoh, database tanpa port terbuka, rotasi log, dan volume terpisah lewat nama proyek `pikat-prod`.
+[docker-compose.prod.yml](docker-compose.prod.yml) berdiri sendiri: image tanpa paket dev dan data contoh, database tanpa port terbuka, rotasi log, dan volume terpisah lewat nama proyek `pikat-prod`. Production dibuka lewat Cloudflare Tunnel.
 
-1. Di direktori khusus production, ambil kode dari tag rilis, lalu siapkan konfigurasi:
+1. Di dasbor Cloudflare, buat tunnel dan salin tokennya (diawali `eyJ`). Di tunnel itu, tambahkan **Public hostname**: domain sekolah -> `HTTP` -> `app:80`. Tujuannya `app:80`, bukan `127.0.0.1`, karena `cloudflared` berjalan sebagai container di jaringan compose yang sama dengan aplikasi.
+2. Di direktori khusus production, ambil kode dari tag rilis, lalu siapkan konfigurasi. Skrip menanyakan domain dan token (token tidak ditampilkan), keduanya wajib:
 
    ```bash
-   cp .env.production.example .env
-   sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
-   sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" .env
-   sudo chgrp 33 .env && chmod 640 .env
+   bin/siapkan-env production
    ```
-2. Isi `APP_URL` dengan alamat https yang sebenarnya.
-3. Pastikan `docker compose config | head -n 1` menampilkan `name: pikat-prod`, lalu nyalakan:
+3. Pastikan skrip mencetak `Nama proyek compose: pikat-prod`, lalu nyalakan:
 
    ```bash
    docker compose up -d --build --wait
@@ -90,15 +96,16 @@ Di Linux, `.env` harus bisa dibaca grup `www-data` di container: `sudo chgrp 33 
    docker compose exec -u www-data app php artisan pikat:setup
    ```
 
-`db:seed` dan `pikat:demo-reset` ditolak di production. Untuk mengosongkan sistem dan menyisakan akun Admin, lihat [Reset ke lingkungan segar](docs/RUNBOOK.md#reset-ke-lingkungan-segar).
+   Untuk pindahan dari server lain, pulihkan cadangan sebagai ganti langkah ini ([docs/RESTORE-LINUX.md](docs/RESTORE-LINUX.md)).
+5. Buka domainnya, lalu pastikan halaman login tidak memuat alamat `http://`.
 
-Tanpa `COMPOSE_PROJECT_NAME` dan `COMPOSE_FILE` di `.env`, tulis lengkap: `docker compose -p pikat-prod -f docker-compose.prod.yml ...`. Skrip cadangan membaca keduanya dari environment atau `.env`. Untuk proyek kedua di server yang sama, pakai direktori dan `.env` lain, lalu ganti `COMPOSE_PROJECT_NAME`, `APP_PORT`, `PIKAT_SUBNET`, dan `TRUSTED_PROXIES`.
+`APP_URL` dan `CLOUDFLARE_TUNNEL_TOKEN` di template sengaja kosong: `docker compose` menolak naik tanpa token, dan container menolak jalan tanpa `APP_URL` https. `db:seed` dan `pikat:demo-reset` ditolak di production. Untuk mengosongkan sistem dan menyisakan akun Admin, lihat [Reset ke lingkungan segar](docs/RUNBOOK.md#reset-ke-lingkungan-segar).
 
-**Cloudflare Tunnel.** Arahkan `cloudflared` di server yang sama ke `http://127.0.0.1:8081` (`APP_PORT`) dan jangan membuka port itu ke jaringan. Susunan ini belum diuji dengan tunnel sungguhan. Setelah tersambung, pastikan halaman login tidak memuat alamat `http://`.
+Tanpa `COMPOSE_PROJECT_NAME` dan `COMPOSE_FILE` di `.env`, tulis lengkap: `docker compose -p pikat-prod -f docker-compose.prod.yml -f docker-compose.tunnel.yml ...`. Skrip cadangan membaca keduanya dari environment atau `.env`. Untuk proyek kedua di server yang sama, pakai direktori dan `.env` lain, lalu ganti `COMPOSE_PROJECT_NAME`, `APP_PORT`, `PIKAT_SUBNET`, dan `TRUSTED_PROXIES`.
 
 ### Jaringan lokal tanpa HTTPS
 
-Bawaan production adalah HTTPS. Untuk membuka lewat `http://IP_SERVER:8081` di jaringan sekolah, ubah hanya `.env`: `APP_URL=http://IP_SERVER:8081`, `SESSION_SECURE_COOKIE=false`, `APP_PORT=IP_SERVER:8081`, `TRUSTED_PROXIES=` (kosong), dan `COMPOSE_FILE=docker-compose.prod.yml`.
+Satu-satunya pengecualian dari tunnel wajib. Bawaan production adalah HTTPS. Untuk membuka lewat `http://IP_SERVER:8081` di jaringan sekolah, ubah hanya `.env`: `APP_URL=http://IP_SERVER:8081`, `SESSION_SECURE_COOKIE=false`, `APP_PORT=IP_SERVER:8081`, `TRUSTED_PROXIES=` (kosong), dan `COMPOSE_FILE=docker-compose.prod.yml`.
 
 **Risiko:** kata sandi dan cookie sesi tidak terenkripsi, jadi siapa pun yang menyadap jaringan bersama bisa membacanya dan masuk sebagai pengguna itu. Jangan membuka port ini ke internet. Beralih ke HTTPS bila PIKAT dibuka dari luar sekolah, jaringannya dipakai bersama tamu, atau domain sudah tersedia. Langkah lengkap: [docs/JARINGAN-LOKAL.md](docs/JARINGAN-LOKAL.md).
 
@@ -158,9 +165,9 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
-| `docker`, `scripts` | Konfigurasi container, cadangan, dan pemulihan |
+| `docker`, `scripts`, `bin` | Konfigurasi container, cadangan, pemulihan, dan `bin/siapkan-env` |
 | `tests/Feature` | Tes Pest |
 | `docs` | [Kebutuhan](docs/SRS.md), [ERD](docs/ERD.md), [aturan bisnis](docs/BUSINESS-RULES.md), [log keputusan](docs/DECISIONS.md) |
 
@@ -169,7 +176,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 - Jangan commit `.env`, CSV siswa, kredensial, cadangan (`backups/`), atau berkas unggahan (`storage/app`). Cadangan memuat hash kata sandi dan foto siswa.
 - Pakai `APP_KEY` dan `DB_PASSWORD` baru untuk setiap instalasi.
 - Foto profil disimpan di disk privat dan hanya dibuka lewat rute berotorisasi. Foto barang bersifat publik, jadi jangan mengunggah foto yang memuat orang.
-- Katalog menampilkan nama, kelas, dan tenggat peminjam ke siswa lain. Matikan dengan `PIKAT_SHOW_BORROWER=false`.
+- Katalog menampilkan nama, kelas, dan waktu kembali peminjam ke siswa lain. Matikan dengan `PIKAT_SHOW_BORROWER=false`.
 - Port yang dibuka Docker melewati aturan ufw.
 - Laporkan celah keamanan secara privat ke `[ISI KONTAK KEAMANAN]`, bukan lewat issue publik.
 

@@ -1,8 +1,9 @@
 #!/bin/sh
 set -e
 
-if ! grep -q '^APP_KEY=base64:' .env; then
-    echo "APP_KEY belum diisi di .env. Lihat README bagian 'Menjalankan dari mesin baru'." >&2
+# Salah isi .env (APP_KEY, APP_URL, APP_DEBUG) menghentikan container di sini dengan pesan di docker logs.
+if ! php artisan pikat:periksa-env; then
+    echo "Container berhenti: .env belum benar (lihat pesan di atas)." >&2
     exit 1
 fi
 

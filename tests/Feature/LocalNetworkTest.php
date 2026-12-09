@@ -62,7 +62,8 @@ beforeEach(function () {
 
         return $konfigurasi;
     };
-    $this->bawaan = Dotenv::parse(file_get_contents(base_path('.env.production.example')));
+    // APP_URL di template sengaja kosong (diisi bin/siapkan-env), jadi diberi domain contoh di sini.
+    $this->bawaan = [...Dotenv::parse(file_get_contents(base_path('.env.production.example'))), 'APP_URL' => 'https://pikat.sekolah.test'];
 
     // Alur browser: buka halaman masuk, simpan cookie, lalu kirim formulir Livewire.
     $this->masuk = function (string $asal, string $path, string $username, array $header = [], bool $denganToken = true): array {

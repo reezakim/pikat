@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# Membuat .env untuk demo atau production dari template, satu pintu untuk keduanya.
+#
+#   bin/siapkan-env demo         data contoh, http://localhost:8080, tunnel opsional
+#   bin/siapkan-env production   data asli, Cloudflare Tunnel wajib
+#
+# APP_KEY dan DB_PASSWORD lama dipakai ulang bila .env sudah ada. Nilai rahasia tidak pernah dicetak.
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+
+gagal() {
+    printf 'Galat: %s\n' "$*" >&2
+    exit 1
+}
+
+pakai() {
+    printf 'Pakai: bin/siapkan-env demo | production\n' >&2
+    exit 2
+}
+
+[ $# -eq 1 ] || pakai
+mode=$1
+case $mode in
+    demo) template=.env.example ;;
+    production) template=.env.production.example ;;
+    *) pakai ;;
+esac
+
+[ -f "$template" ] || gagal "$template tidak ditemukan. Jalankan dari salinan kode PIKAT yang lengkap."
+if [ -e .env ] && [ ! -f .env ]; then
+    gagal ".env bukan berkas biasa (docker membuat folder bila .env belum ada saat up). Hapus dulu: rmdir .env"
+fi
+
+# Nilai sebuah kunci dari berkas env, tanpa tanda kutip pembungkus. Bila kuncinya ganda, yang terakhir:
+# Laravel (phpdotenv) dan docker compose sama-sama memakai kemunculan terakhir.
+nilai() {
+    local kunci=$1 berkas=$2 baris
+    baris=$(grep -E "^[[:space:]]*(export[[:space:]]+)?${kunci}=" "$berkas" | tail -n 1 || true)
+    baris=${baris#*=}
+    baris=${baris%$'\r'}
+    baris=${baris#\"}
+    baris=${baris%\"}
+    printf '%s' "$baris"
+}
+
+tanya_ya_tidak() {
+    local jawaban
+    while true; do
+        read -r -p "$1 (y/t) " jawaban
+        case $jawaban in
+            y | Y) return 0 ;;
+            t | T) return 1 ;;
+        esac
+    done
+}
+
+# Domain dirapikan: tanpa skema, tanpa garis miring, huruf kecil. Hasilnya selalu diawali https://.
+tanya_domain() {
+    local masukan domain
+    read -r -p "Domain (misal pikat.nama-sekolah.sch.id): " masukan
+    domain=$(printf '%s' "$masukan" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+    domain=${domain#http://}
+    domain=${domain#https://}
+    domain=${domain%%/*}
+    [ -n "$domain" ] || gagal "Domain wajib diisi."
+    if ! [[ $domain =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+        gagal "Domain \"$domain\" tidak sah. Tulis nama domain saja, misal pikat.nama-sekolah.sch.id."
+    fi
+    case ".$domain." in
+        *.domainmu.* | *.ganti.* | *.domain-sekolah.* | *.domain-demo.* | *.nama-sekolah.* | *contoh.sch.id.)
+            gagal "Domain \"$domain\" masih contoh. Isi domain yang sebenarnya."
+            ;;
+    esac
+    app_url="https://$domain"
+}
+
+# Token dibaca tanpa ditampilkan. Spasi dan \r dari salin-tempel dibuang.
+tanya_token() {
+    local masukan
+    read -r -s -p "Token Cloudflare Tunnel (tidak ditampilkan): " masukan
+    printf '\n'
+    token=$(printf '%s' "$masukan" | tr -d '[:space:]')
+    [ -n "$token" ] || gagal "Token wajib diisi."
+    [[ $token == eyJ* ]] || gagal "Token harus diawali eyJ. Salin dari dasbor Cloudflare: Tunnels > tunnel > Install connector."
+    [[ $token =~ ^[A-Za-z0-9+/=_-]+$ ]] || gagal "Token memuat karakter yang tidak sah. Salin ulang dari dasbor Cloudflare."
+}
+
+# Nilai yang menimpa template. Kunci yang tidak ada di template ditambahkan di akhir.
+declare -A ganti=()
+tunnel=false
+
+if [ "$mode" = production ]; then
+    tunnel=true
+    printf 'Production: Cloudflare Tunnel wajib. Siapkan domain dan token tunnel.\n'
+    tanya_domain
+    tanya_token
+    ganti[APP_URL]=$app_url
+    ganti[CLOUDFLARE_TUNNEL_TOKEN]=$token
+elif tanya_ya_tidak "Buka lewat Cloudflare?"; then
+    tunnel=true
+    tanya_domain
+    tanya_token
+    ganti[COMPOSE_FILE]=docker-compose.yml:docker-compose.tunnel.yml
+    ganti[APP_URL]=$app_url
+    ganti[APP_PORT]=127.0.0.1:8082
+    ganti[SESSION_SECURE_COOKIE]=true
+    ganti[TRUSTED_PROXIES]='*'
+    ganti[CLOUDFLARE_TUNNEL_TOKEN]=$token
+fi
+
+proyek_baru=$(nilai COMPOSE_PROJECT_NAME "$template")
+cadangan=
+
+if [ -f .env ]; then
+    [ -r .env ] || gagal ".env ada tetapi tidak terbaca. Jalankan dengan pengguna pemilik .env, atau: sudo chmod u+r .env"
+
+    app_key_lama=$(nilai APP_KEY .env)
+    db_password_lama=$(nilai DB_PASSWORD .env)
+    [ -n "$app_key_lama" ] && ganti[APP_KEY]=$app_key_lama
+    [ -n "$db_password_lama" ] && ganti[DB_PASSWORD]=$db_password_lama
+
+    # Nama proyek yang sedang dipakai: COMPOSE_PROJECT_NAME, lalu "name:" di berkas prod, lalu nama folder.
+    proyek_lama=$(nilai COMPOSE_PROJECT_NAME .env)
+    if [ -z "$proyek_lama" ]; then
+        case $(nilai COMPOSE_FILE .env) in
+            *docker-compose.prod.yml*) proyek_lama=pikat-prod ;;
+            *) proyek_lama=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-') ;;
+        esac
+    fi
+
+    printf '\n.env sudah ada. APP_KEY dan DB_PASSWORD lama dipakai ulang. Nilai lain mengikuti %s.\n' "$template"
+    if [ "$proyek_lama" != "$proyek_baru" ]; then
+        printf '\n!!! PERINGATAN: nama proyek berubah dari "%s" menjadi "%s".\n' "$proyek_lama" "$proyek_baru"
+        printf '!!! Docker akan memakai volume database BARU yang KOSONG. Data di proyek "%s" tidak ikut,\n' "$proyek_lama"
+        printf '!!! dan container lamanya tetap berjalan sampai dihentikan: docker compose -p %s down\n' "$proyek_lama"
+        if command -v docker >/dev/null 2>&1; then
+            mapfile -t volume_lama < <(docker volume ls -q --filter "label=com.docker.compose.project=$proyek_lama" 2>/dev/null || true)
+            if [ ${#volume_lama[@]} -gt 0 ]; then
+                printf '!!! Volume proyek lama:\n'
+                printf '!!!   %s\n' "${volume_lama[@]}"
+            fi
+        fi
+        printf '!!! Untuk membawa data: cadangkan dulu (sh scripts/backup.sh) lalu pulihkan di proyek baru.\n'
+    fi
+    read -r -p "Ketik ya untuk menimpa .env: " jawaban
+    [ "$jawaban" = ya ] || gagal "Dibatalkan. .env tidak diubah."
+
+    cadangan=.env.bak-$(date +%Y%m%d-%H%M%S)
+    cp -p .env "$cadangan"
+    printf 'Cadangan: %s (memuat rahasia, hapus bila tidak diperlukan lagi)\n' "$cadangan"
+fi
+
+kunci_acak() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -base64 32
+    else
+        head -c 32 /dev/urandom | base64
+    fi
+}
+
+sandi_acak() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex 24
+    else
+        head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'
+    fi
+}
+
+[ -n "${ganti[APP_KEY]:-}" ] || ganti[APP_KEY]="base64:$(kunci_acak)"
+[ -n "${ganti[DB_PASSWORD]:-}" ] || ganti[DB_PASSWORD]=$(sandi_acak)
+
+# Susun di berkas sementara: hanya kemunculan pertama tiap kunci, nilai pengganti di tempatnya.
+sementara=$(mktemp .env.siapkan.XXXXXX)
+trap 'rm -f "$sementara"' EXIT
+
+declare -A tertulis=()
+while IFS= read -r baris || [ -n "$baris" ]; do
+    baris=${baris%$'\r'}
+    if [[ $baris =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+        kunci=${BASH_REMATCH[1]}
+        [ -z "${tertulis[$kunci]:-}" ] || continue
+        tertulis[$kunci]=1
+        if [ -n "${ganti[$kunci]+ada}" ]; then
+            baris="$kunci=${ganti[$kunci]}"
+        fi
+    fi
+    printf '%s\n' "$baris"
+done <"$template" >"$sementara"
+
+tambahan=()
+for kunci in "${!ganti[@]}"; do
+    [ -n "${tertulis[$kunci]:-}" ] || tambahan+=("$kunci")
+done
+if [ ${#tambahan[@]} -gt 0 ]; then
+    {
+        printf '\n# Diisi bin/siapkan-env.\n'
+        mapfile -t tambahan < <(printf '%s\n' "${tambahan[@]}" | sort)
+        for kunci in "${tambahan[@]}"; do
+            printf '%s=%s\n' "$kunci" "${ganti[$kunci]}"
+        done
+    } >>"$sementara"
+fi
+
+# Ditulis ke berkas yang sama (inode tetap), supaya container dengan bind mount .env membaca isi baru.
+if [ -f .env ]; then
+    cat "$sementara" >.env
+else
+    (umask 027 && cat "$sementara" >.env)
+fi
+
+# Grup 33 adalah www-data di dalam container.
+if ! { chgrp 33 .env && chmod 640 .env; } 2>/dev/null; then
+    if command -v sudo >/dev/null 2>&1 && sudo chgrp 33 .env && sudo chmod 640 .env; then
+        :
+    else
+        printf 'Peringatan: hak akses .env belum diatur. Jalankan: sudo chgrp 33 .env && sudo chmod 640 .env\n' >&2
+    fi
+fi
+printf '\n.env ditulis untuk mode %s.\n' "$mode"
+
+if [ -n "${COMPOSE_PROJECT_NAME:-}${COMPOSE_FILE:-}" ]; then
+    printf 'Peringatan: COMPOSE_PROJECT_NAME atau COMPOSE_FILE diatur di shell dan menimpa .env. Hapus dengan: unset COMPOSE_PROJECT_NAME COMPOSE_FILE\n' >&2
+fi
+
+if command -v docker >/dev/null 2>&1; then
+    docker compose config --quiet || gagal "docker compose config menolak .env. Periksa pesan di atas. Cadangan: ${cadangan:-tidak ada}"
+    proyek=$(docker compose config 2>/dev/null | sed -n 's/^name: //p' | head -n 1)
+    printf 'Nama proyek compose: %s\n' "$proyek"
+else
+    printf 'Peringatan: docker tidak ditemukan, jadi docker compose config belum dijalankan.\n' >&2
+fi
+
+app_url=$(nilai APP_URL .env)
+printf '\nLangkah berikutnya:\n'
+langkah=1
+if [ "$tunnel" = true ]; then
+    printf '%d. Di dasbor Cloudflare, tunnel > Public hostname: %s -> HTTP -> app:80\n' "$langkah" "${app_url#https://}"
+    printf '   (cloudflared berjalan di jaringan compose, jadi tujuannya app:80, bukan 127.0.0.1)\n'
+    langkah=$((langkah + 1))
+fi
+printf '%d. docker compose up -d --build --wait\n' "$langkah"
+langkah=$((langkah + 1))
+if [ "$mode" = demo ]; then
+    printf '%d. Pertama kali: docker compose exec app php artisan db:seed\n' "$langkah"
+    printf '   Mengulang data contoh: docker compose exec app php artisan pikat:demo-reset\n'
+else
+    printf '%d. Instalasi baru: docker compose exec -u www-data app php artisan pikat:setup\n' "$langkah"
+    printf '   Pindahan dari server lain: pulihkan cadangan, lihat docs/RESTORE-LINUX.md\n'
+fi
+langkah=$((langkah + 1))
+printf '%d. Buka %s\n' "$langkah" "$app_url"
+printf '\nSetiap mengubah .env lagi: docker compose up -d --force-recreate app\n'
