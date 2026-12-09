@@ -301,3 +301,14 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-09 | Placeholder APP_URL dikenali per label host: `domainmu`, `ganti`, `domain-sekolah`, `domain-demo`, `nama-sekolah`, dan akhiran `contoh.sch.id`. Bukan pencocokan substring | Substring "ganti" bisa mengenai domain sah. Contoh di template dan skrip ikut ditolak supaya tidak tersalin apa adanya | tidak
 2026-12-09 | `bin/siapkan-env` hanya membawa `APP_KEY` dan `DB_PASSWORD` dari .env lama. Nilai lain (mis. `PIKAT_PASSWORD_*`, `PIKAT_SHOW_BORROWER=false`, mode jaringan lokal) kembali ke template dan hanya tersimpan di `.env.bak-TANGGAL` | Bunyi tugas | ya: sebutkan bila ada kunci lain yang harus dibawa
 2026-12-09 | `bin/siapkan-env production` selalu menulis mode tunnel. Mode jaringan lokal tetap diatur tangan sesuai `docs/JARINGAN-LOKAL.md` | Tunnel wajib di production, jaringan lokal adalah pengecualian eksplisit | tidak
+
+**P31: panel "Misi demo"**
+
+2026-12-09 | Panel hanya dirender bila APP_ENV=demo dan pengguna login adalah siswa, toolman, atau kaprog yang aktif dan tidak sedang wajib ganti kata sandi. Lingkungan diperiksa paling awal, jadi di luar demo tidak ada markup, skrip, atau query | Bunyi tugas. Akun diarsipkan dan halaman wajib ganti kata sandi ditambahkan karena keduanya bukan sesi kerja biasa | tidak
+2026-12-09 | CSS dan JS panel di berkas sendiri (`public/css/pikat-misi-demo.css`, `public/js/pikat-misi-demo.js`) yang hanya dimuat dari partial panel, bukan di `pikat.css` | DESIGN.md meminta satu berkas tema, tetapi tugas melarang tambahan apa pun di production. Gerbang menang | tidak
+2026-12-09 | Tombol mengambang dan laci memakai bayangan | DESIGN.md membatasi bayangan untuk modal dan dropdown. Panel ini lapisan yang mengambang di atas halaman seperti dropdown | tidak
+2026-12-09 | z-index 15: di atas isi, di bawah dropdown (20), topbar dan sidebar (30), modal, dan notifikasi Filament. Isi halaman diberi ruang bawah 88 px supaya aksi terakhir bisa digulir ke atas tombol | "Tidak menutupi aksi Filament" | tidak
+2026-12-09 | Keadaan laci (terbuka atau tertutup) ikut disimpan di localStorage bersama centang, jadi tetap sama saat pindah halaman. Laci terbuka sendiri hanya bila belum ada simpanan untuk peran itu di browser ini, dan terbuka lagi saat misi terakhir dicentang | Bunyi tugas: terbuka sendiri sekali, dan terbuka saat semua tercentang | tidak
+2026-12-09 | Aplikasi tetap hanya mode terang (`darkMode(false)`). Panel punya gaya `.dark` dan diperiksa dengan memaksa kelas dark | DESIGN.md: versi demo hanya mode terang. Bunyi tugas: mode gelap terbaca | tidak
+2026-12-09 | Tombol survei disembunyikan bila PIKAT_DEMO_SURVEY_URL kosong atau bukan http(s) | Mencegah tautan `javascript:` dari .env | tidak
+2026-12-09 | Semua teks [kurung siku] di misi cocok dengan label di kode, tidak ada yang diganti | Diperiksa per label di app, resources, dan lang | tidak

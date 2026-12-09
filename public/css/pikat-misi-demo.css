@@ -1,0 +1,189 @@
+/*
+ * Panel "Misi demo". Hanya dimuat di APP_ENV=demo, dari resources/views/filament/partials/misi-demo.blade.php,
+ * jadi tidak ikut di production. Warna, radius, dan ukuran mengikuti DESIGN.md dan variabel di pikat.css.
+ *
+ * z-index 15: di atas isi halaman, di bawah menu tarik-turun (20), topbar dan sidebar (30), modal, dan notifikasi.
+ */
+
+[x-cloak] { display: none !important; }
+
+/* Ruang di bawah isi halaman, supaya aksi terakhir bisa digulir ke atas tombol. */
+.fi-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+.pikat-misi { font-family: var(--font-family); }
+
+.pikat-misi-ikon { width: 20px; height: 20px; flex: none; }
+
+.pikat-misi-tombol {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 15;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--pk-primary);
+    color: #FFFFFF;
+    font: 600 14px/1.2 var(--font-family);
+    box-shadow: 0 4px 12px rgb(15 23 42 / 0.2);
+    cursor: pointer;
+}
+.pikat-misi-tombol:hover { background: var(--pk-primary-hover); }
+.pikat-misi-tombol:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; box-shadow: 0 0 0 3px var(--pk-primary); }
+
+.pikat-misi-laci {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 16;
+    box-sizing: border-box;
+    width: min(380px, calc(100vw - 32px));
+    max-height: calc(100vh - 152px);
+    max-height: calc(100dvh - 152px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.2);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.pikat-misi-laci:focus { outline: none; }
+.pikat-misi-laci:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+/* HP: laci dari bawah, paling tinggi 75% layar. Menutupi tombol, jadi tutup lewat tombol di kepala laci. */
+@media (max-width: 639px) {
+    .pikat-misi-laci {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        max-height: 75vh;
+        max-height: 75dvh;
+        border-radius: 8px 8px 0 0;
+        border-width: 1px 0 0;
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+}
+
+.pikat-misi-kepala { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.pikat-misi-kepala h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+
+.pikat-misi-tutup {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--pk-text-2);
+    cursor: pointer;
+}
+.pikat-misi-tutup:hover { background: var(--pk-page); color: var(--pk-text); }
+.pikat-misi-tutup:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: -2px; }
+
+.pikat-misi-progres-teks { margin: 0 0 4px; color: var(--pk-text-2); }
+.pikat-misi-bilah { height: 8px; overflow: hidden; border-radius: 6px; background: var(--pk-line); }
+.pikat-misi-bilah > span { display: block; height: 100%; background: var(--pk-primary); transition: width 150ms ease; }
+
+.pikat-misi-selesai {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid #BBF7D0;
+    border-radius: 8px;
+    background: #F0FDF4;
+    color: #166534;
+}
+.pikat-misi-selesai p { margin: 0 0 12px; }
+
+.pikat-misi-utama {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    background: var(--pk-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+    text-decoration: none;
+}
+.pikat-misi-utama:hover { background: var(--pk-primary-hover); }
+.pikat-misi-utama:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+.pikat-misi-daftar { margin: 16px 0 0; padding: 0; list-style: none; }
+.pikat-misi-daftar li { padding: 8px 0; border-top: 1px solid var(--pk-line); }
+.pikat-misi-daftar li:first-child { border-top: 0; }
+.pikat-misi-daftar label { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer; }
+.pikat-misi-daftar input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: var(--pk-primary);
+    cursor: pointer;
+}
+.pikat-misi-daftar input:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-misi-nomor { font-weight: 600; }
+.pikat-misi-beres label > span { color: var(--pk-text-2); }
+
+.pikat-misi-catatan { margin: 4px 0 0 32px; font-size: 12px; color: var(--pk-text-2); }
+
+/* Nama tombol, tab, menu, atau status persis seperti di layar. */
+.pikat-misi-chip {
+    padding: 0 6px;
+    border: 1px solid #B9D6EA;
+    border-radius: 6px;
+    background: #EFF6FB;
+    color: #075E8F;
+    font-weight: 500;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.pikat-misi-sekunder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 8px 16px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    color: var(--pk-primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+.pikat-misi-sekunder:hover { background: var(--pk-page); }
+.pikat-misi-sekunder:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+/* Mode gelap: aplikasi memakai mode terang (DESIGN.md), tetapi panel tetap terbaca bila kelas dark aktif. */
+.dark .pikat-misi-laci { background: #0F172A; color: #E2E8F0; border-color: #334155; }
+.dark .pikat-misi-progres-teks,
+.dark .pikat-misi-catatan,
+.dark .pikat-misi-beres label > span,
+.dark .pikat-misi-tutup { color: #CBD5E1; }
+.dark .pikat-misi-tutup:hover,
+.dark .pikat-misi-sekunder:hover { background: #1E293B; color: #F8FAFC; }
+.dark .pikat-misi-bilah,
+.dark .pikat-misi-daftar li { border-color: #334155; }
+.dark .pikat-misi-bilah { background: #334155; }
+.dark .pikat-misi-bilah > span { background: #4C97C9; }
+.dark .pikat-misi-chip { background: #064E77; border-color: #1F7CB8; color: #EFF6FB; }
+.dark .pikat-misi-selesai { background: #052E16; border-color: #166534; color: #BBF7D0; }
+.dark .pikat-misi-sekunder { color: #8ABBDC; border-color: #64748B; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pikat-misi-laci,
+    .pikat-misi-bilah > span { transition: none !important; }
+}

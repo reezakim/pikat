@@ -73,6 +73,8 @@ Tanpa skrip: `cp .env.example .env`, isi `DB_PASSWORD` (`openssl rand -hex 24`) 
 
 Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang menghapus transaksi demo lalu memuat ulang aset, stok, dan transaksi contoh bertanda DATA DEMO. Aset, stok, dan transaksi nyata tidak disentuh. Sumbernya `docs/seed/demo_aset_dari_kir.csv` dan `docs/seed/demo_stok_dari_kir.csv`. Siswa demo sedang kena sanksi setelahnya, jadi cabut dulu sanksinya sebelum memperagakan pengajuan baru.
 
+**Misi demo.** Di `APP_ENV=demo`, siswa, Toolman, dan Kaprog melihat tombol "Misi demo" di kanan bawah: daftar langkah per peran dari [config/pikat-demo.php](config/pikat-demo.php), dengan centang yang disimpan di browser, lalu tautan survei (`PIKAT_DEMO_SURVEY_URL`). Admin tidak melihatnya, dan production tidak pernah memuatnya karena `docker-compose.prod.yml` mengunci `APP_ENV=production`.
+
 **Demo lewat internet.** Jawab `y` di `bin/siapkan-env demo`, lalu isi domain dan token tunnel. Skrip mengganti bersama-sama `COMPOSE_FILE`, `APP_URL` (https), `APP_PORT=127.0.0.1:8082`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=*`, dan `CLOUDFLARE_TUNNEL_TOKEN`. Daftar yang sama ada sebagai komentar di akhir `.env.example`.
 
 ## Production

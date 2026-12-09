@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Support\AvatarInisial;
+use App\Filament\Support\MisiDemo;
 use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\WajibGantiSandi;
 use Filament\FontProviders\LocalFontProvider;
@@ -55,6 +56,8 @@ abstract class PikatPanelProvider extends PanelProvider
             ))
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
+            // Hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login. Di tempat lain kosong.
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => MisiDemo::render())
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

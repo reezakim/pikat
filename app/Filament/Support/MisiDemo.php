@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Filament\Support;
+
+use App\Enums\RoleName;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\HtmlString;
+
+/**
+ * Panel "Misi demo" (config/pikat-demo.php). Hanya di APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login.
+ *
+ * Lingkungan diperiksa lebih dulu, jadi di production, local, dan tes tidak ada markup, skrip, atau query tambahan.
+ * Centang disimpan di localStorage browser, bukan dibaca dari database: akun demo dipakai bersama banyak orang.
+ */
+class MisiDemo
+{
+    /** Isi render hook BODY_END. Kosong bila gerbang tertutup. */
+    public static function render(): View|string
+    {
+        $peran = static::peran();
+
+        if ($peran === null) {
+            return '';
+        }
+
+        $misi = config("pikat-demo.misi.{$peran}");
+        $langkah = array_values($misi['langkah'] ?? []);
+
+        if ($langkah === []) {
+            return '';
+        }
+
+        return view('filament.partials.misi-demo', [
+            'peran' => $peran,
+            'judul' => $misi['judul'] ?? 'Misi demo',
+            'langkah' => $langkah,
+            'survei' => static::tautanSurvei($peran, 0, count($langkah)),
+        ]);
+    }
+
+    /** 'siswa', 'toolman', atau 'kaprog' bila panel boleh tampil, selain itu null. */
+    public static function peran(): ?string
+    {
+        if (! app()->environment('demo')) {
+            return null;
+        }
+
+        $user = Filament::auth()->user();
+
+        // Selama wajib ganti kata sandi, hanya Profil saya yang terbuka: panel tidak ditampilkan di sana.
+        if (! $user instanceof User || $user->must_change_password || ! $user->is_active) {
+            return null;
+        }
+
+        return match ($user->role?->name) {
+            RoleName::Student => 'siswa',
+            RoleName::Toolman => 'toolman',
+            RoleName::Kaprog => 'kaprog',
+            default => null,
+        };
+    }
+
+    /** Alamat survei dengan sumber, peran, dan jumlah misi. Null bila alamatnya bukan http(s). */
+    public static function tautanSurvei(string $peran, int $selesai, int $total): ?string
+    {
+        $dasar = trim((string) config('pikat-demo.survey_url'));
+
+        if (preg_match('~\Ahttps?://[^\s/?#]+~i', $dasar) !== 1) {
+            return null;
+        }
+
+        $query = http_build_query(['sumber' => 'demo', 'peran' => $peran, 'misi_selesai' => $selesai, 'misi_total' => $total]);
+
+        return $dasar.(str_contains($dasar, '?') ? '&' : '?').$query;
+    }
+
+    /** Teks langkah: di-escape dulu, lalu [kurung siku] menjadi chip nama antarmuka. */
+    public static function teks(string $teks): HtmlString
+    {
+        return new HtmlString(preg_replace('/\[([^\[\]]+)\]/', '<span class="pikat-misi-chip">$1</span>', e($teks)));
+    }
+}
