@@ -6,12 +6,15 @@ use App\Enums\ApprovalDecision;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
 use App\Enums\BorrowingType;
+use App\Enums\RoleName;
 use App\Enums\StockMovementType;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
-use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Models\User;
+use App\Notifications\PengajuanBaru;
+use App\Notifications\PengajuanDisetujui;
+use App\Notifications\PermintaanDiserahkan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -28,6 +31,7 @@ class ConsumableWorkflow
         private AuditLogger $audit,
         private SanctionService $sanctions,
         private StockService $stock,
+        private Pemberitahuan $kabar,
     ) {}
 
     /** @param  array<int, int>  $quantities  [catalog_item_id => jumlah] */
@@ -99,6 +103,8 @@ class ConsumableWorkflow
                 'items' => $quantities,
             ]);
 
+            $this->kabar->kePeran(RoleName::Toolman, new PengajuanBaru($borrowing), $student);
+
             return $borrowing;
         });
     }
@@ -163,6 +169,7 @@ class ConsumableWorkflow
                 ['status' => BorrowingStatus::PendingApproval->value],
                 ['status' => $borrowing->status->value, 'items' => $items->pluck('quantity_approved', 'id')->all()],
             );
+            $this->kabar->ke($borrowing->user_id, new PengajuanDisetujui($borrowing), $actor);
 
             return $borrowing;
         });
@@ -200,6 +207,7 @@ class ConsumableWorkflow
                 ['status' => BorrowingStatus::Approved->value],
                 ['status' => $borrowing->status->value, 'items' => $items->pluck('quantity_approved', 'id')->all()],
             );
+            $this->kabar->ke($borrowing->user_id, new PermintaanDiserahkan($borrowing), $actor);
 
             return $borrowing;
         });

@@ -28,6 +28,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # Penjadwal Laravel: pikat:periksa-terlambat tiap menit (routes/console.php). Image dan .env sama dengan app,
+  # tanpa port. Menunggu app sehat, jadi migrasi sudah selesai. Berjalan sebagai www-data supaya log tetap
+  # bisa ditulis app.
+  scheduler:
+    build: .
+    restart: unless-stopped
+    logging: *logging
+    user: www-data
+    entrypoint: ["php", "artisan"]
+    command: ["schedule:work"]
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - app-logs:/var/www/html/storage/logs
+      - app-storage:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_healthy
+
   db:
     image: postgres:17.12-alpine
     restart: unless-stopped

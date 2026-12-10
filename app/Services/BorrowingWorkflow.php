@@ -10,12 +10,16 @@ use App\Enums\ExtensionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
 use App\Enums\OperationalStatus;
+use App\Enums\RoleName;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Models\User;
+use App\Notifications\PengajuanBaru;
+use App\Notifications\PengajuanDisetujui;
+use App\Notifications\PengajuanDitolak;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -35,6 +39,7 @@ class BorrowingWorkflow
         private CatalogStatus $status,
         private SanctionService $sanctions,
         private FollowUps $followUps,
+        private Pemberitahuan $kabar,
     ) {}
 
     /**
@@ -152,6 +157,8 @@ class BorrowingWorkflow
                 'after_cutoff' => $late->keys()->all(),
             ]);
 
+            $this->kabar->kePeran(RoleName::Toolman, new PengajuanBaru($borrowing), $student);
+
             return $borrowing;
         });
     }
@@ -222,6 +229,8 @@ class BorrowingWorkflow
                     'assets' => $assets->pluck('inventory_number')->values()->all(),
                 ]);
 
+                $this->kabar->ke($borrowing->user_id, new PengajuanDisetujui($borrowing), $actor);
+
                 return $borrowing;
             });
         } catch (UniqueConstraintViolationException) {
@@ -252,6 +261,7 @@ class BorrowingWorkflow
             ]);
 
             $this->auditStatus('borrowing.rejected', $borrowing, $actor, BorrowingStatus::PendingApproval, ['reason' => $reason]);
+            $this->kabar->ke($borrowing->user_id, new PengajuanDitolak($borrowing), $actor);
 
             return $borrowing;
         });

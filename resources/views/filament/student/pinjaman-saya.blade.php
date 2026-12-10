@@ -4,6 +4,9 @@
 @endphp
 
 <x-filament-panels::page>
+    {{-- Status diperbarui lewat polling (App\Filament\Support\Polling). Berhenti selama ada modal terbuka. --}}
+    <div hidden @if ($jedaPoll = \App\Filament\Support\Polling::bila($this)) wire:poll.{{ $jedaPoll }} @endif></div>
+
     @include('filament.student.spanduk-sanksi')
 
     @if ($pesanBaru > 0)
@@ -14,7 +17,7 @@
     @endif
 
     @forelse ($pinjaman as $transaksi)
-        <article class="pikat-pinjaman" wire:key="pinjaman-{{ $transaksi->id }}">
+        <article class="pikat-pinjaman" id="pinjaman-{{ $transaksi->id }}" wire:key="pinjaman-{{ $transaksi->id }}">
             <header>
                 <div>
                     <h2>{{ $transaksi->itemSummary() }}</h2>

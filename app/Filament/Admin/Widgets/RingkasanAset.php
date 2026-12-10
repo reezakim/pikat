@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Widgets;
 use App\Enums\FollowUpStatus;
 use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
+use App\Filament\Support\Polling;
 use App\Models\Asset;
 use App\Models\FollowUp;
 use Filament\Support\Icons\Heroicon;
@@ -15,7 +16,10 @@ class RingkasanAset extends StatsOverviewWidget
 {
     protected static bool $isLazy = false;
 
-    protected ?string $pollingInterval = '30s';
+    protected function getPollingInterval(): ?string
+    {
+        return Polling::interval();
+    }
 
     protected int|array|null $columns = ['default' => 2, 'xl' => 4];
 

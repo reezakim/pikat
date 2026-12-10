@@ -4,10 +4,14 @@ namespace App\Services;
 
 use App\Enums\BorrowingStatus;
 use App\Enums\ExtensionStatus;
+use App\Enums\RoleName;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
 use App\Models\DueExtension;
 use App\Models\User;
+use App\Notifications\TambahWaktuDiminta;
+use App\Notifications\TambahWaktuDisetujui;
+use App\Notifications\TambahWaktuDitolak;
 use App\Support\Waktu;
 use Carbon\CarbonInterface;
 use Closure;
@@ -24,7 +28,7 @@ class DueExtensionService
 {
     private const ONE_PENDING = 'Masih ada permintaan tambah waktu yang menunggu keputusan.';
 
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
 
     public function request(Borrowing $borrowing, User $student, CarbonInterface $dueAt, ?string $reason): DueExtension
     {
@@ -55,6 +59,9 @@ class DueExtensionService
                     'previous_due_at' => $borrowing->approved_due_at->toIso8601String(),
                     'requested_due_at' => $extension->requested_due_at->toIso8601String(),
                 ]);
+
+                $extension->setRelation('borrowing', $borrowing);
+                $this->kabar->kePeran(RoleName::Toolman, new TambahWaktuDiminta($extension), $student);
 
                 return $extension;
             });
@@ -88,6 +95,7 @@ class DueExtensionService
                 ['approved_due_at' => $before->toIso8601String()],
                 ['approved_due_at' => $grantedDueAt->toIso8601String(), 'borrowing_id' => $borrowing->id],
             );
+            $this->kabar->ke($borrowing->user_id, new TambahWaktuDisetujui($extension->setRelation('borrowing', $borrowing)), $actor);
         });
     }
 
@@ -107,6 +115,7 @@ class DueExtensionService
             ]);
 
             $this->audit->record('extension.rejected', $extension, $actor, null, ['borrowing_id' => $borrowing->id, 'reason' => $reason]);
+            $this->kabar->ke($borrowing->user_id, new TambahWaktuDitolak($extension->setRelation('borrowing', $borrowing)), $actor);
         });
     }
 

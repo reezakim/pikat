@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\FollowUpStatus;
 use App\Enums\OperationalStatus;
+use App\Enums\RoleName;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Borrowing;
@@ -12,6 +13,8 @@ use App\Models\BorrowingItem;
 use App\Models\FollowUp;
 use App\Models\FollowUpMessage;
 use App\Models\User;
+use App\Notifications\KerusakanDiteruskan;
+use App\Notifications\PesanBaru;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +26,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class FollowUps
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
 
     /** Dipanggil inspect() saat hasilnya rusak, di dalam transaksinya. Aman diulang. */
     public function open(BorrowingItem $item, Asset $asset, User $actor, string $notes): FollowUp
@@ -58,6 +61,7 @@ class FollowUps
                 'forward_note' => filled($note) ? trim($note) : null,
             ]);
             $this->auditStatus('followup.forwarded', $followUp, $actor, FollowUpStatus::Open);
+            $this->kabar->kePeran(RoleName::Kaprog, new KerusakanDiteruskan($followUp), $actor);
 
             return $followUp;
         });
@@ -76,6 +80,7 @@ class FollowUps
             $message = $followUp->messages()->create(['sender_id' => $actor->id, 'body' => $body]);
             $followUp->update(['status' => FollowUpStatus::Notified]);
             $this->auditStatus('followup.message_sent', $followUp, $actor, $before, ['message_id' => $message->id]);
+            $this->kabar->ke($followUp->student_id, new PesanBaru($message->setRelation('followUp', $followUp)->setRelation('sender', $actor)), $actor);
 
             return $message;
         });

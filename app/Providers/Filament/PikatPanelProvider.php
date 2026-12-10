@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Support\AvatarInisial;
+use App\Filament\Support\LoncengPikat;
 use App\Filament\Support\MisiDemo;
 use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\WajibGantiSandi;
@@ -21,6 +22,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -33,6 +35,10 @@ abstract class PikatPanelProvider extends PanelProvider
             ->login(Login::class)
             ->darkMode(false)
             ->globalSearch(false)
+            // Lonceng notifikasi (App\Notifications), diperbarui lewat polling, tanpa WebSocket.
+            // Lonceng Filament ditambah event untuk suara notifikasi.
+            ->databaseNotifications(livewireComponent: LoncengPikat::class)
+            ->databaseNotificationsPollingInterval(fn (): string => config('pikat.poll_lonceng_detik').'s')
             ->defaultAvatarProvider(AvatarInisial::class)
             ->brandName('PIKAT')
             ->brandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek')->render()))
@@ -54,6 +60,13 @@ abstract class PikatPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): HtmlString => new HtmlString(
                 '<link rel="stylesheet" href="'.e(asset('css/pikat.css')).'?v='.filemtime(public_path('css/pikat.css')).'">',
             ))
+            // Menahan polling selama modal terbuka atau kursor di kolom isian (App\Filament\Support\Polling).
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString(
+                '<script src="'.e(asset('js/pikat-polling.js')).'?v='.filemtime(public_path('js/pikat-polling.js')).'"></script>',
+            ))
+            // Suara notifikasi: skrip Vite di semua halaman yang sudah login, saklarnya di menu pengguna.
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.partials.suara'))
+            ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): string => Blade::render('@livewire(\\App\\Livewire\\SaklarSuara::class)'))
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
             // Hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login. Di tempat lain kosong.

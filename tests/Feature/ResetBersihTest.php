@@ -12,6 +12,7 @@ use App\Services\FreshReset;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\Finder\Finder;
 
 const HOST_RESET = 'pikat.contoh';
@@ -51,6 +52,9 @@ beforeEach(function () {
     DB::table('catalog_items')->where('id', $unit->catalog_item_id)->update(['photo_id' => DB::table('photos')->value('id')]);
     DB::table('sessions')->insert(['id' => 'sesi-tes', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => 0]);
     DB::table('cache')->insert(['key' => 'kunci', 'value' => 'x', 'expiration' => 0]);
+    DB::table('notifications')->insert([
+        'id' => (string) Str::uuid(), 'type' => 'tes', 'notifiable_type' => User::class, 'notifiable_id' => $this->kaprog->id, 'data' => '{}',
+    ]);
     DB::table('cache_locks')->insert(['key' => 'kunci', 'owner' => 'x', 'expiration' => 0]);
 
     foreach ([$this->admin, $this->siswa] as $akun) {
@@ -102,7 +106,8 @@ it('mengembalikan nomor urut ke 1 tanpa menyentuh nomor urut akun', function () 
 
     ($this->yakin)()->assertSuccessful();
 
-    foreach (array_diff(tabelDihapus(), ['audit_logs']) as $tabel) {
+    // notifications memakai UUID, jadi tidak punya nomor urut.
+    foreach (array_diff(tabelDihapus(), ['audit_logs', 'notifications']) as $tabel) {
         expect($urutan($tabel))->toEqual((object) ['last_value' => 1, 'is_called' => false], $tabel);
     }
     expect(Category::factory()->create()->id)->toBe(1)->and($urutan('users'))->toEqual($akun);

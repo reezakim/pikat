@@ -9,6 +9,15 @@ RUN if [ "$INSTALL_DEV" != "true" ]; then \
         rm -rf tests docs phpunit.xml docker/postgres docker-compose*.yml .env*.example *.md; \
     fi
 
+# Aset Vite (suara notifikasi dan skripnya). Hanya hasil public/build yang dibawa ke image akhir.
+FROM node:24.24.0-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json vite.config.js ./
+RUN npm ci --no-audit --no-fund
+COPY resources/js ./resources/js
+COPY resources/sounds ./resources/sounds
+RUN npm run build
+
 FROM php:8.4.28-apache
 
 COPY --from=mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
@@ -29,6 +38,7 @@ COPY composer.json composer.lock ./
 RUN composer install --no-interaction --no-scripts --no-autoloader --prefer-dist $([ "$INSTALL_DEV" = "true" ] || echo --no-dev)
 
 COPY --from=source /src ./
+COPY --from=assets /app/public/build ./public/build
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && composer dump-autoload --optimize $([ "$INSTALL_DEV" = "true" ] || echo --no-dev) \
     && php artisan filament:assets \

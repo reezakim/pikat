@@ -251,4 +251,4 @@ else
 fi
 langkah=$((langkah + 1))
 printf '%d. Buka %s\n' "$langkah" "$app_url"
-printf '\nSetiap mengubah .env lagi: docker compose up -d --force-recreate app\n'
+printf '\nSetiap mengubah .env lagi: docker compose up -d --force-recreate app scheduler\n'

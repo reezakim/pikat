@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\FollowUpStatus;
 use App\Filament\Admin\Resources\FollowUpResource\Pages;
+use App\Filament\Support\Polling;
 use App\Models\FollowUp;
 use App\Support\Waktu;
 use BackedEnum;
@@ -43,6 +44,7 @@ class FollowUpResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->poll(fn ($livewire): ?string => Polling::bila($livewire))
             ->columns([
                 TextColumn::make('student.name')->label('Siswa')->searchable()->description(fn (FollowUp $record) => $record->student->class_name),
                 TextColumn::make('borrowingItem.catalogItem.name')->label('Barang')->wrap()

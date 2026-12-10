@@ -32,6 +32,8 @@ class Borrowing extends Model
             'requested_due_at' => 'datetime',
             'approved_due_at' => 'datetime',
             'approved_at' => 'datetime',
+            // Tidak fillable: hanya pikat:periksa-terlambat yang mengisinya.
+            'overdue_notified_due_at' => 'datetime',
         ];
     }
 

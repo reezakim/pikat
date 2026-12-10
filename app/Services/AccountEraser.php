@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /** Menghapus baris akun yang sudah dipastikan tanpa riwayat bermakna. Dipanggil di dalam transaksi pemanggilnya. */
@@ -20,6 +21,7 @@ class AccountEraser
         DB::table('audit_logs')->whereIntegerInRaw('user_id', $ids)
             ->whereIn('action', MeaningfulHistory::OWN_ACCOUNT_AUDITS)->update(['user_id' => null]);
         DB::table(config('session.table', 'sessions'))->whereIntegerInRaw('user_id', $ids)->delete();
+        DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->whereIntegerInRaw('notifiable_id', $ids)->delete();
         DB::table('users')->whereIntegerInRaw('id', $ids)->delete();
 
         return $files;

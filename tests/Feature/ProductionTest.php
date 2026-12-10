@@ -166,6 +166,7 @@ it('mengunci contoh konfigurasi production', function () {
     $compose = file_get_contents(base_path('docker-compose.prod.yml'));
     expect($compose)->not->toContain('10-test-database')->not->toContain('5432:')
         ->toContain('INSTALL_DEV: "false"')->toContain('max-size')->toContain('${APP_PORT');
-    expect(substr_count($compose, 'restart: unless-stopped'))->toBe(2);
+    // app, scheduler, db.
+    expect(substr_count($compose, 'restart: unless-stopped'))->toBe(3);
     expect($compose)->toContain('APP_ENV: production')->toContain('APP_DEBUG: "false"');
 });

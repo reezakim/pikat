@@ -22,6 +22,9 @@ abstract class Antrean extends TableWidget
 
     protected static bool $isDiscovered = false;
 
+    /** Memuat elemen polling di luar tabel (lihat view-nya). */
+    protected string $view = 'filament.admin.widgets.antrean';
+
     #[Reactive]
     public ?string $cari = '';
 
@@ -46,7 +49,6 @@ abstract class Antrean extends TableWidget
             ->heading("{$judul} ({$jumlah})")
             ->paginated([10])
             ->defaultPaginationPageOption(10)
-            ->poll('30s')
             ->emptyStateIcon($mencari ? Heroicon::OutlinedMagnifyingGlass : Heroicon::OutlinedCheckCircle)
             ->emptyStateHeading($mencari ? 'Tidak ada yang cocok' : $kosong)
             ->emptyStateDescription($mencari ? 'Coba nama siswa, nomor inventaris, atau nama barang lain.' : $saran);

@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Filament\Admin\Resources\FollowUpResource;
+use App\Models\FollowUp;
+
+/** Kaprog: Toolman meneruskan laporan kerusakan. */
+class KerusakanDiteruskan extends PemberitahuanPikat
+{
+    public function __construct(public FollowUp $kasus)
+    {
+        $kasus->loadMissing(['asset.catalogItem', 'student']);
+    }
+
+    public function judul(): string
+    {
+        return 'Kerusakan diteruskan';
+    }
+
+    public function isi(): string
+    {
+        return "{$this->kasus->asset->catalogItem->name} ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
+            .self::siswa($this->kasus->student).'. Menunggu keputusan Kaprog.';
+    }
+
+    public function tautan(): string
+    {
+        return FollowUpResource::getUrl('lihat', ['record' => $this->kasus], panel: 'admin');
+    }
+
+    protected function ikon(): string
+    {
+        return 'heroicon-o-wrench-screwdriver';
+    }
+
+    protected function warna(): string
+    {
+        return 'danger';
+    }
+
+    /** Perlu segera ditangani: suara penting. */
+    public function suara(): string
+    {
+        return self::SUARA_PENTING;
+    }
+}

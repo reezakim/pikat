@@ -15,11 +15,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory;
+
+    // Notifikasi database untuk lonceng Filament (App\Notifications).
+    use Notifiable;
 
     private const OTHER_ACTIVE_FLAG = 'has_other_active_peer';
 
@@ -54,6 +58,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
             'tingkat' => 'integer',
+            'notification_sound' => 'boolean',
         ];
     }
 
@@ -174,6 +179,21 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function hasRole(RoleName ...$roles): bool
     {
         return in_array($this->role?->name, $roles, true);
+    }
+
+    /**
+     * Saklar "Suara notifikasi". Pilihan pengguna (notification_sound) mengalahkan bawaan peran:
+     * nyala untuk Toolman, Kaprog, dan Admin (mengikuti Toolman), mati untuk siswa.
+     */
+    public function suaraNotifikasiAktif(): bool
+    {
+        return $this->notification_sound ?? ! $this->isStudent();
+    }
+
+    /** Suara untuk tombol "Coba suara": yang paling sering didengar peran itu. */
+    public function suaraNotifikasiCoba(): string
+    {
+        return $this->isStudent() ? 'lembut' : 'penting';
     }
 
     public function isStudent(): bool

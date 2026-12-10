@@ -9,6 +9,8 @@ use App\Models\Borrowing;
 use App\Models\BorrowingItem;
 use App\Models\BorrowingSanction;
 use App\Models\User;
+use App\Notifications\SanksiDicabut;
+use App\Notifications\SanksiDijatuhkan;
 use App\Support\BlokirPinjam;
 use App\Support\Waktu;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,7 +27,7 @@ class SanctionService
 {
     public const HOURS = 24;
 
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
 
     /** Dipanggil saat barang diterima. Aman diulang: satu sanksi per transaksi. */
     public function registerLateReturn(Borrowing $borrowing): ?BorrowingSanction
@@ -47,6 +49,7 @@ class SanctionService
 
         if ($sanction->wasRecentlyCreated) {
             $this->audit->record('sanction.registered', $sanction, null, null, ['borrowing_id' => $borrowing->id, 'user_id' => $borrowing->user_id]);
+            $this->kabar->ke($borrowing->user_id, new SanksiDijatuhkan($sanction->setRelation('borrowing', $borrowing)));
         }
 
         return $sanction;
@@ -121,6 +124,7 @@ class SanctionService
                 ?? throw new WorkflowException('Sanksi ini sudah selesai atau sudah dicabut.');
 
             $this->markReleased($open, $actor, $reason);
+            $this->kabar->ke($open->user_id, new SanksiDicabut(collect([$open])), $actor);
         });
     }
 
@@ -138,6 +142,7 @@ class SanctionService
             }
 
             $open->each(fn (BorrowingSanction $sanction) => $this->markReleased($sanction, $actor, $reason));
+            $this->kabar->ke($student, new SanksiDicabut($open), $actor);
 
             return $open->count();
         });
