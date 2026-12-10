@@ -45,10 +45,15 @@ class MeaningfulHistory
         'punya catatan verifikasi atau pekerjaan lain' => ['audit_logs' => ['user_id']],
     ];
 
-    /** Rujukan ke users yang tidak menahan. @var array<string, list<string>> */
+    /**
+     * Rujukan ke users yang tidak menahan. Masukan survei tetap disimpan, rujukan akunnya menjadi null.
+     *
+     * @var array<string, list<string>>
+     */
     public const ACCOUNT_IGNORED = [
         'sessions' => ['user_id'],
         'users' => ['archived_by'],
+        'survey_responses' => ['user_id'],
     ];
 
     /** Catatan audit atas nama sendiri yang timbul hanya karena pemilik akun masuk dan mengurus akunnya. */

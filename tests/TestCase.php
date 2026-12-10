@@ -13,6 +13,12 @@ abstract class TestCase extends BaseTestCase
      */
     public function createApplication(): Application
     {
+        // Halaman survei didaftarkan saat panel dibangun, jadi gerbangnya harus diatur sebelum aplikasi dibuat.
+        // Tes dengan grup "survei-aktif" berjalan dengan survei menyala, tes lain dengan survei mati.
+        $survei = in_array('survei-aktif', $this->groups(), true) ? 'true' : 'false';
+        $_ENV['PIKAT_SURVEI'] = $_SERVER['PIKAT_SURVEI'] = $survei;
+        putenv("PIKAT_SURVEI={$survei}");
+
         $app = parent::createApplication();
 
         $database = $app['config']->get('database.connections.pgsql.database');

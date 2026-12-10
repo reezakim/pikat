@@ -29,6 +29,12 @@ window.pikatMisiDemo = function (konfigurasi) {
             this.centang = Array.from({ length: this.total }, (_, i) => selesai.includes(i));
             // Pertama kali peran ini dibuka di browser ini: laci terbuka sendiri, sekali.
             this.buka = tersimpan === null ? true : tersimpan.terbuka === true;
+
+            // Di halaman survei laci tidak terbuka sendiri: di HP laci menutupi pertanyaan.
+            if (document.querySelector('[data-survei], [data-survei-selesai]') !== null) {
+                this.buka = false;
+            }
+
             this.simpan();
         },
 
@@ -81,6 +87,12 @@ window.pikatMisiDemo = function (konfigurasi) {
                 this.buka = true;
             }
 
+            this.simpan();
+        },
+
+        /** Tautan survei menutup laci lebih dulu, supaya halaman survei terbuka tanpa laci di atasnya. */
+        keSurvei() {
+            this.buka = false;
             this.simpan();
         },
 

@@ -60,9 +60,9 @@
         </div>
 
         <div class="pikat-misi-selesai" x-show="semua" x-cloak role="status">
-            <p><strong>Semua misi selesai.</strong> Terima kasih sudah mencoba PIKAT. Ceritakan pengalamanmu lewat survei singkat.</p>
+            <p><strong>Semua misi selesai.</strong> Terima kasih sudah mencoba PIKAT. Ceritakan pengalamanmu lewat survei di dalam PIKAT.</p>
             @if ($survei)
-                <a class="pikat-misi-utama" href="{{ $survei }}" x-bind:href="tautan()" target="_blank" rel="noopener">Isi survei (1 menit)</a>
+                <a class="pikat-misi-utama" href="{{ $survei }}" x-bind:href="tautan()" x-on:click="keSurvei()">Isi survei</a>
             @endif
         </div>
 
@@ -85,7 +85,7 @@
         </ol>
 
         @if ($survei)
-            <a class="pikat-misi-sekunder" href="{{ $survei }}" x-bind:href="tautan()" target="_blank" rel="noopener">Sudah cukup mencoba? Isi survei</a>
+            <a class="pikat-misi-sekunder" href="{{ $survei }}" x-bind:href="tautan()" x-on:click="keSurvei()">Sudah cukup mencoba? Isi survei</a>
         @endif
     </section>
 </div>

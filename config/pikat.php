@@ -14,6 +14,18 @@ return [
     // Polling lonceng notifikasi di kedua panel. Lebih jarang karena berjalan di setiap halaman.
     'poll_lonceng_detik' => max(5, (int) env('PIKAT_POLL_LONCENG_DETIK', 30)),
 
+    // Survei evaluasi internal (P33). Bawaan menyala hanya di APP_ENV=demo. PIKAT_SURVEI=true menyalakannya di
+    // lingkungan lain (aman di production: hanya menyimpan masukan). Saat mati tidak ada rute, menu, atau tombol survei.
+    'survei' => [
+        // Kosong (PIKAT_SURVEI=) dianggap tidak diisi, jadi tetap mengikuti APP_ENV.
+        'aktif' => in_array(env('PIKAT_SURVEI'), [null, ''], true)
+            ? env('APP_ENV') === 'demo'
+            : filter_var(env('PIKAT_SURVEI'), FILTER_VALIDATE_BOOL),
+    ],
+
+    // Disimpan bersama setiap respons survei, supaya masukan bisa dikaitkan dengan versi yang dicoba.
+    'versi' => env('PIKAT_VERSI', 'v2'),
+
     'seed_passwords' => [
         'admin' => env('PIKAT_PASSWORD_ADMIN'),
         'toolman' => env('PIKAT_PASSWORD_TOOLMAN'),

@@ -81,7 +81,7 @@ Tanpa skrip: `cp .env.example .env`, isi `DB_PASSWORD` (`openssl rand -hex 24`) 
 
 Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang menghapus transaksi demo lalu memuat ulang aset, stok, dan transaksi contoh bertanda DATA DEMO. Aset, stok, dan transaksi nyata tidak disentuh. Sumbernya `docs/seed/demo_aset_dari_kir.csv` dan `docs/seed/demo_stok_dari_kir.csv`. Siswa demo sedang kena sanksi setelahnya, jadi cabut dulu sanksinya sebelum memperagakan pengajuan baru.
 
-**Misi demo.** Di `APP_ENV=demo`, siswa, Toolman, dan Kaprog melihat tombol "Misi demo" di kanan bawah: daftar langkah per peran dari [config/pikat-demo.php](config/pikat-demo.php), dengan centang yang disimpan di browser, lalu tautan survei (`PIKAT_DEMO_SURVEY_URL`). Admin tidak melihatnya, dan production tidak pernah memuatnya karena `docker-compose.prod.yml` mengunci `APP_ENV=production`.
+**Misi demo.** Di `APP_ENV=demo`, siswa, Toolman, dan Kaprog melihat tombol "Misi demo" di kanan bawah: daftar langkah per peran dari [config/pikat-demo.php](config/pikat-demo.php), dengan centang yang disimpan di browser, lalu tombol "Isi survei" yang membuka survei evaluasi di dalam PIKAT. Admin tidak melihatnya, dan production tidak pernah memuatnya karena `docker-compose.prod.yml` mengunci `APP_ENV=production`.
 
 **Demo lewat internet.** Jawab `y` di `bin/siapkan-env demo`, lalu isi domain dan token tunnel. Skrip mengganti bersama-sama `COMPOSE_FILE`, `APP_URL` (https), `APP_PORT=127.0.0.1:8082`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=*`, dan `CLOUDFLARE_TUNNEL_TOKEN`. Daftar yang sama ada sebagai komentar di akhir `.env.example`.
 
@@ -150,6 +150,19 @@ docker compose exec -T -u www-data app php artisan pikat:impor-stok - < stok.csv
 
 Satu galat membatalkan semuanya. Tiap `source_reference` hanya dikenakan sekali, jadi aman diulang. Di luar produksi, tambahkan `--izinkan-non-produksi`.
 
+### Survei evaluasi
+
+Menu **Survei** untuk siswa, Toolman, dan Kaprog (`/siswa/survei`, `/admin/survei`), hasilnya dibaca Admin di **Laporan > Masukan** (ringkasan, tabel, detail, ekspor CSV). Bawaan menyala hanya di `APP_ENV=demo`; `PIKAT_SURVEI=true` menyalakannya di tempat lain, `false` mematikannya. Saat mati tidak ada rute, menu, atau tombol survei. Pertanyaan ada di [app/Support/Survei/BankSurvei.php](app/Support/Survei/BankSurvei.php).
+
+Respons Tally lama dimasukkan dari ekspor CSV Tally dengan sumber "tally". Baris yang Submission ID-nya sudah ada dilewati, jadi aman diulang.
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:impor-survei-tally - --dry-run < tally.csv
+docker compose exec -T -u www-data app php artisan pikat:impor-survei-tally - < tally.csv
+```
+
+Kolom dicocokkan dengan judul pertanyaan. Kolom yang tidak dikenali disimpan apa adanya dan tampil di detail sebagai "Kolom Tally lain". Skor SUS hanya dihitung bila kesepuluh butir terisi.
+
 ### Cadangan dan pemulihan
 
 | | Linux | Windows |
@@ -175,7 +188,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:impor-survei-tally`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts`, `bin` | Konfigurasi container, cadangan, pemulihan, dan `bin/siapkan-env` |
 | `tests/Feature` | Tes Pest |

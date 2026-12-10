@@ -296,5 +296,5 @@ it('punya satu kelas notifikasi per jenis peristiwa', function () {
     $kelas = collect(glob(app_path('Notifications/*.php')))->map(fn (string $berkas) => 'App\\Notifications\\'.basename($berkas, '.php'))
         ->reject(fn (string $nama) => $nama === PemberitahuanPikat::class);
 
-    expect($kelas)->toHaveCount(12)->each(fn ($nama) => $nama->toExtend(PemberitahuanPikat::class));
+    expect($kelas)->toHaveCount(13)->each(fn ($nama) => $nama->toExtend(PemberitahuanPikat::class));
 });

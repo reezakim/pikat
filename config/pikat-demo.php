@@ -4,12 +4,9 @@
  * Panel "Misi demo": hanya tampil bila APP_ENV=demo, untuk siswa, toolman, dan kaprog (App\Filament\Support\MisiDemo).
  *
  * Teks dalam [kurung siku] tampil sebagai chip nama antarmuka. Isinya harus sama persis dengan label di layar.
- * Peserta sudah login, jadi tidak ada langkah login.
+ * Peserta sudah login, jadi tidak ada langkah login. Tombol "Isi survei" membuka survei internal (config pikat.survei).
  */
 return [
-    // Formulir survei, dibuka di tab baru dengan sumber, peran, dan jumlah misi yang selesai.
-    'survey_url' => env('PIKAT_DEMO_SURVEY_URL', 'https://tally.so/r/vXyqL8'),
-
     'misi' => [
         'siswa' => [
             'judul' => 'Misi Siswa',

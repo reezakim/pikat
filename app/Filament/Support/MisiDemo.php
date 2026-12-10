@@ -3,7 +3,10 @@
 namespace App\Filament\Support;
 
 use App\Enums\RoleName;
+use App\Filament\Survei\IsiSurveiPetugas;
+use App\Filament\Survei\IsiSurveiSiswa;
 use App\Models\User;
+use App\Support\Survei\GerbangSurvei;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
@@ -62,18 +65,19 @@ class MisiDemo
         };
     }
 
-    /** Alamat survei dengan sumber, peran, dan jumlah misi. Null bila alamatnya bukan http(s). */
+    /**
+     * Halaman survei internal di panel peran itu, membawa jumlah misi (P33). Null bila survei mati.
+     * Total misi dihitung ulang di server; di URL hanya pembawa untuk tampilan.
+     */
     public static function tautanSurvei(string $peran, int $selesai, int $total): ?string
     {
-        $dasar = trim((string) config('pikat-demo.survey_url'));
-
-        if (preg_match('~\Ahttps?://[^\s/?#]+~i', $dasar) !== 1) {
+        if (! GerbangSurvei::aktif()) {
             return null;
         }
 
-        $query = http_build_query(['sumber' => 'demo', 'peran' => $peran, 'misi_selesai' => $selesai, 'misi_total' => $total]);
+        $halaman = $peran === 'siswa' ? IsiSurveiSiswa::getUrl(panel: 'student') : IsiSurveiPetugas::getUrl(panel: 'admin');
 
-        return $dasar.(str_contains($dasar, '?') ? '&' : '?').$query;
+        return $halaman.'?'.http_build_query(['misi_selesai' => $selesai, 'misi_total' => $total]);
     }
 
     /** Teks langkah: di-escape dulu, lalu [kurung siku] menjadi chip nama antarmuka. */

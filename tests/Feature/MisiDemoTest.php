@@ -80,38 +80,32 @@ it('tidak memuat panel untuk akun yang diarsipkan', function () {
     expect(MisiDemo::peran())->toBeNull();
 });
 
-it('membuat tautan survei dengan sumber, peran, dan jumlah misi dari config', function (string $peran) {
+it('membuat tautan ke survei internal dengan jumlah misi dari config', function (string $peran, string $halaman) {
     ($this->lingkungan)('demo');
     [$role, $url] = HALAMAN_AWAL[$peran];
     $total = count(config("pikat-demo.misi.{$peran}.langkah"));
-    $survei = config('pikat-demo.survey_url')."?sumber=demo&peran={$peran}&misi_selesai=0&misi_total={$total}";
+    $survei = url($halaman)."?misi_selesai=0&misi_total={$total}";
 
     ($this->buka)($role, $url)
         ->assertSee('href="'.e($survei).'"', false)
-        ->assertSee('target="_blank" rel="noopener"', false)
+        ->assertDontSee('target="_blank"', false)
         ->assertSee('Sudah cukup mencoba? Isi survei')
-        ->assertSee('Isi survei (1 menit)')
         ->assertSee("dari {$total} misi selesai")
-        ->assertDontSee('tally.so/widgets', false);
-})->with(['siswa', 'toolman', 'kaprog']);
+        ->assertDontSee('tally.so', false);
+})->with([['siswa', '/siswa/survei'], ['toolman', '/admin/survei'], ['kaprog', '/admin/survei']])->group('survei-aktif');
 
-it('memakai alamat survei bawaan dan menyambung query yang sudah ada', function () {
-    expect(config('pikat-demo.survey_url'))->toBe('https://tally.so/r/vXyqL8')
-        ->and(MisiDemo::tautanSurvei('kaprog', 2, 4))->toBe('https://tally.so/r/vXyqL8?sumber=demo&peran=kaprog&misi_selesai=2&misi_total=4');
-
-    config(['pikat-demo.survey_url' => 'https://contoh.test/survei?kelas=xi']);
-    expect(MisiDemo::tautanSurvei('siswa', 0, 5))->toBe('https://contoh.test/survei?kelas=xi&sumber=demo&peran=siswa&misi_selesai=0&misi_total=5');
+it('tidak lagi memakai PIKAT_DEMO_SURVEY_URL', function () {
+    expect(config('pikat-demo'))->not->toHaveKey('survey_url')
+        ->and(file_get_contents(base_path('.env.example')))->not->toContain('PIKAT_DEMO_SURVEY_URL');
 });
 
-it('menyembunyikan tombol survei bila alamatnya bukan http atau https', function (string $alamat) {
+it('menyembunyikan tombol survei bila survei mati', function () {
     ($this->lingkungan)('demo');
-    config(['pikat-demo.survey_url' => $alamat]);
 
     ($this->buka)(RoleName::Student, '/siswa/katalog')
         ->assertSee(PENANDA_MISI, false)
-        ->assertDontSee('Isi survei')
-        ->assertDontSee('javascript:', false);
-})->with(['javascript:alert(1)', '', 'tally.so/r/vXyqL8']);
+        ->assertDontSee('Isi survei');
+});
 
 it('menampilkan teks dalam kurung siku sebagai chip dan meng-escape isi lainnya', function () {
     ($this->lingkungan)('demo');

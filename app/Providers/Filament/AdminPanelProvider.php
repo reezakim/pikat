@@ -2,6 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Survei\IsiSurveiPetugas;
+use App\Filament\Survei\Masukan;
+use App\Support\Survei\GerbangSurvei;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 
@@ -16,11 +19,14 @@ class AdminPanelProvider extends PikatPanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Operasional'),
                 NavigationGroup::make('Data'),
+                NavigationGroup::make('Laporan'),
                 NavigationGroup::make('Admin'),
                 NavigationGroup::make('Akun'),
             ])
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')
-            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets');
+            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')
+            // Survei evaluasi (P33): saat mati, halamannya tidak didaftarkan sama sekali (tanpa rute dan menu).
+            ->pages(GerbangSurvei::aktif() ? [IsiSurveiPetugas::class, Masukan::class] : []);
     }
 }

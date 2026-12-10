@@ -1,0 +1,157 @@
+/*
+ * Survei evaluasi (P33). Hanya dimuat dari resources/views/filament/survei/isi.blade.php, jadi tidak ikut bila
+ * survei mati. Warna, radius, dan ukuran mengikuti DESIGN.md dan variabel di pikat.css. Mobile-first, satu kolom.
+ */
+
+[x-cloak] { display: none !important; }
+
+.pikat-survei { max-width: 640px; margin: 0 auto; width: 100%; }
+
+.pikat-survei-kartu {
+    box-sizing: border-box;
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 16px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 1.5;
+}
+.pikat-survei-kartu > * + * { margin-top: 16px; }
+@media (min-width: 640px) { .pikat-survei-kartu { padding: 24px; } }
+
+.pikat-survei-judul { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.pikat-survei-judul:focus { outline: none; }
+
+/* Progres */
+.pikat-survei-progres { margin-bottom: 16px; }
+.pikat-survei-progres-teks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; color: var(--pk-text-2); }
+.pikat-survei-progres-teks > span:first-child { font-weight: 600; color: var(--pk-text); }
+.pikat-survei-bilah { height: 6px; margin-top: 8px; border-radius: 9999px; background: var(--pk-line); overflow: hidden; }
+.pikat-survei-bilah > span { display: block; height: 100%; background: var(--pk-primary); transition: width 150ms ease; }
+@media (prefers-reduced-motion: reduce) { .pikat-survei-bilah > span { transition: none; } }
+
+/* Pertanyaan */
+.pikat-survei-soal fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pikat-survei-tanya { display: block; font-size: 20px; font-weight: 600; line-height: 1.35; margin-bottom: 8px; padding: 0; }
+.pikat-survei-tanya:focus { outline: none; }
+.pikat-survei-opsional { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--pk-text-2); }
+.pikat-survei-bantuan { font-size: 14px; color: var(--pk-text-2); margin: 0 0 12px; }
+
+.pikat-survei-isian {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    font: 400 16px/1.5 var(--font-family);
+}
+textarea.pikat-survei-isian { resize: vertical; }
+.pikat-survei-isian:focus { border-color: var(--pk-primary); outline: 2px solid var(--pk-primary); outline-offset: 0; }
+.pikat-survei-isian[aria-invalid="true"] { border-color: var(--pk-bad); }
+
+/* Pilihan sebagai tombol besar; input asli tetap ada untuk keyboard dan pembaca layar. */
+.pikat-survei-pilihan { display: grid; gap: 8px; }
+.pikat-survei-opsi {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    cursor: pointer;
+}
+.pikat-survei-opsi input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--pk-primary); }
+/* Hover hanya untuk penunjuk yang bisa melayang; di HP efeknya menempel setelah diketuk. */
+@media (hover: hover) { .pikat-survei-opsi:hover { background: #EFF6FB; } }
+.pikat-survei-opsi:has(input:checked) { border-color: var(--pk-primary); background: #EFF6FB; box-shadow: inset 0 0 0 1px var(--pk-primary); }
+.pikat-survei-opsi:has(input:focus-visible) { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+.pikat-survei-lainnya { margin-top: 12px; }
+.pikat-survei-lainnya label { display: block; font-size: 14px; margin-bottom: 4px; }
+
+/* Skala bernomor */
+.pikat-survei-skala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pikat-survei-skala-nps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (min-width: 640px) { .pikat-survei-skala-nps { grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; } }
+.pikat-survei-angka { position: relative; display: block; cursor: pointer; }
+.pikat-survei-angka input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pikat-survei-angka span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    font-size: 18px;
+    font-weight: 600;
+}
+@media (hover: hover) { .pikat-survei-angka:hover span { background: #EFF6FB; } }
+.pikat-survei-angka input:checked + span { background: var(--pk-primary); border-color: var(--pk-primary); color: #FFFFFF; }
+.pikat-survei-angka input:focus-visible + span { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-survei-ujung { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--pk-text-2); }
+.pikat-survei-ujung span:last-child { text-align: right; }
+
+/* Galat */
+.pikat-survei-galat { margin-top: 8px; font-size: 14px; color: var(--pk-bad); }
+.pikat-survei-galat-umum { margin-bottom: 16px; padding: 12px; border-radius: 6px; background: #FEF2F2; color: var(--pk-bad); font-size: 14px; }
+
+/* Navigasi */
+.pikat-survei-navigasi { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; padding-top: 8px; }
+.pikat-survei-tombol {
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    font: 600 16px/1.2 var(--font-family);
+    cursor: pointer;
+}
+.pikat-survei-tombol:hover:not([disabled]) { background: #F1F5F9; }
+.pikat-survei-tombol:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-survei-tombol[disabled] { opacity: 0.5; cursor: not-allowed; }
+.pikat-survei-utama { border-color: var(--pk-primary); background: var(--pk-primary); color: #FFFFFF; }
+.pikat-survei-utama:hover:not([disabled]) { background: var(--pk-primary-hover); }
+form .pikat-survei-utama { width: 100%; }
+
+/* Honeypot */
+.pikat-survei-madu { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Halaman terima kasih */
+.pikat-survei-skor { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-page); }
+.pikat-survei-skor-angka { flex: none; font-size: 32px; font-weight: 600; color: var(--pk-primary); line-height: 1; }
+
+/* Halaman Masukan (Admin) */
+.pikat-masukan-ringkasan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 1024px) { .pikat-masukan-ringkasan { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .pikat-masukan-ringkasan { grid-template-columns: minmax(0, 1fr); } }
+.pikat-masukan-ubin { padding: 16px; background: var(--pk-surface); border: 1px solid var(--pk-line); border-radius: 8px; }
+.pikat-masukan-label { font-size: 14px; font-weight: 500; color: var(--pk-text-2); }
+.pikat-masukan-angka { margin-top: 4px; font-size: 32px; font-weight: 600; line-height: 1.2; color: var(--pk-text); }
+.pikat-masukan-ket { margin-top: 4px; font-size: 12px; color: var(--pk-text-2); }
+.pikat-masukan-manfaat { display: grid; gap: 8px; list-style: decimal; padding-left: 20px; font-size: 14px; }
+.pikat-masukan-manfaat li { padding: 4px 0; border-bottom: 1px solid var(--pk-line); }
+.pikat-masukan-manfaat li > span:first-child { display: block; }
+.pikat-masukan-nilai { font-weight: 600; }
+.pikat-masukan-nilai .pikat-masukan-ket { font-weight: 400; }
+
+.pikat-masukan-detail { display: grid; gap: 24px; font-size: 14px; line-height: 1.5; }
+.pikat-masukan-bagian { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.pikat-masukan-meta, .pikat-masukan-jawaban { display: grid; gap: 12px; }
+.pikat-masukan-meta dt, .pikat-masukan-jawaban dt { color: var(--pk-text-2); }
+.pikat-masukan-meta dd, .pikat-masukan-jawaban dd { color: var(--pk-text); font-weight: 500; }
+.pikat-masukan-paragraf { white-space: pre-line; font-weight: 400 !important; }
+.pikat-masukan-jawaban ul { list-style: disc; padding-left: 20px; }
+.pikat-masukan-kosong { color: var(--pk-text-2); font-weight: 400; font-style: italic; }

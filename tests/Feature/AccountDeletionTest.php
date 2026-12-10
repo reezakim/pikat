@@ -197,7 +197,7 @@ it('mendaftarkan setiap rujukan ke users sebagai menahan atau tidak menahan', fu
     expect([...$menahan, ...$tidak])->toEqualCanonicalizing($skema)->and(array_intersect($menahan, $tidak))->toBe([])
         // Yang menahan dijaga RESTRICT, yang tidak menahan tidak boleh menggagalkan penghapusan.
         ->and($kunciAsing->only($menahan)->unique()->values()->all())->toBe(['r'])
-        ->and($kunciAsing->only($tidak)->all())->toBe(['users.archived_by' => 'n']);
+        ->and($kunciAsing->only($tidak)->sortKeys()->all())->toBe(['survey_responses.user_id' => 'n', 'users.archived_by' => 'n']);
 });
 
 it('menolak menghapus diri sendiri', function () {

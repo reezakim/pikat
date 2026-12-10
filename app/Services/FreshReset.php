@@ -24,8 +24,11 @@ class FreshReset
 
     public const USERS = 'Akun selain Admin';
 
-    /** Baris Admin di users tidak disentuh, baris lainnya dihapus dengan DELETE. */
-    public const KEPT = ['migrations', 'roles', 'users'];
+    /**
+     * Baris Admin di users tidak disentuh, baris lainnya dihapus dengan DELETE.
+     * Masukan survei bukan data operasional: dipertahankan, user_id-nya menjadi null bila akunnya terhapus.
+     */
+    public const KEPT = ['migrations', 'roles', 'users', 'survey_responses'];
 
     /** @var array<string, list<string>> */
     public const DELETED = [

@@ -9,6 +9,7 @@ use App\Models\CatalogItem;
 use App\Models\User;
 use App\Notifications\BarangTerlambat;
 use App\Notifications\KerusakanDiteruskan;
+use App\Notifications\MasukanBaru;
 use App\Notifications\PemberitahuanPikat;
 use App\Notifications\PengajuanBaru;
 use App\Notifications\PengajuanDisetujui;
@@ -52,10 +53,11 @@ it('memberi setiap kelas notifikasi jenis suara yang benar', function (string $k
     'sanksi dijatuhkan' => [SanksiDijatuhkan::class, 'lembut'],
     'sanksi dicabut' => [SanksiDicabut::class, 'lembut'],
     'pesan baru' => [PesanBaru::class, 'lembut'],
+    'masukan baru' => [MasukanBaru::class, 'lembut'],
 ]);
 
 it('mencakup semua kelas notifikasi di daftar suara', function () {
-    expect(glob(app_path('Notifications/*.php')))->toHaveCount(13);
+    expect(glob(app_path('Notifications/*.php')))->toHaveCount(14);
 });
 
 it('menyimpan kunci suara di data notifikasi database', function () {
