@@ -150,7 +150,7 @@ class ImporSurveiTally
 
             $p = $perKunci[$kunci];
 
-            if ($p['jenis'] === 'skala' || $p['jenis'] === 'nps') {
+            if ($p['jenis'] === 'skala') {
                 if (preg_match('/\A\d{1,2}\z/', $nilai) === 1 && (int) $nilai >= $p['min'] && (int) $nilai <= $p['max']) {
                     $jawaban[$kunci] = (int) $nilai;
                 } else {
@@ -199,20 +199,17 @@ class ImporSurveiTally
             $sisa[BankSurvei::LAIN] = $lain;
         }
 
-        $turunan = Turunan::dari($jawaban);
-
         return [
             ...$dasar,
             'status' => 'baru',
             'peringatan' => $peringatan,
-            'sus_kosong' => array_values(array_filter(BankSurvei::SUS, fn (string $kunci): bool => ! isset($jawaban[$kunci]))),
             'data' => [
                 'sumber' => 'tally',
                 'peran_akun' => isset(SurveyResponse::PERAN[$peran]) ? $peran : null,
                 'user_id' => null,
                 'identitas' => (object) $identitas,
                 'jawaban' => (object) $sisa,
-                ...$turunan,
+                ...Turunan::dari($jawaban),
                 'misi_selesai' => $misi[0],
                 'misi_total' => $misi[1],
                 'versi_aplikasi' => null,

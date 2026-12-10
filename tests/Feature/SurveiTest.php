@@ -8,14 +8,13 @@ use App\Models\SurveyResponse;
 use App\Models\User;
 use App\Notifications\MasukanBaru;
 use App\Support\Survei\BankSurvei;
-use App\Support\Survei\Sus;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 pest()->group('survei-aktif');
 
-/** Jawaban lengkap yang sah untuk responden bersekolah. SUS: 85 (lihat tes skor). */
+/** Jawaban lengkap yang sah untuk responden bersekolah. */
 function jawabanSurvei(array $ubah = []): array
 {
     return array_merge([
@@ -25,20 +24,12 @@ function jawabanSurvei(array $ubah = []): array
         'jenjang' => 'SMK',
         'sekolah' => 'SMKN 1 Katapang',
         'kelas' => 'XI TKJ 1',
-        'pengalaman' => 'Pernah.',
-        'pencatatan' => ['Ditulis di buku atau kertas.', 'Lewat pesan WhatsApp'],
-        'masalah' => ['Lupa waktu pengembalian'],
-        'barang' => 'Kabel LAN',
         'perangkat' => 'HP',
         'hasil' => 'Berhasil coba sendiri',
         'bingung' => 'Tidak ada',
-        'sus1' => 4, 'sus2' => 2, 'sus3' => 5, 'sus4' => 1, 'sus5' => 4,
-        'sus6' => 2, 'sus7' => 5, 'sus8' => 1, 'sus9' => 4, 'sus10' => 2,
-        'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 4, 'manfaat4' => 3, 'manfaat5' => 5, 'manfaat6' => 4, 'manfaat7' => 5,
-        'nps' => 9,
-        'kelebihan' => "Status pinjaman jelas.\nBisa dari HP.",
-        'perbaikan' => 'Tidak ada',
-        'fitur' => '',
+        'kemudahan1' => 4, 'kemudahan2' => 2, 'kemudahan3' => 5, 'kemudahan4' => 1,
+        'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 4, 'manfaat4' => 3, 'manfaat5' => 5, 'manfaat6' => 4,
+        'kritik_saran' => "Status pinjaman jelas.\nTambah pengingat sebelum jatuh tempo.",
     ], $ubah);
 }
 
@@ -48,55 +39,55 @@ beforeEach(function () {
     $this->isi = fn (?User $akun = null, string $halaman = IsiSurveiSiswa::class) => Livewire::actingAs($akun ?? $this->siswa)->test($halaman);
 });
 
-describe('skor SUS', function () {
-    it('menghitung butir ganjil x-1, butir genap 5-x, jumlah x 2,5', function (array $nilai, ?float $skor) {
-        expect(Sus::skor($nilai))->toBe($skor);
-    })->with([
-        'contoh jawabanSurvei' => [[4, 2, 5, 1, 4, 2, 5, 1, 4, 2], 85.0],
-        'semua netral' => [[3, 3, 3, 3, 3, 3, 3, 3, 3, 3], 50.0],
-        'terbaik' => [[5, 1, 5, 1, 5, 1, 5, 1, 5, 1], 100.0],
-        'terburuk' => [[1, 5, 1, 5, 1, 5, 1, 5, 1, 5], 0.0],
-        'semua 4' => [[4, 4, 4, 4, 4, 4, 4, 4, 4, 4], 50.0],
-        'campuran' => [[4, 1, 4, 2, 3, 2, 4, 2, 3, 3], 70.0],
-        'butir kurang' => [[4, 2, 5, 1, 4, 2, 5], null],
-        'butir kosong' => [[4, 2, 5, 1, 4, 2, 5, null, 4, 2], null],
-        'di luar skala' => [[6, 2, 5, 1, 4, 2, 5, 1, 4, 2], null],
-    ]);
+it('memuat pertanyaan yang dipangkas pemilik: tanpa pengalaman meminjam, SUS lengkap, NPS, dan cek perhatian', function () {
+    $pertanyaan = collect(BankSurvei::pertanyaan());
+    $judul = $pertanyaan->pluck('judul')->implode(' ');
 
-    it('memberi predikat terhadap patokan 68', function (float $skor, string $predikat) {
-        expect(Sus::predikat($skor))->toBe($predikat);
-    })->with([[68.1, 'Di atas rata-rata'], [70.0, 'Di atas rata-rata'], [68.0, 'Tepat rata-rata'], [67.5, 'Di bawah rata-rata']]);
+    expect($pertanyaan->where('bagian', 4)->pluck('kunci')->all())->toBe(BankSurvei::KEMUDAHAN)
+        ->and($pertanyaan->where('bagian', 5)->pluck('kunci')->all())->toBe(BankSurvei::MANFAAT)
+        ->and($pertanyaan->where('negatif', true)->pluck('kunci')->all())->toBe(['kemudahan2', 'kemudahan4'])
+        ->and($pertanyaan->where('bagian', 6)->pluck('kunci')->all())->toBe(['kritik_saran'])
+        ->and($pertanyaan->last())->toMatchArray(['kunci' => 'kritik_saran', 'jenis' => 'paragraf', 'wajib' => true])
+        ->and($pertanyaan->pluck('jenis')->unique()->sort()->values()->all())->toBe(['paragraf', 'pilihan', 'skala', 'teks'])
+        ->and(array_values(BankSurvei::BAGIAN))->not->toContain('Pengalaman meminjam');
 
-    it('memuat 10 butir SUS dalam urutan baku dan butir Tally apa adanya', function () {
-        $judul = array_column(BankSurvei::pertanyaan(), 'judul', 'kunci');
-
-        expect(array_map(fn (string $kunci): string => $judul[$kunci], BankSurvei::SUS))->toHaveCount(10)
-            ->and($judul['sus2'])->toBe('Saya merasa aplikasi ini terlalu rumit.')
-            ->and($judul['sus10'])->toBe('Saya perlu mempelajari banyak hal sebelum dapat menggunakan aplikasi ini.')
-            ->and(collect(BankSurvei::pertanyaan())->pluck('judul')->implode(' '))->not->toContain('RJ45');
-    });
+    foreach ([
+        'RJ45',
+        'Saya rasa saya akan sering menggunakan aplikasi ini.',
+        'Saya merasa aplikasi ini terlalu rumit.',
+        'ketidakkonsistenan',
+        'sangat merepotkan',
+        'sangat percaya diri',
+        'cepat belajar',
+        'Pengelompokan barang',
+        'merekomendasikan',
+        'meminjam barang',
+    ] as $dihapus) {
+        expect($judul)->not->toContain($dihapus);
+    }
 });
 
 it('menyimpan respons lengkap dengan kolom turunan yang dihitung server', function () {
     $this->app['env'] = 'demo';
 
     ($this->isi)()->call('kirim', jawabanSurvei(), '')->assertReturned(['ok' => true])
-        ->assertSet('terkirim', true)->assertSet('skor', 85.0)
+        ->assertSet('terkirim', true)
         ->assertSee('Terima kasih, jawaban Anda sudah tersimpan')
-        ->assertSee('85')
-        ->assertSee('Di atas rata-rata')
+        ->assertSee('Masukan Anda membantu kami memperbaiki PIKAT.')
+        ->assertDontSee('Skor SUS')
         ->assertSee('Keluar dan coba peran lain')
         ->assertSee('Toolman atau Kaprog');
 
     $respons = SurveyResponse::sole();
-    expect($respons->only(['sumber', 'peran_akun', 'user_id', 'skor_sus', 'nps', 'perangkat', 'hasil_uji', 'versi_aplikasi']))->toBe([
-        'sumber' => 'demo', 'peran_akun' => 'siswa', 'user_id' => $this->siswa->id, 'skor_sus' => 85.0, 'nps' => 9,
+    expect($respons->only(['sumber', 'peran_akun', 'user_id', 'perangkat', 'hasil_uji', 'versi_aplikasi']))->toBe([
+        'sumber' => 'demo', 'peran_akun' => 'siswa', 'user_id' => $this->siswa->id,
         'perangkat' => 'hp', 'hasil_uji' => 'sendiri', 'versi_aplikasi' => config('pikat.versi'),
     ])
         ->and($respons->identitas)->toEqual(['nama' => 'Rina', 'aktivitas' => 'Sekolah', 'jenjang' => 'SMK', 'sekolah' => 'SMKN 1 Katapang', 'kelas' => 'XI TKJ 1'])
-        ->and($respons->jawaban)->not->toHaveKeys(['persetujuan', 'nama', 'fitur', 'kampus'])
-        ->and($respons->jawaban['pencatatan'])->toBe(['Ditulis di buku atau kertas.', 'Lewat pesan WhatsApp'])
-        ->and($respons->jawaban['kelebihan'])->toBe("Status pinjaman jelas.\nBisa dari HP.");
+        ->and($respons->jawaban)->not->toHaveKeys(['persetujuan', 'nama', 'kampus'])
+        ->and($respons->jawaban['kemudahan2'])->toBe(2)
+        ->and($respons->jawaban['kritik_saran'])->toBe("Status pinjaman jelas.\nTambah pengingat sebelum jatuh tempo.")
+        ->and(DB::getSchemaBuilder()->getColumnListing('survey_responses'))->not->toContain('skor_sus')->not->toContain('nps');
 });
 
 it('mengisi akun yang dipakai dari peran login, bukan dari jawaban', function (RoleName $role, string $peran) {
@@ -126,7 +117,7 @@ it('memberi tahu Admin setiap ada respons baru', function () {
     $notifikasi = DatabaseNotification::query()->where('type', MasukanBaru::class)->get();
     expect($notifikasi->pluck('notifiable_id')->sort()->values()->all())->toBe([$this->admin->id, $adminLain->id])
         ->and($notifikasi->first()->data['title'])->toBe('Masukan baru')
-        ->and($notifikasi->first()->data['body'])->toBe('Survei evaluasi diisi dari akun Siswa, skor SUS 85.')
+        ->and($notifikasi->first()->data['body'])->toBe('Survei evaluasi diisi dari akun Siswa, hasil uji coba: berhasil sendiri.')
         ->and($notifikasi->first()->data['body'])->not->toContain('Rina')
         ->and(json_encode($notifikasi->first()->data['actions']))->toContain('tableAction=lihat')
         ->and($toolman->notifications()->count())->toBe(0);
@@ -142,13 +133,14 @@ describe('validasi', function () {
     })->with([
         ['aktivitas', null, 'Pilih salah satu jawaban.'],
         ['sekolah', '   ', 'Pertanyaan ini wajib dijawab.'],
-        ['pencatatan', [], 'Pilih minimal satu jawaban.'],
         ['hasil', 'Berhasil sekali', 'Pilih salah satu jawaban yang tersedia.'],
-        ['sus3', null, 'Pilih salah satu jawaban.'],
-        ['sus3', 6, 'Pilih salah satu angka.'],
-        ['nps', 11, 'Pilih salah satu angka.'],
-        ['kelebihan', '', 'Pertanyaan ini wajib dijawab.'],
-        ['masalah', ['Barang dicuri'], 'Pilih salah satu jawaban yang tersedia.'],
+        ['perangkat', 'Tablet', 'Pilih salah satu jawaban yang tersedia.'],
+        ['kemudahan3', null, 'Pilih salah satu jawaban.'],
+        ['kemudahan3', 6, 'Pilih salah satu angka.'],
+        ['manfaat6', 0, 'Pilih salah satu angka.'],
+        ['kritik_saran', '', 'Pertanyaan ini wajib dijawab.'],
+        ['kritik_saran', '   ', 'Pertanyaan ini wajib dijawab.'],
+        ['kritik_saran', str_repeat('a', 2001), 'Jawaban terlalu panjang (paling banyak 2000 karakter).'],
         ['kelas', str_repeat('a', 151), 'Jawaban terlalu panjang (paling banyak 150 karakter).'],
     ]);
 
@@ -171,28 +163,22 @@ describe('validasi', function () {
     });
 
     it('mewajibkan isian Lainnya dan langkah yang membingungkan bila dipilih', function () {
-        ($this->isi)()->call('kirim', jawabanSurvei(['jenjang' => 'Lainnya', 'bingung' => 'Ada', 'perbaikan' => 'Ya, ada']), '')
-            ->assertReturned(fn (array $hasil): bool => array_keys($hasil['galat']) === ['jenjang', 'bingung_langkah', 'perbaikan_saran']
+        ($this->isi)()->call('kirim', jawabanSurvei(['jenjang' => 'Lainnya', 'bingung' => 'Ada']), '')
+            ->assertReturned(fn (array $hasil): bool => array_keys($hasil['galat']) === ['jenjang', 'bingung_langkah']
                 && $hasil['galat']['jenjang'] === 'Tuliskan jawaban lainnya.');
     });
 
-    it('membuang pertanyaan pengalaman bila belum pernah meminjam', function () {
-        ($this->isi)()->call('kirim', jawabanSurvei(['pengalaman' => 'Belum pernah.']), '')->assertReturned(['ok' => true]);
-
-        expect(SurveyResponse::sole()->jawaban)->not->toHaveKeys(['pencatatan', 'masalah', 'barang']);
-    });
-
     it('menerima angka skala dari browser sebagai teks', function () {
-        ($this->isi)()->call('kirim', jawabanSurvei(['sus1' => '4', 'nps' => '0']), '')->assertReturned(['ok' => true]);
+        ($this->isi)()->call('kirim', jawabanSurvei(['kemudahan1' => '4', 'manfaat1' => '1']), '')->assertReturned(['ok' => true]);
 
-        expect(SurveyResponse::sole()->jawaban['sus1'])->toBe(4)->and(SurveyResponse::sole()->nps)->toBe(0);
+        expect(SurveyResponse::sole()->jawaban['kemudahan1'])->toBe(4)->and(SurveyResponse::sole()->jawaban['manfaat1'])->toBe(1);
     });
 
-    it('membuang kunci yang tidak dikenal', function () {
-        ($this->isi)()->call('kirim', jawabanSurvei(['skor_sus' => 100, 'ip' => '1.2.3.4']), '')->assertReturned(['ok' => true]);
+    it('membuang kunci yang tidak dikenal, termasuk pertanyaan yang sudah dihapus', function () {
+        $dihapus = ['skor_sus' => 100, 'ip' => '1.2.3.4', 'sus1' => 5, 'nps' => 10, 'pengalaman' => 'Pernah.', 'kelebihan' => 'x', 'fitur' => 'y'];
+        ($this->isi)()->call('kirim', jawabanSurvei($dihapus), '')->assertReturned(['ok' => true]);
 
-        expect(SurveyResponse::sole()->skor_sus)->toBe(85.0)
-            ->and(SurveyResponse::sole()->jawaban)->not->toHaveKeys(['skor_sus', 'ip']);
+        expect(SurveyResponse::sole()->jawaban)->not->toHaveKeys(array_keys($dihapus));
     });
 });
 
@@ -226,7 +212,7 @@ describe('perlindungan', function () {
         $halaman = ($this->isi)();
 
         foreach (range(1, IsiSurveiSiswa::BATAS_KIRIM) as $_) {
-            $halaman->call('kirim', jawabanSurvei(['nps' => null]), '');
+            $halaman->call('kirim', jawabanSurvei(['kritik_saran' => null]), '');
         }
 
         $halaman->call('kirim', jawabanSurvei(), '')->assertReturned(fn (array $hasil): bool => str_contains($hasil['galat']['_'], 'Terlalu sering'));

@@ -36,9 +36,6 @@ trait MengisiSurvei
     #[Locked]
     public bool $terkirim = false;
 
-    #[Locked]
-    public ?float $skor = null;
-
     public static function canAccess(): bool
     {
         $user = auth()->user();
@@ -64,7 +61,6 @@ trait MengisiSurvei
 
         if ($id !== null) {
             $this->terkirim = true;
-            $this->skor = SurveyResponse::query()->whereKey($id)->value('skor_sus');
         }
     }
 
@@ -129,7 +125,6 @@ trait MengisiSurvei
 
         session()->put(self::SESI, $respons->id);
         $this->terkirim = true;
-        $this->skor = $respons->skor_sus;
 
         return ['ok' => true];
     }

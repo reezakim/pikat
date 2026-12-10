@@ -2,20 +2,16 @@
 
 namespace App\Support\Survei;
 
-/** Kolom tabel yang diturunkan dari jawaban: skor SUS, NPS, perangkat, dan hasil uji coba. */
+/** Kolom tabel yang diturunkan dari jawaban: perangkat dan hasil uji coba. */
 final class Turunan
 {
     /**
      * @param  array<string, mixed>  $jawaban
-     * @return array{skor_sus: ?float, nps: ?int, perangkat: ?string, hasil_uji: ?string}
+     * @return array{perangkat: ?string, hasil_uji: ?string}
      */
     public static function dari(array $jawaban): array
     {
-        $nps = $jawaban['nps'] ?? null;
-
         return [
-            'skor_sus' => Sus::skor(array_map(fn (string $kunci): mixed => $jawaban[$kunci] ?? null, BankSurvei::SUS)),
-            'nps' => is_int($nps) && $nps >= 0 && $nps <= 10 ? $nps : null,
             'perangkat' => BankSurvei::PERANGKAT[$jawaban['perangkat'] ?? ''] ?? null,
             'hasil_uji' => BankSurvei::HASIL[$jawaban['hasil'] ?? ''] ?? null,
         ];

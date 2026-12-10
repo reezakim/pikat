@@ -25,7 +25,7 @@ class SurveyResponse extends Model
     public const HASIL = ['sendiri' => 'Berhasil sendiri', 'bantuan' => 'Dengan bantuan', 'gagal' => 'Tidak berhasil'];
 
     protected $fillable = [
-        'sumber', 'peran_akun', 'user_id', 'identitas', 'jawaban', 'skor_sus', 'nps', 'perangkat', 'hasil_uji',
+        'sumber', 'peran_akun', 'user_id', 'identitas', 'jawaban', 'perangkat', 'hasil_uji',
         'misi_selesai', 'misi_total', 'versi_aplikasi', 'tally_submission_id', 'created_at',
     ];
 
@@ -34,8 +34,6 @@ class SurveyResponse extends Model
         return [
             'identitas' => 'array',
             'jawaban' => 'array',
-            'skor_sus' => 'float',
-            'nps' => 'integer',
             'misi_selesai' => 'integer',
             'misi_total' => 'integer',
             'created_at' => 'datetime',

@@ -82,8 +82,6 @@ textarea.pikat-survei-isian { resize: vertical; }
 
 /* Skala bernomor */
 .pikat-survei-skala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.pikat-survei-skala-nps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-@media (min-width: 640px) { .pikat-survei-skala-nps { grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; } }
 .pikat-survei-angka { position: relative; display: block; cursor: pointer; }
 .pikat-survei-angka input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pikat-survei-angka span {
@@ -129,13 +127,9 @@ form .pikat-survei-utama { width: 100%; }
 /* Honeypot */
 .pikat-survei-madu { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
-/* Halaman terima kasih */
-.pikat-survei-skor { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-page); }
-.pikat-survei-skor-angka { flex: none; font-size: 32px; font-weight: 600; color: var(--pk-primary); line-height: 1; }
 
 /* Halaman Masukan (Admin) */
 .pikat-masukan-ringkasan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 1024px) { .pikat-masukan-ringkasan { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 400px) { .pikat-masukan-ringkasan { grid-template-columns: minmax(0, 1fr); } }
 .pikat-masukan-ubin { padding: 16px; background: var(--pk-surface); border: 1px solid var(--pk-line); border-radius: 8px; }
 .pikat-masukan-label { font-size: 14px; font-weight: 500; color: var(--pk-text-2); }

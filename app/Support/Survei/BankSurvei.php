@@ -9,7 +9,10 @@ namespace App\Support\Survei;
  * "kolom" adalah judul kolom di ekspor Tally (bila berbeda dari judul yang tampil), "alias" judul lama yang juga
  * dikenali saat impor. Jangan mengubah teks pilihan: nilai yang tersimpan adalah teks pilihan itu sendiri.
  *
- * Jenis: pilihan (satu), banyak (centang), teks (satu baris), paragraf, skala (1 sampai 5), nps (0 sampai 10).
+ * Jenis: pilihan (satu), banyak (centang), teks (satu baris), paragraf, skala (1 sampai 5).
+ *
+ * Dipangkas atas permintaan pemilik (10 Des 2026): pengalaman meminjam, enam butir SUS, NPS, dan pertanyaan terbuka
+ * dihapus. Empat butir kemudahan yang tersisa bukan lagi SUS, jadi tidak ada skor SUS; tiap butir dirata-rata.
  * "bila" [kunci, nilai]: pertanyaan hanya tampil (dan hanya dinilai) bila jawaban kunci itu sama dengan nilai.
  * "lainnya": pilihan yang membuka isian teks, disimpan di kunci {kunci}_lainnya.
  */
@@ -30,21 +33,19 @@ final class BankSurvei
     public const BAGIAN = [
         1 => 'Persetujuan',
         2 => 'Identitas',
-        3 => 'Pengalaman meminjam',
-        4 => 'Uji coba',
-        5 => 'Kemudahan penggunaan',
-        6 => 'Kebermanfaatan',
-        7 => 'Kritik dan saran',
+        3 => 'Uji coba',
+        4 => 'Kemudahan penggunaan',
+        5 => 'Kebermanfaatan',
+        6 => 'Kritik dan saran',
     ];
 
     public const SKALA_KIRI = 'Sangat tidak setuju';
 
     public const SKALA_KANAN = 'Sangat setuju';
 
-    /** Kunci butir SUS dalam urutan baku 1 sampai 10. */
-    public const SUS = ['sus1', 'sus2', 'sus3', 'sus4', 'sus5', 'sus6', 'sus7', 'sus8', 'sus9', 'sus10'];
+    public const KEMUDAHAN = ['kemudahan1', 'kemudahan2', 'kemudahan3', 'kemudahan4'];
 
-    public const MANFAAT = ['manfaat1', 'manfaat2', 'manfaat3', 'manfaat4', 'manfaat5', 'manfaat6', 'manfaat7'];
+    public const MANFAAT = ['manfaat1', 'manfaat2', 'manfaat3', 'manfaat4', 'manfaat5', 'manfaat6'];
 
     /** Jawaban pilihan yang disalin ke kolom tabel. */
     public const PERANGKAT = ['HP' => 'hp', 'Laptop / Komputer' => 'laptop', 'Keduanya' => 'keduanya'];
@@ -57,7 +58,7 @@ final class BankSurvei
     /**
      * Semua pertanyaan dalam urutan tampil, dengan kunci bawaan terisi.
      *
-     * @return list<array{kunci: string, bagian: int, judul: string, jenis: string, opsi: list<string>, wajib: bool, bila: ?array{0: string, 1: string}, kolom: string, alias: list<string>, bantuan: ?string, placeholder: ?string, lainnya: ?string, min: int, max: int, kiri: ?string, kanan: ?string}>
+     * @return list<array{kunci: string, bagian: int, judul: string, jenis: string, opsi: list<string>, wajib: bool, bila: ?array{0: string, 1: string}, kolom: string, alias: list<string>, bantuan: ?string, placeholder: ?string, lainnya: ?string, min: int, max: int, kiri: ?string, kanan: ?string, negatif: bool}>
      */
     public static function pertanyaan(): array
     {
@@ -70,10 +71,12 @@ final class BankSurvei
             'bantuan' => null,
             'placeholder' => null,
             'lainnya' => null,
-            'min' => $p['jenis'] === 'nps' ? 0 : 1,
-            'max' => $p['jenis'] === 'nps' ? 10 : 5,
+            'min' => 1,
+            'max' => 5,
             'kiri' => $p['jenis'] === 'skala' ? self::SKALA_KIRI : null,
             'kanan' => $p['jenis'] === 'skala' ? self::SKALA_KANAN : null,
+            // Pernyataan negatif: makin rendah makin baik. Ditandai di ringkasan supaya rata-ratanya tidak salah baca.
+            'negatif' => false,
         ], self::definisi());
     }
 
@@ -106,25 +109,17 @@ final class BankSurvei
     /** @return list<array<string, mixed>> */
     private static function definisi(): array
     {
-        $sus = [
-            // Butir 1, 8, dan 9 tidak ada di formulir Tally: terjemahan butir SUS baku, gaya kalimat sama.
-            'Saya rasa saya akan sering menggunakan aplikasi ini.',
-            'Saya merasa aplikasi ini terlalu rumit.',
-            'Saya merasa aplikasi ini mudah digunakan.',
-            'Saya rasa saya membutuhkan bantuan orang teknis untuk dapat menggunakan aplikasi ini.',
-            'Saya merasa fitur-fitur dalam aplikasi ini terintegrasi dengan baik.',
-            'Saya merasa ada terlalu banyak ketidakkonsistenan dalam aplikasi ini.',
-            'Saya rasa kebanyakan orang akan cepat belajar menggunakan aplikasi ini.',
-            'Saya merasa aplikasi ini sangat merepotkan untuk digunakan.',
-            'Saya merasa sangat percaya diri menggunakan aplikasi ini.',
-            'Saya perlu mempelajari banyak hal sebelum dapat menggunakan aplikasi ini.',
+        $kemudahan = [
+            ['Saya merasa aplikasi ini mudah digunakan.', false],
+            ['Saya rasa saya membutuhkan bantuan orang teknis untuk dapat menggunakan aplikasi ini.', true],
+            ['Saya merasa fitur-fitur dalam aplikasi ini terintegrasi dengan baik.', false],
+            ['Saya perlu mempelajari banyak hal sebelum dapat menggunakan aplikasi ini.', true],
         ];
 
         $manfaat = [
             ['Informasi ketersediaan barang membantu saya sebelum mengajukan peminjaman.', 'Informasi ketersediaan barang membantu saya sebelum mengajukan peminjaman'],
             ['Status dan riwayat peminjaman ditampilkan dengan jelas.'],
             ['Aturan waktu kembali, tambah waktu, dan sanksi mudah dipahami.'],
-            ['Pengelompokan barang (kategori, tipe, pabrikan, model) memudahkan saya mencari barang.'],
             ['Tampilan aplikasi nyaman digunakan di HP.'],
             ['Aplikasi ini lebih baik daripada cara pencatatan peminjaman yang saya alami sekarang.'],
             ['Saya bersedia menggunakan PIKAT bila diterapkan di sekolah.'],
@@ -157,78 +152,37 @@ final class BankSurvei
             ],
 
             [
-                'kunci' => 'pengalaman', 'bagian' => 3, 'jenis' => 'pilihan',
-                'judul' => 'Apakah Anda memiliki pengalaman meminjam peralatan atau fasilitas?',
-                'bantuan' => 'Di lingkungan pendidikan maupun di luar lingkungan pendidikan.',
-                'opsi' => ['Pernah.', 'Belum pernah.'],
-            ],
-            [
-                'kunci' => 'pencatatan', 'bagian' => 3, 'jenis' => 'banyak',
-                'judul' => 'Bagaimana peminjaman itu biasanya dicatat?', 'kolom' => 'Bagaimana peminjaman itu biasanya dicatat',
-                'bantuan' => 'Boleh pilih lebih dari satu.',
-                'opsi' => ['Ditulis di buku atau kertas.', 'Lewat pesan WhatsApp', 'Lewat spreadsheet', 'Lewat Aplikasi khusus', 'Tidak dicatat'],
-                'bila' => ['pengalaman', 'Pernah.'],
-            ],
-            [
-                'kunci' => 'masalah', 'bagian' => 3, 'jenis' => 'banyak',
-                'judul' => 'Masalah apa yang pernah Anda alami saat meminjam alat?', 'bantuan' => 'Boleh pilih lebih dari satu.',
-                'opsi' => [
-                    'Tidak tahu apakah barang tersedia', 'Harus menunggu atau antre lama', 'Lupa waktu pengembalian',
-                    'Barang rusak tetapi tidak jelas siapa yang terakhir memakai', 'Barang hilang atau tidak tercatat', 'Tidak ada masalah',
-                ],
-                'bila' => ['pengalaman', 'Pernah.'],
-            ],
-            [
-                // Tidak ada di formulir Tally yang tayang: periksa judul kolomnya di ekspor Tally.
-                'kunci' => 'barang', 'bagian' => 3, 'jenis' => 'teks', 'wajib' => false,
-                'judul' => 'Barang apa saja yang pernah Anda pinjam?', 'placeholder' => 'Contoh: laptop, kabel LAN, crimping tool',
-                'bila' => ['pengalaman', 'Pernah.'],
-            ],
-
-            [
-                'kunci' => 'perangkat', 'bagian' => 4, 'jenis' => 'pilihan', 'judul' => 'Perangkat yang Anda pakai untuk mencoba PIKAT',
+                'kunci' => 'perangkat', 'bagian' => 3, 'jenis' => 'pilihan', 'judul' => 'Perangkat yang Anda pakai untuk mencoba PIKAT',
                 'opsi' => array_keys(self::PERANGKAT),
             ],
             [
-                'kunci' => 'hasil', 'bagian' => 4, 'jenis' => 'pilihan',
+                'kunci' => 'hasil', 'bagian' => 3, 'jenis' => 'pilihan',
                 'judul' => 'Bagaimana hasil uji coba Anda?', 'kolom' => 'Untuk uji coba aplikasi, pilih hasil yang paling sesuai dengan pengalaman Anda.',
                 'bantuan' => 'Pilih hasil yang paling sesuai dengan pengalaman Anda.',
                 'opsi' => array_keys(self::HASIL),
             ],
             [
-                'kunci' => 'bingung', 'bagian' => 4, 'jenis' => 'pilihan', 'judul' => 'Apakah ada langkah yang membingungkan?',
+                'kunci' => 'bingung', 'bagian' => 3, 'jenis' => 'pilihan', 'judul' => 'Apakah ada langkah yang membingungkan?',
                 'kolom' => 'Apakah ada langkah yang membingungkan', 'opsi' => ['Ada', 'Tidak ada'],
             ],
             [
-                'kunci' => 'bingung_langkah', 'bagian' => 4, 'jenis' => 'paragraf', 'judul' => 'Langkah mana yang membingungkan?',
+                'kunci' => 'bingung_langkah', 'bagian' => 3, 'jenis' => 'paragraf', 'judul' => 'Langkah mana yang membingungkan?',
                 'kolom' => 'Langkah Mana yang membingungkan', 'placeholder' => 'Contoh: saya tidak menemukan tombol tambah waktu di halaman pinjaman.',
                 'bila' => ['bingung', 'Ada'],
             ],
 
             ...array_map(fn (int $i): array => [
-                'kunci' => self::SUS[$i], 'bagian' => 5, 'jenis' => 'skala', 'judul' => $sus[$i],
-            ], array_keys($sus)),
+                'kunci' => self::KEMUDAHAN[$i], 'bagian' => 4, 'jenis' => 'skala', 'judul' => $kemudahan[$i][0], 'negatif' => $kemudahan[$i][1],
+            ], array_keys($kemudahan)),
 
             ...array_map(fn (int $i): array => [
-                'kunci' => self::MANFAAT[$i], 'bagian' => 6, 'jenis' => 'skala', 'judul' => $manfaat[$i][0], 'kolom' => $manfaat[$i][1] ?? $manfaat[$i][0],
+                'kunci' => self::MANFAAT[$i], 'bagian' => 5, 'jenis' => 'skala', 'judul' => $manfaat[$i][0], 'kolom' => $manfaat[$i][1] ?? $manfaat[$i][0],
             ], array_keys($manfaat)),
 
             [
-                'kunci' => 'nps', 'bagian' => 7, 'jenis' => 'nps', 'judul' => 'Seberapa besar kemungkinan Anda merekomendasikan PIKAT ke sekolah lain?',
-                'kiri' => 'Sangat tidak mungkin', 'kanan' => 'Sangat mungkin',
-            ],
-            ['kunci' => 'kelebihan', 'bagian' => 7, 'jenis' => 'paragraf', 'judul' => 'Menurut Anda, apa kelebihan utama PIKAT?'],
-            [
-                'kunci' => 'perbaikan', 'bagian' => 7, 'jenis' => 'pilihan', 'judul' => 'Apakah ada bagian yang membingungkan atau perlu diperbaiki?',
-                'opsi' => ['Ya, ada', 'Tidak ada'],
-            ],
-            [
-                'kunci' => 'perbaikan_saran', 'bagian' => 7, 'jenis' => 'paragraf', 'judul' => 'Bagian mana, dan apa saran perbaikannya?',
-                'bila' => ['perbaikan', 'Ya, ada'],
-            ],
-            [
-                'kunci' => 'fitur', 'bagian' => 7, 'jenis' => 'paragraf', 'wajib' => false, 'judul' => 'Apakah ada fitur yang ingin Anda tambahkan?',
-                'kolom' => 'Apakah ada Fitur yang ingin Anda tambahkan?',
+                'kunci' => 'kritik_saran', 'bagian' => 6, 'jenis' => 'paragraf', 'judul' => 'Kritik dan saran untuk PIKAT',
+                'bantuan' => 'Tulis apa saja: yang sudah baik, yang membingungkan atau perlu diperbaiki, dan fitur yang Anda inginkan.',
+                'kolom' => 'Kritik dan saran',
             ],
         ];
     }

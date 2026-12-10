@@ -6,7 +6,6 @@ use App\Console\Concerns\MasukanCsv;
 use App\Exceptions\WorkflowException;
 use App\Services\ImporSurveiTally as Layanan;
 use App\Support\Survei\BankSurvei;
-use App\Support\Survei\Sus;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
 
@@ -67,7 +66,7 @@ class ImporSurveiTally extends Command
 
         foreach ($rencana['baris'] as $baris) {
             $this->note("Baris {$baris['line']}: ".match ($baris['status']) {
-                'baru' => "baru | {$baris['sid']} | ".$this->sus($baris),
+                'baru' => "baru | {$baris['sid']}",
                 'ada' => "sudah diimpor | {$baris['sid']} (dilewati)",
                 'ganda' => "ganda | {$baris['sid']} | {$baris['alasan']} (dilewati)",
                 default => "GALAT | {$baris['sid']} | {$baris['alasan']}",
@@ -81,17 +80,5 @@ class ImporSurveiTally extends Command
         $hitung = array_count_values(array_column($rencana['baris'], 'status'));
         $this->note('Ringkasan: '.($hitung['baru'] ?? 0).' baru, '.($hitung['ada'] ?? 0).' sudah diimpor, '
             .($hitung['ganda'] ?? 0).' ganda, '.($hitung['galat'] ?? 0).' galat.');
-    }
-
-    /** @param  array<string, mixed>  $baris */
-    private function sus(array $baris): string
-    {
-        if ($baris['data']['skor_sus'] !== null) {
-            return 'SUS '.Sus::tampil($baris['data']['skor_sus']);
-        }
-
-        $butir = array_map(fn (string $kunci): string => substr($kunci, 3), $baris['sus_kosong']);
-
-        return $butir === [] ? 'SUS tidak dihitung' : 'SUS tidak lengkap (butir '.implode(', ', $butir).' kosong)';
     }
 }

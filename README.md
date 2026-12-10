@@ -161,7 +161,7 @@ docker compose exec -T -u www-data app php artisan pikat:impor-survei-tally - --
 docker compose exec -T -u www-data app php artisan pikat:impor-survei-tally - < tally.csv
 ```
 
-Kolom dicocokkan dengan judul pertanyaan. Kolom yang tidak dikenali disimpan apa adanya dan tampil di detail sebagai "Kolom Tally lain". Skor SUS hanya dihitung bila kesepuluh butir terisi.
+Kolom dicocokkan dengan judul pertanyaan. Kolom yang tidak dikenali, termasuk pertanyaan yang sudah dihapus dari survei (pengalaman meminjam, butir SUS lain, NPS, pertanyaan terbuka lama), disimpan apa adanya dan tampil di detail sebagai "Kolom Tally lain". Survei tidak lagi menghitung skor SUS atau NPS; ringkasan menampilkan rata-rata tiap pernyataan.
 
 ### Cadangan dan pemulihan
 

@@ -9,7 +9,7 @@
         <div><dt>Tanggal</dt><dd>{{ \App\Support\Waktu::tampil($respons->created_at) }}</dd></div>
         <div><dt>Sumber</dt><dd>{{ \App\Models\SurveyResponse::SUMBER[$respons->sumber] ?? $respons->sumber }}</dd></div>
         <div><dt>Akun yang dipakai</dt><dd>{{ \App\Models\SurveyResponse::PERAN[$respons->peran_akun] ?? '-' }}</dd></div>
-        <div><dt>Skor SUS</dt><dd>{{ \App\Support\Survei\Sus::tampil($respons->skor_sus) }}@if ($respons->skor_sus !== null) ({{ \App\Support\Survei\Sus::predikat($respons->skor_sus) }})@endif</dd></div>
+        <div><dt>Hasil uji coba</dt><dd>{{ \App\Models\SurveyResponse::HASIL[$respons->hasil_uji] ?? '-' }}</dd></div>
         @if ($respons->misi_total !== null)
             <div><dt>Misi demo</dt><dd>{{ $respons->misi_selesai ?? '-' }} dari {{ $respons->misi_total }} selesai</dd></div>
         @endif
@@ -37,7 +37,7 @@
                                 <span class="pikat-masukan-kosong">Tidak dijawab</span>
                             @elseif (is_array($nilai))
                                 <ul>@foreach ($nilai as $isi)<li>{{ $isi }}</li>@endforeach</ul>
-                            @elseif ($p['jenis'] === 'skala' || $p['jenis'] === 'nps')
+                            @elseif ($p['jenis'] === 'skala')
                                 {{ $nilai }} dari {{ $p['max'] }}
                             @else
                                 {{ $nilai }}@if (filled($lainnya)): {{ $lainnya }}@endif

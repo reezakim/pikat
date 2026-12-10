@@ -17,8 +17,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Memvalidasi dan menyimpan satu respons survei dari dalam aplikasi (P33).
  *
- * Hanya pertanyaan yang tampil untuk jawaban itu yang dinilai dan disimpan; kunci lain dibuang. Skor SUS dan kolom
- * turunan dihitung di sini, tidak pernah diterima dari browser.
+ * Hanya pertanyaan yang tampil untuk jawaban itu yang dinilai dan disimpan; kunci lain dibuang. Kolom turunan
+ * dihitung di sini, tidak pernah diterima dari browser.
  */
 class PenerimaSurvei
 {
@@ -45,7 +45,7 @@ class PenerimaSurvei
                 'banyak' => [$wajib, 'array', ...($p['wajib'] ? ['min:1'] : [])],
                 'teks' => [$wajib, 'string', 'max:150'],
                 'paragraf' => [$wajib, 'string', 'max:2000'],
-                'skala', 'nps' => [$wajib, 'integer', "between:{$p['min']},{$p['max']}"],
+                'skala' => [$wajib, 'integer', "between:{$p['min']},{$p['max']}"],
             };
 
             if ($p['jenis'] === 'banyak') {
@@ -54,7 +54,7 @@ class PenerimaSurvei
                 $pesan["{$kunci}.min"] = 'Pilih minimal satu jawaban.';
             }
 
-            if ($p['jenis'] === 'pilihan' || $p['jenis'] === 'skala' || $p['jenis'] === 'nps') {
+            if ($p['jenis'] === 'pilihan' || $p['jenis'] === 'skala') {
                 $pesan["{$kunci}.required"] = 'Pilih salah satu jawaban.';
             }
 
@@ -135,7 +135,7 @@ class PenerimaSurvei
                 $nilai = $nilai === '' ? null : $nilai;
             }
 
-            if (($jenis === 'skala' || $jenis === 'nps') && is_string($nilai) && preg_match('/\A\d{1,2}\z/', $nilai) === 1) {
+            if ($jenis === 'skala' && is_string($nilai) && preg_match('/\A\d{1,2}\z/', $nilai) === 1) {
                 $nilai = (int) $nilai;
             }
 

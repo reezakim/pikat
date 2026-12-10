@@ -4,9 +4,8 @@ namespace App\Notifications;
 
 use App\Filament\Survei\Masukan;
 use App\Models\SurveyResponse;
-use App\Support\Survei\Sus;
 
-/** Admin: ada respons survei evaluasi baru (P33). Tanpa nama responden: cukup peran dan skornya. */
+/** Admin: ada respons survei evaluasi baru (P33). Tanpa nama responden: cukup peran dan hasil uji cobanya. */
 class MasukanBaru extends PemberitahuanPikat
 {
     public function __construct(public SurveyResponse $respons) {}
@@ -19,9 +18,9 @@ class MasukanBaru extends PemberitahuanPikat
     public function isi(): string
     {
         $peran = SurveyResponse::PERAN[$this->respons->peran_akun] ?? 'pengguna';
-        $sus = $this->respons->skor_sus === null ? '' : ', skor SUS '.Sus::tampil($this->respons->skor_sus);
+        $hasil = SurveyResponse::HASIL[$this->respons->hasil_uji] ?? null;
 
-        return "Survei evaluasi diisi dari akun {$peran}{$sus}.";
+        return "Survei evaluasi diisi dari akun {$peran}".($hasil === null ? '.' : ', hasil uji coba: '.mb_strtolower($hasil).'.');
     }
 
     public function tautan(): string

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Support\Survei\EksporSurvei;
 use App\Support\Survei\GerbangSurvei;
 use App\Support\Survei\RingkasanSurvei;
-use App\Support\Survei\Sus;
 use App\Support\Waktu;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -90,16 +89,13 @@ class Masukan extends Page implements HasTable
             ->columns([
                 TextColumn::make('created_at')->label('Tanggal')->sortable()
                     ->formatStateUsing(fn (SurveyResponse $record): string => Waktu::tampil($record->created_at))->wrap(),
-                // Di HP cukup tanggal, peran, SUS, dan tombol Lihat; sisanya ada di detail.
+                // Di HP cukup tanggal, peran, hasil uji, dan tombol Lihat; sisanya ada di detail.
                 TextColumn::make('sumber')->label('Sumber')->badge()->color('gray')->visibleFrom('sm')
                     ->formatStateUsing(fn (string $state): string => SurveyResponse::SUMBER[$state] ?? $state),
                 TextColumn::make('peran_akun')->label('Peran')->placeholder('-')
                     ->formatStateUsing(fn (?string $state): string => SurveyResponse::PERAN[$state] ?? '-'),
-                TextColumn::make('skor_sus')->label('SUS')->sortable()->placeholder('-')
-                    ->formatStateUsing(fn (?float $state): string => Sus::tampil($state)),
-                TextColumn::make('nps')->label('NPS')->sortable()->placeholder('-')->visibleFrom('md'),
-                TextColumn::make('hasil_uji')->label('Hasil uji coba')->placeholder('-')->visibleFrom('md')
-                    ->formatStateUsing(fn (?string $state): string => SurveyResponse::HASIL[$state] ?? '-'),
+                TextColumn::make('hasil_uji')->label('Hasil uji coba')->placeholder('-')
+                    ->formatStateUsing(fn (?string $state): string => SurveyResponse::HASIL[$state] ?? '-')->visibleFrom('sm'),
             ])
             ->filters([
                 SelectFilter::make('sumber')->label('Sumber')->multiple()->options(SurveyResponse::SUMBER),

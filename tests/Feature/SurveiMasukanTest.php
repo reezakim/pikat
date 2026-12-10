@@ -9,12 +9,16 @@ use App\Services\ImporSurveiTally;
 use App\Support\Survei\BankSurvei;
 use App\Support\Survei\EksporSurvei;
 use App\Support\Survei\RingkasanSurvei;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 
 pest()->group('survei-aktif');
 
-/** Judul kolom ekspor Tally "Evaluasi Aplikasi PIKAT" (formulir yang tayang: 7 butir SUS, tanpa butir 1, 8, 9). */
+/**
+ * Judul kolom ekspor Tally "Evaluasi Aplikasi PIKAT" seperti formulir lama. Pertanyaan yang sudah dihapus dari survei
+ * (pengalaman meminjam, butir SUS lain, NPS, pertanyaan terbuka) tetap ada di sini: data lama harus tetap bisa diimpor.
+ */
 const KOLOM_TALLY = [
     'Submission ID', 'Respondent ID', 'Submitted at', 'Nama', 'Aktivitas Utama Saat Ini', 'Jenjang Pendidikan saat ini', 'Nama sekolah', 'Kelas',
     'Nama Perguruan Tinggi', 'Jurusan saat ini', '"Apakah Anda memiliki pengalaman meminjam peralatan atau fasilitas?',
@@ -88,12 +92,13 @@ beforeEach(function () {
 });
 
 describe('impor Tally', function () {
-    it('tidak menulis apa pun saat dry-run dan melaporkan kolom serta SUS yang tidak lengkap', function () {
+    it('tidak menulis apa pun saat dry-run dan melaporkan kolom yang tidak dikenali', function () {
         $berkas = berkasTally(csvTally([barisTally()]));
 
         $this->artisan('pikat:impor-survei-tally', ['berkas' => $berkas, '--dry-run' => true])
-            ->expectsOutputToContain('Kolom tidak dikenali, disimpan apa adanya di "Kolom Tally lain": Pilih barang bernama Connector RJ45')
-            ->expectsOutputToContain('Baris 2: baru | abc123 | SUS tidak lengkap (butir 1, 8, 9 kosong)')
+            ->expectsOutputToContain('Kolom tidak dikenali, disimpan apa adanya di "Kolom Tally lain": "Apakah Anda memiliki pengalaman')
+            ->expectsOutputToContain('Pertanyaan tanpa kolom di berkas (dikosongkan): Kritik dan saran')
+            ->expectsOutputToContain('Baris 2: baru | abc123')
             ->expectsOutputToContain('Ringkasan: 1 baru, 0 sudah diimpor, 0 ganda, 0 galat.')
             ->expectsOutputToContain('Pratinjau saja')
             ->assertSuccessful();
@@ -101,38 +106,48 @@ describe('impor Tally', function () {
         expect(SurveyResponse::count())->toBe(0);
     });
 
-    it('memasukkan respons dengan sumber tally, jawaban apa adanya, dan skor SUS null bila butir tidak lengkap', function () {
+    it('memasukkan respons dengan sumber tally, jawaban apa adanya, dan pertanyaan yang sudah dihapus di kolom lain', function () {
         $this->artisan('pikat:impor-survei-tally', ['berkas' => berkasTally(csvTally([barisTally()]))])
             ->expectsOutputToContain('1 respons dimasukkan.')->assertSuccessful();
 
         $respons = SurveyResponse::sole();
-        expect($respons->only(['sumber', 'peran_akun', 'user_id', 'skor_sus', 'nps', 'perangkat', 'hasil_uji', 'misi_selesai', 'misi_total', 'tally_submission_id']))->toBe([
-            'sumber' => 'tally', 'peran_akun' => 'siswa', 'user_id' => null, 'skor_sus' => null, 'nps' => 8, 'perangkat' => 'laptop',
+        expect($respons->only(['sumber', 'peran_akun', 'user_id', 'perangkat', 'hasil_uji', 'misi_selesai', 'misi_total', 'tally_submission_id']))->toBe([
+            'sumber' => 'tally', 'peran_akun' => 'siswa', 'user_id' => null, 'perangkat' => 'laptop',
             'hasil_uji' => 'bantuan', 'misi_selesai' => 4, 'misi_total' => 5, 'tally_submission_id' => 'abc123',
         ])
             ->and($respons->created_at->utc()->format('Y-m-d H:i:s'))->toBe('2026-12-02 03:15:20')
             ->and($respons->identitas)->toEqual(['nama' => 'Ucup', 'aktivitas' => 'Sekolah', 'jenjang' => 'SMK', 'sekolah' => 'SMKN 1 Katapang', 'kelas' => 'XI TKJ 2'])
-            ->and($respons->jawaban['pengalaman'])->toBe('Pernah.')
-            ->and($respons->jawaban['pencatatan'])->toBe(['Ditulis di buku atau kertas.', 'Lewat pesan WhatsApp'])
             ->and($respons->jawaban['bingung_langkah'])->toBe("Tombol tambah waktu\nsulit dicari")
-            ->and($respons->jawaban['sus2'])->toBe(2)
-            ->and($respons->jawaban)->not->toHaveKeys(['sus1', 'sus8', 'sus9', 'kampus'])
-            ->and($respons->kolomLain())->toBe(['Pilih barang bernama Connector RJ45' => 'Connector RJ45'])
+            ->and(array_intersect_key($respons->jawaban, array_flip(BankSurvei::KEMUDAHAN)))->toBe([
+                'kemudahan1' => 4, 'kemudahan2' => 2, 'kemudahan3' => 4, 'kemudahan4' => 2,
+            ])
+            ->and(array_intersect_key($respons->jawaban, array_flip(BankSurvei::MANFAAT)))->toBe([
+                'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 3, 'manfaat4' => 5, 'manfaat5' => 4, 'manfaat6' => 5,
+            ])
+            ->and($respons->jawaban)->not->toHaveKeys(['kampus', 'kritik_saran'])
+            ->and($respons->kolomLain())->toEqual([
+                '"Apakah Anda memiliki pengalaman meminjam peralatan atau fasilitas?' => 'Pernah.',
+                'Bagaimana peminjaman itu biasanya dicatat' => 'Ditulis di buku atau kertas., Lewat pesan WhatsApp',
+                'Masalah apa yang pernah Anda alami saat meminjam alat?' => 'Lupa waktu pengembalian',
+                'Saya merasa aplikasi ini terlalu rumit.' => '2',
+                'Saya merasa ada terlalu banyak ketidakkonsistenan dalam aplikasi ini.' => '2',
+                'Saya rasa kebanyakan orang akan cepat belajar menggunakan aplikasi ini.' => '4',
+                'Pengelompokan barang (kategori, tipe, pabrikan, model) memudahkan saya mencari barang.' => '4',
+                'Seberapa besar kemungkinan Anda merekomendasikan PIKAT ke sekolah lain?' => '8',
+                'Menurut Anda, apa kelebihan utama PIKAT?' => 'Mudah dipakai',
+                'Apakah ada bagian yang membingungkan atau perlu diperbaiki?' => 'Tidak ada',
+                'Pilih barang bernama Connector RJ45' => 'Connector RJ45',
+            ])
             ->and(AuditLog::where('action', 'survei.tally_diimpor')->sole()->after_data)->toMatchArray(['dimasukkan' => 1]);
     });
 
-    it('menghitung skor SUS dari baris Tally yang memuat 10 butir', function () {
-        $judul = array_column(BankSurvei::pertanyaan(), 'kolom', 'kunci');
-        // Butir 1-10: 4, 2, 5, 1, 4, 2, 5, 1, 4, 2. Ganjil: 3+4+3+4+3, genap: 3+4+3+4+3, (17+17) x 2,5 = 85.
-        $baris = barisTally([
-            $judul['sus1'] => '4', $judul['sus2'] => '2', $judul['sus3'] => '5', $judul['sus4'] => '1', $judul['sus5'] => '4',
-            $judul['sus6'] => '2', $judul['sus7'] => '5', $judul['sus8'] => '1', $judul['sus9'] => '4', $judul['sus10'] => '2',
-        ]);
+    it('mengimpor kolom Kritik dan saran dari ekspor PIKAT', function () {
+        $baris = barisTally(['Kritik dan saran untuk PIKAT' => "Bagus.\nTambah pengingat."]);
 
-        $this->artisan('pikat:impor-survei-tally', ['berkas' => berkasTally(csvTally([$baris]))])
-            ->expectsOutputToContain('Baris 2: baru | abc123 | SUS 85')->assertSuccessful();
+        $this->artisan('pikat:impor-survei-tally', ['berkas' => berkasTally(csvTally([$baris], [...KOLOM_TALLY, 'Kritik dan saran untuk PIKAT']))])
+            ->assertSuccessful();
 
-        expect(SurveyResponse::sole()->skor_sus)->toBe(85.0);
+        expect(SurveyResponse::sole()->jawaban['kritik_saran'])->toBe("Bagus.\nTambah pengingat.");
     });
 
     it('tidak mengimpor dua kali', function () {
@@ -172,54 +187,40 @@ describe('impor Tally', function () {
             ->expectsOutputToContain('Kolom "Submission ID" tidak ada')->assertFailed();
     });
 
-    it('memakai kolom per pilihan bila kolom gabungannya tidak ada', function () {
-        $kolom = array_values(array_diff(KOLOM_TALLY, ['Bagaimana peminjaman itu biasanya dicatat']));
-        $kolom[] = 'Bagaimana peminjaman itu biasanya dicatat (Lewat spreadsheet)';
-        $kolom[] = 'Bagaimana peminjaman itu biasanya dicatat (Tidak dicatat)';
-        $baris = barisTally([
-            'Bagaimana peminjaman itu biasanya dicatat (Lewat spreadsheet)' => 'true',
-            'Bagaimana peminjaman itu biasanya dicatat (Tidak dicatat)' => 'false',
-        ]);
-
-        $this->artisan('pikat:impor-survei-tally', ['berkas' => berkasTally(csvTally([$baris], $kolom))])->assertSuccessful();
-
-        expect(SurveyResponse::sole()->jawaban['pencatatan'])->toBe(['Lewat spreadsheet']);
-    });
-
     it('menyimpan nilai skala yang bukan angka di kolom lain dan memperingatkannya', function () {
         $this->artisan('pikat:impor-survei-tally', ['berkas' => berkasTally(csvTally([barisTally(['Saya merasa aplikasi ini mudah digunakan.' => 'Setuju'])]))])
             ->expectsOutputToContain('peringatan: "Setuju" di kolom Saya merasa aplikasi ini mudah digunakan. bukan angka 1 sampai 5')
             ->assertSuccessful();
 
-        expect(SurveyResponse::sole()->jawaban)->not->toHaveKey('sus3')
+        expect(SurveyResponse::sole()->jawaban)->not->toHaveKey('kemudahan1')
             ->and(SurveyResponse::sole()->kolomLain())->toHaveKey('Saya merasa aplikasi ini mudah digunakan.', 'Setuju');
     });
 });
 
 describe('ekspor CSV', function () {
-    it('memakai kolom Tally ditambah skor_sus', function () {
+    it('memakai judul kolom Tally untuk pertanyaan yang tersisa, tanpa skor_sus dan NPS', function () {
         $judul = EksporSurvei::judul();
 
         expect(array_slice($judul, 0, 3))->toBe(['Submission ID', 'Respondent ID', 'Submitted at'])
-            ->and(array_slice($judul, -5))->toBe(['sumber', 'peran', 'misi_selesai', 'misi_total', 'skor_sus'])
-            ->and($judul)->toContain('Aktivitas Utama Saat Ini', 'Bagaimana peminjaman itu biasanya dicatat', 'Langkah Mana yang membingungkan',
-                'Informasi ketersediaan barang membantu saya sebelum mengajukan peminjaman', 'Apakah ada Fitur yang ingin Anda tambahkan?')
+            ->and(array_slice($judul, -4))->toBe(['sumber', 'peran', 'misi_selesai', 'misi_total'])
+            ->and($judul)->toContain('Aktivitas Utama Saat Ini', 'Langkah Mana yang membingungkan', 'Saya merasa aplikasi ini mudah digunakan.',
+                'Informasi ketersediaan barang membantu saya sebelum mengajukan peminjaman', 'Kritik dan saran')
+            ->and($judul)->not->toContain('skor_sus')
+            ->and($judul)->not->toContain('Seberapa besar kemungkinan Anda merekomendasikan PIKAT ke sekolah lain?')
+            ->and($judul)->not->toContain('Bagaimana peminjaman itu biasanya dicatat')
             ->and($judul)->not->toContain('Apakah Anda bersedia mengisi survei evaluasi PIKAT?');
 
-        // Setiap kolom Tally dikenali lagi oleh impor, jadi ekspor bisa digabung dengan data lama.
-        foreach (KOLOM_TALLY as $kolom) {
-            if (! str_contains($kolom, 'RJ45')) {
-                expect(array_map(fn (string $nama) => ImporSurveiTally::normal($nama), $judul))
-                    ->toContain(ImporSurveiTally::normal($kolom));
-            }
-        }
+        // Kolom Tally untuk pertanyaan yang tersisa dikenali lagi oleh impor, jadi ekspor bisa digabung dengan data lama.
+        $normal = array_map(fn (string $nama) => ImporSurveiTally::normal($nama), $judul);
+        $dikenali = array_filter(KOLOM_TALLY, fn (string $kolom): bool => in_array(ImporSurveiTally::normal($kolom), $normal, true));
+        expect($dikenali)->toContain('Saya merasa aplikasi ini mudah digunakan.', 'Saya bersedia menggunakan PIKAT bila diterapkan di sekolah.', 'Nama Perguruan Tinggi');
     });
 
     it('menulis jawaban dengan pilihan banyak digabung koma dan isian rumus diberi petik', function () {
         respons([
             'identitas' => ['nama' => '=HYPERLINK("x")', 'aktivitas' => 'Sekolah', 'jenjang' => 'Lainnya', 'jenjang_lainnya' => 'Paket C'],
-            'jawaban' => ['pencatatan' => ['Lewat spreadsheet', 'Tidak dicatat'], 'sus1' => 4, 'kelebihan' => "Cepat\ndan jelas"],
-            'skor_sus' => 72.5, 'misi_selesai' => 2, 'misi_total' => 5,
+            'jawaban' => ['kemudahan1' => 4, 'kritik_saran' => "Cepat\ndan jelas"],
+            'misi_selesai' => 2, 'misi_total' => 5,
         ]);
         $aliran = fopen('php://memory', 'r+b');
         EksporSurvei::tulis(SurveyResponse::query(), $aliran);
@@ -232,13 +233,11 @@ describe('ekspor CSV', function () {
         expect(str_starts_with($isi, "\xEF\xBB\xBF"))->toBeTrue()
             ->and($sel['Nama'])->toBe("'=HYPERLINK(\"x\")")
             ->and($sel['Jenjang Pendidikan saat ini'])->toBe('Paket C')
-            ->and($sel['Bagaimana peminjaman itu biasanya dicatat'])->toBe('Lewat spreadsheet, Tidak dicatat')
-            ->and($sel['Saya rasa saya akan sering menggunakan aplikasi ini.'])->toBe('4')
-            ->and($sel['Menurut Anda, apa kelebihan utama PIKAT?'])->toBe("Cepat\ndan jelas")
+            ->and($sel['Saya merasa aplikasi ini mudah digunakan.'])->toBe('4')
+            ->and($sel['Kritik dan saran'])->toBe("Cepat\ndan jelas")
             ->and($sel['sumber'])->toBe('demo')
             ->and($sel['peran'])->toBe('siswa')
             ->and($sel['misi_selesai'])->toBe('2')
-            ->and($sel['skor_sus'])->toBe('72.5')
             ->and($sel['Submission ID'])->toStartWith('pikat-');
     });
 
@@ -254,21 +253,22 @@ describe('ekspor CSV', function () {
 
 describe('halaman Masukan', function () {
     beforeEach(function () {
-        // SUS 85, 50, kosong. NPS 9, 10, 6, 7: 2 promotor, 1 detraktor dari 4 = 25. Hasil: 2 sendiri dari 3.
-        respons(['skor_sus' => 85.0, 'nps' => 9, 'hasil_uji' => 'sendiri', 'jawaban' => ['manfaat1' => 5, 'manfaat2' => 4]]);
-        respons(['skor_sus' => 50.0, 'nps' => 10, 'hasil_uji' => 'sendiri', 'jawaban' => ['manfaat1' => 4, 'manfaat2' => 2]]);
-        respons(['sumber' => 'tally', 'tally_submission_id' => 't1', 'nps' => 6, 'hasil_uji' => 'bantuan', 'jawaban' => ['manfaat1' => 3],
+        // Hasil: 2 sendiri dari 3 yang menjawab. Manfaat1: (5+4+3)/3 = 4. Kemudahan2: (1+2)/2 = 1,5; teks bukan angka diabaikan.
+        respons(['hasil_uji' => 'sendiri', 'jawaban' => ['manfaat1' => 5, 'manfaat2' => 4, 'kemudahan1' => 5, 'kemudahan2' => 1]]);
+        respons(['hasil_uji' => 'sendiri', 'jawaban' => ['manfaat1' => 4, 'manfaat2' => 2, 'kemudahan1' => 4, 'kemudahan2' => 2]]);
+        respons(['sumber' => 'tally', 'tally_submission_id' => 't1', 'hasil_uji' => 'bantuan', 'jawaban' => ['manfaat1' => 3, 'kemudahan1' => '5'],
             'created_at' => now()->subDays(10)]);
-        respons(['sumber' => 'tally', 'tally_submission_id' => 't2', 'peran_akun' => null, 'nps' => 7, 'created_at' => now()->subDays(10)]);
+        respons(['sumber' => 'tally', 'tally_submission_id' => 't2', 'peran_akun' => null, 'jawaban' => ['kemudahan1' => 1], 'created_at' => now()->subDays(10)]);
     });
 
     it('menghitung ringkasan yang sama dengan hitungan manual', function () {
         $r = RingkasanSurvei::hitung(SurveyResponse::query());
 
-        expect($r['jumlah'])->toBe(4)
-            ->and($r['sus'])->toBe(67.5)->and($r['sus_n'])->toBe(2)->and($r['predikat'])->toBe('Di bawah rata-rata')
-            ->and($r['nps'])->toBe(25)->and($r['promotor'])->toBe(2)->and($r['detraktor'])->toBe(1)
+        expect($r)->not->toHaveKeys(['sus', 'nps', 'predikat'])
+            ->and($r['jumlah'])->toBe(4)
             ->and($r['sendiri'])->toBe(66.7)->and($r['hasil_n'])->toBe(3)
+            ->and($r['kemudahan'][0])->toMatchArray(['kunci' => 'kemudahan1', 'rata' => 3.33, 'n' => 3, 'negatif' => false])
+            ->and($r['kemudahan'][1])->toMatchArray(['kunci' => 'kemudahan2', 'rata' => 1.5, 'n' => 2, 'negatif' => true])
             ->and($r['manfaat'][0])->toMatchArray(['kunci' => 'manfaat1', 'rata' => 4.0, 'n' => 3])
             ->and($r['manfaat'][1])->toMatchArray(['rata' => 3.0, 'n' => 2])
             ->and($r['manfaat'][2])->toMatchArray(['rata' => null, 'n' => 0]);
@@ -277,26 +277,31 @@ describe('halaman Masukan', function () {
     it('menampilkan ringkasan dan menyaringnya per sumber dan tanggal', function () {
         $halaman = Livewire::actingAs($this->admin)->test(Masukan::class)
             ->assertSeeHtml('data-angka="jumlah">4<')
-            ->assertSeeHtml('data-angka="sus">67,5<')
-            ->assertSeeHtml('data-angka="nps">25<')
             ->assertSeeHtml('data-angka="sendiri">66,7%<')
-            ->assertSee('Di bawah rata-rata');
+            ->assertSeeHtml('data-rata="kemudahan1">3,33<')
+            ->assertSeeHtml('data-rata="kemudahan2">1,50<')
+            ->assertSeeHtml('data-rata="manfaat1">4,00<')
+            ->assertSeeHtml('data-rata="manfaat3">-<')
+            ->assertSee('makin rendah makin baik')
+            ->assertDontSee('SUS')
+            ->assertDontSee('NPS');
 
         $halaman->filterTable('sumber', ['tally'])
             ->assertSeeHtml('data-angka="jumlah">2<')
-            ->assertSeeHtml('data-angka="sus">-<')
-            ->assertSeeHtml('data-angka="nps">-50<');
+            ->assertSeeHtml('data-angka="sendiri">0%<')
+            ->assertSeeHtml('data-rata="kemudahan1">1,00<');
 
         $halaman->resetTableFilters()->filterTable('tanggal', ['dari' => now('Asia/Jakarta')->subDay()->toDateString()])
             ->assertSeeHtml('data-angka="jumlah">2<')
-            ->assertSeeHtml('data-angka="nps">100<');
+            ->assertSeeHtml('data-angka="sendiri">100%<')
+            ->assertSeeHtml('data-rata="kemudahan1">4,50<');
     });
 
     it('menampilkan tabel respons dan detail jawaban dengan teks pertanyaannya', function () {
         $isi = respons([
             'identitas' => ['nama' => 'Dewi', 'aktivitas' => 'Kuliah', 'kampus' => 'Polban'],
-            'jawaban' => ['pencatatan' => ['Lewat spreadsheet'], 'sus3' => 4, 'kelebihan' => "Cepat\n<b>jelas</b>", BankSurvei::LAIN => ['Kolom lama' => 'nilai lama']],
-            'skor_sus' => 72.5, 'hasil_uji' => 'gagal',
+            'jawaban' => ['kemudahan1' => 4, 'kritik_saran' => "Cepat\n<b>jelas</b>", BankSurvei::LAIN => ['Kolom lama' => 'nilai lama']],
+            'hasil_uji' => 'gagal',
         ]);
 
         $halaman = Livewire::actingAs($this->admin)->test(Masukan::class)
@@ -311,12 +316,12 @@ describe('halaman Masukan', function () {
             ->toContain('Polban')
             ->toContain('Saya merasa aplikasi ini mudah digunakan.')
             ->toContain('4 dari 5')
-            ->toContain('Lewat spreadsheet')
+            ->toContain('Kritik dan saran untuk PIKAT')
             ->toContain("Cepat\n&lt;b&gt;jelas&lt;/b&gt;")
             ->toContain('Kolom Tally lain')
             ->toContain('nilai lama')
             ->toContain('Tidak dijawab')
-            ->toContain('72,5 (Di atas rata-rata)')
+            ->not->toContain('SUS')
             ->not->toContain('{&quot;')
             ->not->toContain('<b>jelas');
     });
@@ -341,4 +346,50 @@ it('mempertahankan masukan saat akun pengisi dihapus', function () {
     $siswa->delete();
 
     expect($isi->fresh()->user_id)->toBeNull();
+});
+
+it('memindahkan respons lama ke kunci baru tanpa membuang jawaban pertanyaan yang dihapus', function () {
+    $migrasi = require database_path('migrations/2026_12_10_000005_drop_sus_and_nps_from_survey_responses.php');
+    $migrasi->down();
+
+    $lama = [
+        'pengalaman' => 'Pernah.', 'pencatatan' => ['Ditulis di buku atau kertas.', 'Lewat pesan WhatsApp'], 'hasil' => 'Berhasil coba sendiri',
+        'sus1' => 5, 'sus2' => 1, 'sus3' => 5, 'sus4' => 1, 'sus5' => 4, 'sus6' => 1, 'sus7' => 5, 'sus8' => 1, 'sus9' => 5, 'sus10' => 2,
+        'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 3, 'manfaat4' => 2, 'manfaat5' => 5, 'manfaat6' => 4, 'manfaat7' => 1,
+        'nps' => 10, 'kelebihan' => 'Cepat', BankSurvei::LAIN => ['Kolom lama' => 'nilai lama'],
+    ];
+    $id = DB::table('survey_responses')->insertGetId([
+        'sumber' => 'demo', 'peran_akun' => 'siswa', 'identitas' => '{}', 'jawaban' => json_encode($lama),
+        'skor_sus' => 92.5, 'nps' => 10, 'created_at' => now(),
+    ]);
+
+    $migrasi->up();
+
+    $jawaban = SurveyResponse::findOrFail($id)->jawaban;
+    expect(array_diff_key($jawaban, [BankSurvei::LAIN => 1]))->toEqual([
+        'hasil' => 'Berhasil coba sendiri',
+        'kemudahan1' => 5, 'kemudahan2' => 1, 'kemudahan3' => 4, 'kemudahan4' => 2,
+        'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 3, 'manfaat4' => 5, 'manfaat5' => 4, 'manfaat6' => 1,
+    ])
+        ->and($jawaban[BankSurvei::LAIN])->toMatchArray([
+            'Kolom lama' => 'nilai lama',
+            'Apakah Anda memiliki pengalaman meminjam peralatan atau fasilitas?' => 'Pernah.',
+            'Bagaimana peminjaman itu biasanya dicatat' => 'Ditulis di buku atau kertas., Lewat pesan WhatsApp',
+            'Saya rasa saya akan sering menggunakan aplikasi ini.' => '5',
+            'Pengelompokan barang (kategori, tipe, pabrikan, model) memudahkan saya mencari barang.' => '2',
+            'Seberapa besar kemungkinan Anda merekomendasikan PIKAT ke sekolah lain?' => '10',
+            'Menurut Anda, apa kelebihan utama PIKAT?' => 'Cepat',
+            'Skor SUS (sebelum survei dipangkas)' => '92.5',
+        ])
+        ->and($jawaban[BankSurvei::LAIN])->toHaveCount(13)
+        ->and(DB::getSchemaBuilder()->getColumnListing('survey_responses'))->not->toContain('skor_sus');
+
+    // Rollback mengembalikan bentuk lama apa adanya.
+    $migrasi->down();
+    $baris = DB::table('survey_responses')->find($id);
+    expect(json_decode($baris->jawaban, true))->toEqual($lama)
+        ->and((float) $baris->skor_sus)->toBe(92.5)
+        ->and($baris->nps)->toBe(10);
+
+    $migrasi->up();
 });

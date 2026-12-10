@@ -6,7 +6,7 @@ use App\Models\SurveyResponse;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * CSV dengan kolom ekspor Tally (judul pertanyaan, Submission ID, Submitted at, field tersembunyi) ditambah skor_sus,
+ * CSV dengan kolom ekspor Tally (judul pertanyaan, Submission ID, Submitted at, field tersembunyi),
  * supaya respons dari aplikasi dan dari Tally bisa diolah bersama.
  */
 final class EksporSurvei
@@ -21,7 +21,6 @@ final class EksporSurvei
             'Submission ID', 'Respondent ID', 'Submitted at',
             ...array_column(BankSurvei::kolomTally(), 'kolom'),
             ...self::TERSEMBUNYI,
-            'skor_sus',
         ];
     }
 
@@ -52,7 +51,6 @@ final class EksporSurvei
             $respons->peran_akun ?? '',
             (string) ($respons->misi_selesai ?? ''),
             (string) ($respons->misi_total ?? ''),
-            $respons->skor_sus === null ? '' : (string) $respons->skor_sus,
         ];
     }
 

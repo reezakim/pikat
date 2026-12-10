@@ -11,16 +11,7 @@
         <section class="pikat-survei-kartu" data-survei-selesai x-data x-init="try { Object.keys(localStorage).filter((k) => k.startsWith('pikat-survei:{{ auth()->id() }}:')).forEach((k) => localStorage.removeItem(k)) } catch (e) {}">
             <h2 class="pikat-survei-judul">Terima kasih, jawaban Anda sudah tersimpan</h2>
 
-            @if ($skor !== null)
-                <div class="pikat-survei-skor">
-                    <p class="pikat-survei-skor-angka">{{ \App\Support\Survei\Sus::tampil($skor) }}</p>
-                    <p>
-                        Skor kemudahan penggunaan (SUS) dari jawaban Anda:
-                        <strong>{{ \App\Support\Survei\Sus::predikat($skor) }}</strong>.
-                        Patokan rata-rata SUS adalah {{ \App\Support\Survei\Sus::RATA_RATA }} dari 100.
-                    </p>
-                </div>
-            @endif
+            <p>Masukan Anda membantu kami memperbaiki PIKAT.</p>
 
             @if ($peranLain = $this->peranLain())
                 <p>
@@ -109,7 +100,7 @@
                                         </div>
                                     @endif
                                 @else
-                                    <div class="pikat-survei-skala {{ $p['jenis'] === 'nps' ? 'pikat-survei-skala-nps' : '' }}">
+                                    <div class="pikat-survei-skala">
                                         @foreach (range($p['min'], $p['max']) as $angka)
                                             <label class="pikat-survei-angka">
                                                 <input type="radio" name="{{ $id }}" value="{{ $angka }}" x-model.number="jawaban[@js($p['kunci'])]" x-on:change="pilih(@js($p['kunci']))"
