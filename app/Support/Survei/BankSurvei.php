@@ -129,11 +129,11 @@ final class BankSurvei
             [
                 'kunci' => self::PERSETUJUAN, 'bagian' => 1, 'jenis' => 'pilihan',
                 'judul' => 'Apakah Anda bersedia mengisi survei evaluasi PIKAT?',
-                'bantuan' => 'Jawaban dipakai untuk menilai dan memperbaiki PIKAT. Tidak ada jawaban benar atau salah. Nama boleh dikosongkan.',
+                'bantuan' => 'Jawaban dipakai untuk menilai dan memperbaiki PIKAT. Tidak ada jawaban benar atau salah.',
                 'opsi' => [self::BERSEDIA, self::TIDAK_BERSEDIA],
             ],
 
-            ['kunci' => 'nama', 'bagian' => 2, 'jenis' => 'teks', 'judul' => 'Nama', 'wajib' => false, 'placeholder' => 'Boleh dikosongkan'],
+            ['kunci' => 'nama', 'bagian' => 2, 'jenis' => 'teks', 'judul' => 'Nama', 'placeholder' => 'Contoh: Rina Putri'],
             [
                 'kunci' => 'aktivitas', 'bagian' => 2, 'jenis' => 'pilihan', 'judul' => 'Aktivitas utama saat ini', 'kolom' => 'Aktivitas Utama Saat Ini',
                 'opsi' => ['Sekolah', 'Kuliah', 'Sedang bekerja', 'Tidak sedang menempuh pendidikan maupun bekerja'],

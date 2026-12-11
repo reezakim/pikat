@@ -387,3 +387,8 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-11 | Mode gelap diperiksa dengan memaksa kelas `.dark`, sama seperti P33; aplikasi tetap `darkMode(false)` | Keputusan 2026-12-09 | tidak
 2026-12-11 | Pest browser testing (`pestphp/pest-plugin-browser`) tidak terpasang dan tidak ditambahkan. Alur bertiga diuji manual dengan Playwright di container terpisah dan basis data uji terpisah | Menambah paket dev di luar tugas; tes Pest memeriksa gerbang, penanda, konfigurasi, dan petunjuk jendela | ya: pasang plugin browser bila ingin tes ini otomatis
 2026-12-11 | Temuan, tidak diperbaiki: saat survei aktif, item navigasi "Survei" (tanpa grup) menjadi halaman pertama Toolman dan Admin setelah masuk, menggantikan Meja Toolman | Bawaan P33, di luar lingkup P34 | ya: pilih perbaikan (homeUrl panel atau memasukkan Survei ke grup)
+
+**Survei: nama wajib dan tombol panah**
+
+2026-12-11 | Pertanyaan "Nama" di survei menjadi wajib (browser dan server). Kalimat "Nama boleh dikosongkan" dihapus; placeholder menjadi "Contoh: Rina Putri". Respons lama dan impor Tally tanpa nama tetap diterima apa adanya | Permintaan pemilik. Impor tidak memakai validasi isian, jadi data sumber tidak diubah | tidak
+2026-12-11 | Tombol Kembali dan Lanjut survei menjadi ikon panah (48 px, nama tetap dibacakan lewat `aria-label`). Pertanyaan pilihan tetap lanjut otomatis. Di pertanyaan terakhir tombol tetap bertuliskan "Kirim jawaban" | Permintaan pemilik. Mengirim jawaban adalah aksi akhir yang tidak bisa diulang, jadi labelnya tetap jelas | tidak

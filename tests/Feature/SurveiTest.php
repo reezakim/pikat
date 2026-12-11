@@ -132,6 +132,8 @@ describe('validasi', function () {
         expect(SurveyResponse::count())->toBe(0);
     })->with([
         ['aktivitas', null, 'Pilih salah satu jawaban.'],
+        ['nama', null, 'Pertanyaan ini wajib dijawab.'],
+        ['nama', '   ', 'Pertanyaan ini wajib dijawab.'],
         ['sekolah', '   ', 'Pertanyaan ini wajib dijawab.'],
         ['hasil', 'Berhasil sekali', 'Pilih salah satu jawaban yang tersedia.'],
         ['perangkat', 'Tablet', 'Pilih salah satu jawaban yang tersedia.'],
@@ -281,4 +283,18 @@ it('merender satu kartu per pertanyaan tanpa pertanyaan cek perhatian', function
     }
 
     $halaman->assertSee('pikat-survei.js', false)->assertSee('situs_web', false)->assertDontSee('RJ45');
+});
+
+it('mewajibkan nama dan memakai tombol panah untuk Kembali dan Lanjut', function () {
+    expect(BankSurvei::perKunci()['nama']['wajib'])->toBeTrue();
+
+    $this->actingAs($this->siswa)->get('/siswa/survei')->assertOk()
+        ->assertDontSee('Boleh dikosongkan')
+        ->assertDontSee('Nama boleh dikosongkan')
+        ->assertSee('aria-label="Kembali"', false)
+        ->assertSee("x-bind:aria-label=\"terakhir ? null : 'Lanjut'\"", false)
+        ->assertSee('pikat-survei-panah', false)
+        ->assertSee('Kirim jawaban')
+        ->assertDontSee('>Kembali</button>', false)
+        ->assertDontSee('<span x-show="!terakhir">Lanjut</span>', false);
 });

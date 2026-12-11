@@ -121,10 +121,14 @@
                     </section>
                 @endforeach
 
+                {{-- Panah saja; nama tombol tetap dibacakan lewat aria-label. Tombol terakhir tetap bertuliskan "Kirim jawaban". --}}
                 <div class="pikat-survei-navigasi">
-                    <button type="button" class="pikat-survei-tombol" x-on:click="kembali()" x-bind:disabled="indeks === 0 || mengirim">Kembali</button>
-                    <button type="submit" class="pikat-survei-tombol pikat-survei-utama" x-bind:disabled="mengirim">
-                        <span x-show="!terakhir">Lanjut</span>
+                    <button type="button" class="pikat-survei-tombol pikat-survei-panah" x-on:click="kembali()" x-bind:disabled="indeks === 0 || mengirim" aria-label="Kembali" title="Kembali">
+                        <x-filament::icon icon="heroicon-m-arrow-left" class="pikat-survei-ikon" />
+                    </button>
+                    <button type="submit" class="pikat-survei-tombol pikat-survei-utama" x-bind:class="{ 'pikat-survei-panah': !terakhir }" x-bind:disabled="mengirim"
+                        x-bind:aria-label="terakhir ? null : 'Lanjut'" x-bind:title="terakhir ? null : 'Lanjut'">
+                        <span x-show="!terakhir" class="pikat-survei-ikon-wadah"><x-filament::icon icon="heroicon-m-arrow-right" class="pikat-survei-ikon" /></span>
                         <span x-show="terakhir && !mengirim" x-cloak>Kirim jawaban</span>
                         <span x-show="mengirim" x-cloak>Mengirim...</span>
                     </button>

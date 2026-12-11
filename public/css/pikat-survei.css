@@ -106,7 +106,7 @@ textarea.pikat-survei-isian { resize: vertical; }
 .pikat-survei-galat-umum { margin-bottom: 16px; padding: 12px; border-radius: 6px; background: #FEF2F2; color: var(--pk-bad); font-size: 14px; }
 
 /* Navigasi */
-.pikat-survei-navigasi { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; padding-top: 8px; }
+.pikat-survei-navigasi { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; }
 .pikat-survei-tombol {
     min-height: 48px;
     padding: 10px 16px;
@@ -122,7 +122,12 @@ textarea.pikat-survei-isian { resize: vertical; }
 .pikat-survei-tombol[disabled] { opacity: 0.5; cursor: not-allowed; }
 .pikat-survei-utama { border-color: var(--pk-primary); background: var(--pk-primary); color: #FFFFFF; }
 .pikat-survei-utama:hover:not([disabled]) { background: var(--pk-primary-hover); }
-form .pikat-survei-utama { width: 100%; }
+form .pikat-survei-utama { flex: 1 1 auto; max-width: 240px; }
+/* Kembali dan Lanjut: tombol ikon panah 48 px. */
+.pikat-survei-panah { display: inline-flex; align-items: center; justify-content: center; width: 48px; min-width: 48px; padding: 0; }
+form .pikat-survei-utama.pikat-survei-panah { flex: 0 0 48px; }
+.pikat-survei-ikon-wadah { display: inline-flex; }
+.pikat-survei-ikon { width: 22px; height: 22px; }
 
 /* Honeypot */
 .pikat-survei-madu { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
