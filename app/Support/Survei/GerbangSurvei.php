@@ -3,6 +3,7 @@
 namespace App\Support\Survei;
 
 use App\Enums\RoleName;
+use App\Filament\Support\MisiDemo;
 use App\Models\User;
 
 /**
@@ -31,9 +32,9 @@ final class GerbangSurvei
         };
     }
 
-    /** Sumber respons dari dalam aplikasi. Respons Tally diimpor dengan sumber "tally". */
+    /** Sumber respons dari dalam aplikasi: "demo" bila fitur demo menyala (MisiDemo::aktif). Respons Tally diimpor dengan sumber "tally". */
     public static function sumber(): string
     {
-        return app()->environment('demo') ? 'demo' : 'sekolah';
+        return MisiDemo::aktif() ? 'demo' : 'sekolah';
     }
 }

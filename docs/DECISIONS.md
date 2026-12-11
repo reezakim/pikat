@@ -392,3 +392,7 @@ Keputusan awal proyek dicatat di bawah.
 
 2026-12-11 | Pertanyaan "Nama" di survei menjadi wajib (browser dan server). Kalimat "Nama boleh dikosongkan" dihapus; placeholder menjadi "Contoh: Rina Putri". Respons lama dan impor Tally tanpa nama tetap diterima apa adanya | Permintaan pemilik. Impor tidak memakai validasi isian, jadi data sumber tidak diubah | tidak
 2026-12-11 | Tombol Kembali dan Lanjut survei menjadi ikon panah (48 px, nama tetap dibacakan lewat `aria-label`). Pertanyaan pilihan tetap lanjut otomatis. Di pertanyaan terakhir tombol tetap bertuliskan "Kirim jawaban" | Permintaan pemilik. Mengirim jawaban adalah aksi akhir yang tidak bisa diulang, jadi labelnya tetap jelas | tidak
+
+**Fitur demo di server demo publik berpaket production**
+
+2026-12-11 | `PIKAT_FITUR_DEMO` (config `pikat-demo.aktif`, dibaca `MisiDemo::aktif()`) menyalakan panel Misi demo, tur terpandu, dan sumber survei "demo" tanpa `APP_ENV=demo`. Kosong = ikut APP_ENV, `false` mematikannya walau di demo. Template production berisi `false` | pikat.reezakim.my.id adalah server demo publik yang dipasang dengan `docker-compose.prod.yml`, yang mengunci `APP_ENV=production`. Mengganti APP_ENV di sana akan membuka `db:seed` dan `pikat:demo-reset`, jadi yang dibuka hanya fitur tampilannya | tidak

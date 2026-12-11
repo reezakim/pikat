@@ -1,7 +1,9 @@
 <?php
 
 /*
- * Panel "Misi demo": hanya tampil bila APP_ENV=demo, untuk siswa, toolman, dan kaprog (App\Filament\Support\MisiDemo).
+ * Panel "Misi demo" dan tur terpandu, untuk siswa, toolman, dan kaprog (App\Filament\Support\MisiDemo). Bawaan menyala
+ * hanya di APP_ENV=demo. PIKAT_FITUR_DEMO=true menyalakannya di server demo yang dipasang dengan paket production,
+ * false mematikannya. Kosong = mengikuti APP_ENV.
  *
  * Teks dalam [kurung siku] tampil sebagai chip nama antarmuka. Isinya harus sama persis dengan label di layar.
  * Peserta sudah login, jadi tidak ada langkah login. Tombol "Isi survei" membuka survei internal (config pikat.survei).
@@ -18,6 +20,9 @@
  * - misi: indeks misi di atas yang ikut tercentang saat langkah ini selesai.
  */
 return [
+    // null = ikuti APP_ENV (menyala hanya di demo). Dibaca lewat MisiDemo::aktif().
+    'aktif' => in_array(env('PIKAT_FITUR_DEMO'), [null, ''], true) ? null : filter_var(env('PIKAT_FITUR_DEMO'), FILTER_VALIDATE_BOOL),
+
     'misi' => [
         'siswa' => [
             'judul' => 'Misi Siswa',

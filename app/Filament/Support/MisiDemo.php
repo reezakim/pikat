@@ -47,10 +47,19 @@ class MisiDemo
         ]);
     }
 
+    /**
+     * Fitur demo (panel Misi, tur terpandu, sumber survei "demo") menyala? PIKAT_FITUR_DEMO menang bila diisi,
+     * selain itu hanya APP_ENV=demo. Untuk server demo publik yang dipasang dengan paket production.
+     */
+    public static function aktif(): bool
+    {
+        return config('pikat-demo.aktif') ?? app()->environment('demo');
+    }
+
     /** 'siswa', 'toolman', atau 'kaprog' bila panel boleh tampil, selain itu null. */
     public static function peran(): ?string
     {
-        if (! app()->environment('demo')) {
+        if (! self::aktif()) {
             return null;
         }
 

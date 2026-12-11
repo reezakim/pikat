@@ -3,6 +3,7 @@
 use App\Enums\RoleName;
 use App\Filament\Support\MisiDemo;
 use App\Models\User;
+use App\Support\Survei\GerbangSurvei;
 use Illuminate\Support\Facades\DB;
 
 const PENANDA_MISI = 'data-misi-demo';
@@ -142,4 +143,62 @@ it('menyimpan centang di localStorage per peran, tanpa membaca database', functi
     expect($js)->toContain("'pikat-demo-misi:' + konfigurasi.peran")
         ->toContain('try {')->toContain('catch (galat)')
         ->not->toContain('fetch(')->not->toContain('$wire');
+});
+
+describe('PIKAT_FITUR_DEMO', function () {
+    it('mengikuti APP_ENV bila kosong', function (string $env, bool $aktif) {
+        ($this->lingkungan)($env);
+        config(['pikat-demo.aktif' => null]);
+
+        expect(MisiDemo::aktif())->toBe($aktif)
+            ->and(GerbangSurvei::sumber())->toBe($aktif ? 'demo' : 'sekolah');
+    })->with([['demo', true], ['production', false], ['local', false], ['testing', false]]);
+
+    it('menyalakan panel Misi dan tur di server demo berpaket production', function (string $peran) {
+        ($this->lingkungan)('production');
+        config(['pikat-demo.aktif' => true]);
+        [$role, $url] = HALAMAN_AWAL[$peran];
+
+        ($this->buka)($role, $url)
+            ->assertSee(PENANDA_MISI.'="'.$peran.'"', false)
+            ->assertSee('pikat-tur-data', false)
+            ->assertSee('Selamat datang di demo PIKAT')
+            ->assertSee('data-tour=', false);
+
+        expect(GerbangSurvei::sumber())->toBe('demo');
+    })->with(['siswa', 'toolman', 'kaprog']);
+
+    it('tetap tidak tampil untuk admin walau dinyalakan', function () {
+        ($this->lingkungan)('production');
+        config(['pikat-demo.aktif' => true]);
+
+        ($this->buka)(RoleName::Admin, '/admin/meja')
+            ->assertDontSee(PENANDA_MISI, false)
+            ->assertDontSee('pikat-tur', false);
+    });
+
+    it('mematikan panel Misi dan tur walau APP_ENV=demo', function () {
+        ($this->lingkungan)('demo');
+        config(['pikat-demo.aktif' => false]);
+
+        ($this->buka)(RoleName::Student, '/siswa/katalog')
+            ->assertDontSee(PENANDA_MISI, false)
+            ->assertDontSee('pikat-tur', false)
+            ->assertDontSee('data-tour', false);
+
+        expect(GerbangSurvei::sumber())->toBe('sekolah');
+    });
+
+    it('membaca nilai .env sebagai true, false, atau kosong', function (?string $nilai, ?bool $hasil) {
+        $lama = getenv('PIKAT_FITUR_DEMO');
+        $nilai === null ? putenv('PIKAT_FITUR_DEMO') : putenv("PIKAT_FITUR_DEMO={$nilai}");
+        $_ENV['PIKAT_FITUR_DEMO'] = $_SERVER['PIKAT_FITUR_DEMO'] = $nilai;
+
+        try {
+            expect((require config_path('pikat-demo.php'))['aktif'])->toBe($hasil);
+        } finally {
+            $lama === false ? putenv('PIKAT_FITUR_DEMO') : putenv("PIKAT_FITUR_DEMO={$lama}");
+            unset($_ENV['PIKAT_FITUR_DEMO'], $_SERVER['PIKAT_FITUR_DEMO']);
+        }
+    })->with([['true', true], ['false', false], ['', null], [null, null]]);
 });
