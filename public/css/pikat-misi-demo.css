@@ -165,6 +165,8 @@
     text-decoration: none;
 }
 .pikat-misi-sekunder:hover { background: var(--pk-page); }
+/* "Ulangi tur" (P34) memakai gaya yang sama dalam bentuk tombol. */
+button.pikat-misi-sekunder { box-sizing: border-box; width: 100%; background: transparent; font: 500 14px/1.2 var(--font-family); cursor: pointer; }
 .pikat-misi-sekunder:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
 
 /* Mode gelap: aplikasi memakai mode terang (DESIGN.md), tetapi panel tetap terbaca bila kelas dark aktif. */

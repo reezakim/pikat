@@ -8,6 +8,7 @@ use App\Enums\ConditionStatus;
 use App\Enums\InspectionResult;
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
+use App\Filament\Support\TurDemo;
 use App\Models\Asset;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
@@ -38,6 +39,8 @@ class BorrowingActions
     {
         return self::base('tinjau', BorrowingStatus::PendingApproval)
             ->label('Tinjau')
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-tinjau'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-tinjau'))
             ->icon(Heroicon::ClipboardDocumentCheck)
             ->modalHeading('Tinjau pengajuan')
             ->modalWidth(Width::TwoExtraLarge)
@@ -112,6 +115,8 @@ class BorrowingActions
     {
         return self::base('serahkan', BorrowingStatus::Approved)
             ->label('Serahkan')
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-serahkan'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-serahkan'))
             ->icon(Heroicon::ArrowUpRight)
             ->modalHeading('Serahkan barang')
             ->modalWidth(Width::Large)
@@ -139,6 +144,8 @@ class BorrowingActions
     {
         return self::base('terima', BorrowingStatus::Active)
             ->label('Terima kembali')
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-terima'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-terima'))
             ->icon(Heroicon::InboxArrowDown)
             ->modalHeading('Terima kembali')
             ->modalWidth(Width::Large)
@@ -165,6 +172,8 @@ class BorrowingActions
     {
         return Action::make('periksa')
             ->label('Periksa')
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-periksa'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-periksa'))
             ->icon(Heroicon::MagnifyingGlass)
             ->button()
             ->visible(fn (BorrowingItem $record): bool => Gate::allows('process', Borrowing::class)

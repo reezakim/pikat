@@ -9,6 +9,7 @@ use App\Filament\Admin\Widgets\GrafikMasalah;
 use App\Filament\Admin\Widgets\GrafikPeminjaman;
 use App\Filament\Admin\Widgets\GrafikStatusAset;
 use App\Filament\Admin\Widgets\RingkasanAset;
+use App\Filament\Support\TurDemo;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -26,6 +27,12 @@ class Ringkasan extends Page
     protected static ?int $navigationSort = 0;
 
     protected string $view = 'filament.admin.ringkasan';
+
+    /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
+    public static function getNavigationItems(): array
+    {
+        return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-ringkasan');
+    }
 
     public static function canAccess(): bool
     {

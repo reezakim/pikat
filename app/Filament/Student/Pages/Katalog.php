@@ -4,6 +4,7 @@ namespace App\Filament\Student\Pages;
 
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
+use App\Filament\Support\TurDemo;
 use App\Models\AssetType;
 use App\Models\CatalogItem;
 use App\Models\Category;
@@ -42,6 +43,12 @@ class Katalog extends Page
 
     protected string $view = 'filament.student.katalog';
 
+    /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
+    public static function getNavigationItems(): array
+    {
+        return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-katalog');
+    }
+
     /** 'pinjam' atau 'minta'. */
     public string $tab = 'pinjam';
 
@@ -53,7 +60,7 @@ class Katalog extends Page
 
     /**
      * @var array<int, int> [catalog_item_id => 1]. Dikunci: hanya tambah() dan hapus() yang mengubahnya.
-     * Tetap dibaca lewat Keranjang::bersihkan(), dan diperiksa ulang di server saat diajukan.
+     *                      Tetap dibaca lewat Keranjang::bersihkan(), dan diperiksa ulang di server saat diajukan.
      */
     #[Locked]
     #[Session]
@@ -152,6 +159,8 @@ class Katalog extends Page
         return Action::make('ajukanMinta')
             ->label('Ajukan permintaan')
             ->icon(Heroicon::PaperAirplane)
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-ajukan-permintaan'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-minta'))
             ->disabled(Keranjang::bersihkan($this->keranjangMinta) === [])
             ->modalHeading('Ajukan permintaan')
             ->modalDescription('Toolman menentukan jumlah yang diberikan. Barang ini tidak perlu dikembalikan.')
@@ -187,6 +196,8 @@ class Katalog extends Page
         return Action::make('ajukan')
             ->label('Ajukan pinjaman')
             ->icon(Heroicon::PaperAirplane)
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-ajukan-pinjaman'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-ajukan'))
             ->disabled(Keranjang::bersihkan($this->keranjang) === [])
             ->modalHeading('Ajukan pinjaman')
             ->modalWidth(Width::Large)

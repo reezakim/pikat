@@ -5,12 +5,13 @@
     @include('filament.student.spanduk-sanksi')
 
     <x-filament::tabs label="Jenis pengajuan">
-        <x-filament::tabs.item :active="$tab !== 'minta'" wire:click="pilihTab('pinjam')">Pinjam</x-filament::tabs.item>
-        <x-filament::tabs.item :active="$tab === 'minta'" wire:click="pilihTab('minta')">Minta</x-filament::tabs.item>
+        {{-- data-tour: penanda tur demo (App\Filament\Support\TurDemo), tidak dirender di luar demo. --}}
+        <x-filament::tabs.item :active="$tab !== 'minta'" wire:click="pilihTab('pinjam')" :data-tour="\App\Filament\Support\TurDemo::nilai('tab-pinjam')">Pinjam</x-filament::tabs.item>
+        <x-filament::tabs.item :active="$tab === 'minta'" wire:click="pilihTab('minta')" :data-tour="\App\Filament\Support\TurDemo::nilai('tab-minta')">Minta</x-filament::tabs.item>
     </x-filament::tabs>
 
     <div class="pikat-saring">
-        <div class="pikat-cari">
+        <div class="pikat-cari" @if ($penandaCari = \App\Filament\Support\TurDemo::nilai('cari-barang')) data-tour="{{ $penandaCari }}" @endif>
             <label for="cari-katalog">Cari barang</label>
             <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
                 <x-filament::input id="cari-katalog" type="search" wire:model.live.debounce.400ms="cari" placeholder="Tipe, pabrikan, model, atau spesifikasi" />
@@ -114,7 +115,7 @@
                             <x-filament::badge color="info" icon="heroicon-m-shopping-bag">Di keranjang</x-filament::badge>
                             <x-filament::button wire:click="hapus({{ $item->id }})" color="gray" outlined>Hapus dari keranjang</x-filament::button>
                         @elseif ($nomor === null && $item->available_count > 0)
-                            <x-filament::button wire:click="tambah({{ $item->id }})" outlined>Pinjam</x-filament::button>
+                            <x-filament::button wire:click="tambah({{ $item->id }})" outlined :data-tour="\App\Filament\Support\TurDemo::nilai('aksi-pinjam')">Pinjam</x-filament::button>
                         @endif
                     </div>
                     @if ($item->available_count === 0)

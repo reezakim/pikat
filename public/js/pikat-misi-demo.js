@@ -90,6 +90,26 @@ window.pikatMisiDemo = function (konfigurasi) {
             this.simpan();
         },
 
+        /** Langkah tur terpandu selesai (resources/js/pikat-tur.js): misinya ikut tercentang. */
+        tandai(i) {
+            if (!Number.isInteger(i) || i < 0 || i >= this.total || this.centang[i]) {
+                return;
+            }
+
+            this.ubah(i, true);
+        },
+
+        /** Tur dimulai: laci ditutup tanpa memindahkan fokus, supaya tidak menutupi bagian yang disorot. */
+        tutupDiam() {
+            this.buka = false;
+            this.simpan();
+        },
+
+        ulangiTur() {
+            this.tutupDiam();
+            window.dispatchEvent(new CustomEvent('pikat-tur-ulangi'));
+        },
+
         /** Tautan survei menutup laci lebih dulu, supaya halaman survei terbuka tanpa laci di atasnya. */
         keSurvei() {
             this.buka = false;

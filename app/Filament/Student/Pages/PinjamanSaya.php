@@ -4,6 +4,7 @@ namespace App\Filament\Student\Pages;
 
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
+use App\Filament\Support\TurDemo;
 use App\Models\Borrowing;
 use App\Models\FollowUpMessage;
 use App\Services\DueExtensionService;
@@ -30,6 +31,12 @@ class PinjamanSaya extends Page
     protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.student.pinjaman-saya';
+
+    /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
+    public static function getNavigationItems(): array
+    {
+        return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-pinjaman');
+    }
 
     public function tambahWaktuAction(): Action
     {

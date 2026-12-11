@@ -9,12 +9,13 @@ RUN if [ "$INSTALL_DEV" != "true" ]; then \
         rm -rf tests docs phpunit.xml docker/postgres docker-compose*.yml .env*.example *.md; \
     fi
 
-# Aset Vite (suara notifikasi dan skripnya). Hanya hasil public/build yang dibawa ke image akhir.
+# Aset Vite (suara notifikasi, tur demo, dan skripnya). Hanya hasil public/build yang dibawa ke image akhir.
 FROM node:24.24.0-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json vite.config.js ./
 RUN npm ci --no-audit --no-fund
 COPY resources/js ./resources/js
+COPY resources/css ./resources/css
 COPY resources/sounds ./resources/sounds
 RUN npm run build
 

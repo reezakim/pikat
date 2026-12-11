@@ -7,10 +7,11 @@ use App\Filament\Admin\Widgets\AntreanPemeriksaan;
 use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Admin\Widgets\AntreanRusak;
 use App\Filament\Admin\Widgets\AntreanSanksi;
-use App\Filament\Admin\Widgets\AntreanTambahWaktu;
 use App\Filament\Admin\Widgets\AntreanSiapDiambil;
 use App\Filament\Admin\Widgets\AntreanStokMenipis;
+use App\Filament\Admin\Widgets\AntreanTambahWaktu;
 use App\Filament\Admin\Widgets\AntreanVerifikasi;
+use App\Filament\Support\TurDemo;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -29,6 +30,12 @@ class MejaToolman extends Page
     protected static ?int $navigationSort = 1;
 
     protected string $view = 'filament.admin.meja-toolman';
+
+    /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
+    public static function getNavigationItems(): array
+    {
+        return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-meja');
+    }
 
     public ?string $cari = '';
 

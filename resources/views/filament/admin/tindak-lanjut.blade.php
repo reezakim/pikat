@@ -22,7 +22,7 @@
             <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto()) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
         </div>
 
-        <dl class="pikat-ringkasan">
+        <dl class="pikat-ringkasan" @if ($penanda = \App\Filament\Support\TurDemo::nilai('kasus-ringkasan')) data-tour="{{ $penanda }}" @endif>
             <div><dt>Transaksi</dt><dd class="pikat-nomor">{{ $kasus->borrowingItem->borrowing->transaction_number }}</dd></div>
             <div><dt>Saat diserahkan</dt><dd>{{ $kasus->checkout_condition?->getLabel() ?? 'Tidak tercatat' }}</dd></div>
             <div><dt>Saat kembali</dt><dd>{{ $kasus->return_condition->getLabel() }}</dd></div>

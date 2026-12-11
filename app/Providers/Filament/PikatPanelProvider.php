@@ -6,8 +6,10 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Support\AvatarInisial;
 use App\Filament\Support\LoncengPikat;
 use App\Filament\Support\MisiDemo;
+use App\Filament\Support\TurDemo;
 use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\WajibGantiSandi;
+use Filament\Actions\View\ActionsRenderHook;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -71,6 +73,8 @@ abstract class PikatPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
             // Hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login. Di tempat lain kosong.
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => MisiDemo::render())
+            // Petunjuk tur di dalam jendela aksi (P34). Gerbang yang sama; kosong di luar demo.
+            ->renderHook(ActionsRenderHook::MODAL_CUSTOM_CONTENT_BEFORE, fn (array $data): string => TurDemo::petunjukJendela($data['action'] ?? null))
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

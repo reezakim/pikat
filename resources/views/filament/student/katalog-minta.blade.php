@@ -24,7 +24,7 @@
                     <x-filament::badge color="info" icon="heroicon-m-shopping-bag">Akan diminta</x-filament::badge>
                     <x-filament::button wire:click="hapusMinta({{ $item->id }})" color="gray" outlined>Batal minta</x-filament::button>
                 @elseif ($tersedia > 0)
-                    <x-filament::button wire:click="tambahMinta({{ $item->id }})" outlined>Minta</x-filament::button>
+                    <x-filament::button wire:click="tambahMinta({{ $item->id }})" outlined :data-tour="\App\Filament\Support\TurDemo::nilai('aksi-minta')">Minta</x-filament::button>
                 @endif
             </div>
         </li>

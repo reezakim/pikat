@@ -35,11 +35,15 @@ class MisiDemo
             return '';
         }
 
+        $survei = static::tautanSurvei($peran, 0, count($langkah));
+
         return view('filament.partials.misi-demo', [
             'peran' => $peran,
             'judul' => $misi['judul'] ?? 'Misi demo',
             'langkah' => $langkah,
-            'survei' => static::tautanSurvei($peran, 0, count($langkah)),
+            'survei' => $survei,
+            // Tur terpandu (P34): gerbang yang sama, jadi ikut dirender di sini.
+            'tur' => TurDemo::data($peran, $survei),
         ]);
     }
 

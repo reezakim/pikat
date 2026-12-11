@@ -6,6 +6,7 @@ use App\Enums\FollowUpStatus;
 use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
 use App\Filament\Support\Polling;
+use App\Filament\Support\TurDemo;
 use App\Models\Asset;
 use App\Models\FollowUp;
 use Filament\Support\Icons\Heroicon;
@@ -30,7 +31,10 @@ class RingkasanAset extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        return [
+        // Penanda tur demo pada keempat angka; tur menyorot wadah bersamanya. Kosong di luar demo.
+        $tanda = TurDemo::tanda('ringkasan-angka');
+
+        return array_map(fn (Stat $stat): Stat => $stat->extraAttributes($tanda, merge: true), [
             Stat::make('Aset tersedia', Asset::query()->allocatable()->count())
                 ->icon(Heroicon::OutlinedCheckCircle)
                 ->description('Siap dipinjam dan layak'),
@@ -43,7 +47,7 @@ class RingkasanAset extends StatsOverviewWidget
             Stat::make('Perlu tindak lanjut', FollowUp::whereIn('status', FollowUpStatus::withKaprog())->count())
                 ->icon(Heroicon::OutlinedExclamationTriangle)
                 ->description('Rusak, sudah diteruskan Toolman'),
-        ];
+        ]);
     }
 
     private function countStatus(OperationalStatus $status): int

@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Actions;
 
 use App\Enums\FollowUpStatus;
 use App\Filament\Support\Jalankan;
+use App\Filament\Support\TurDemo;
 use App\Models\FollowUp;
 use App\Services\FollowUps;
 use Filament\Actions\Action;
@@ -41,6 +42,8 @@ class FollowUpActions
     {
         return self::base('kirimPesan')
             ->label('Kirim pesan')
+            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-kirim-pesan'))
+            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-kirim-pesan'))
             ->icon(Heroicon::Envelope)
             ->visible(fn (?FollowUp $record): bool => (bool) $record?->isWithKaprog() && Gate::allows('handle', $record))
             ->modalHeading(fn (FollowUp $record): string => "Kirim pesan ke {$record->student->name}")

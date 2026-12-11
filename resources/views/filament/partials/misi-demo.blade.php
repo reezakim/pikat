@@ -11,6 +11,8 @@
     data-misi-demo="{{ $peran }}"
     x-data="pikatMisiDemo(@js(['peran' => $peran, 'total' => $total, 'survei' => $survei]))"
     x-on:keydown.escape="tutup()"
+    x-on:pikat-misi-centang.window="tandai($event.detail.indeks)"
+    x-on:pikat-misi-tutup.window="tutupDiam()"
 >
     <button
         type="button"
@@ -84,8 +86,13 @@
             @endforeach
         </ol>
 
+        {{-- Tur terpandu (P34): mulai lagi dari langkah pertama. --}}
+        <button type="button" class="pikat-misi-sekunder" x-on:click="ulangiTur()">Ulangi tur</button>
+
         @if ($survei)
             <a class="pikat-misi-sekunder" href="{{ $survei }}" x-bind:href="tautan()" x-on:click="keSurvei()">Sudah cukup mencoba? Isi survei</a>
         @endif
     </section>
 </div>
+
+@include('filament.partials.tur-demo', ['tur' => $tur])
