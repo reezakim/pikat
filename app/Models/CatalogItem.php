@@ -6,6 +6,7 @@ use App\Enums\BorrowingItemStatus;
 use App\Enums\TrackingMode;
 use App\Exceptions\WorkflowException;
 use App\Support\CsvBerkas;
+use App\Support\Demo\RuangScope;
 use App\Support\Kunci;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -250,7 +251,7 @@ class CatalogItem extends Model
     #[Scope]
     protected function withStock(Builder $query): void
     {
-        $query->with('stockBalance')->withSum(['borrowingItems as reserved_quantity' => fn (Builder $items) => $items
+        $query->with('stockBalance')->withSum(['borrowingItems as reserved_quantity' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)
             ->where('borrowing_type', BorrowingItem::TYPE_REQUEST)
             ->where('item_status', BorrowingItemStatus::Approved)], 'quantity_approved');
     }
@@ -261,7 +262,7 @@ class CatalogItem extends Model
     {
         $query->withAvailableCount()->withCount([
             'assets as total_count' => fn (Builder $assets) => $assets->shownToStudents(),
-            'borrowingItems as issued_count' => fn (Builder $items) => $items->where('item_status', BorrowingItemStatus::Issued),
+            'borrowingItems as issued_count' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)->where('item_status', BorrowingItemStatus::Issued),
         ]);
     }
 

@@ -154,16 +154,16 @@ describe('PIKAT_FITUR_DEMO', function () {
             ->and(GerbangSurvei::sumber())->toBe($aktif ? 'demo' : 'sekolah');
     })->with([['demo', true], ['production', false], ['local', false], ['testing', false]]);
 
-    it('menyalakan panel Misi dan tur di server demo berpaket production', function (string $peran) {
+    it('menyalakan panel Misi di server demo berpaket production', function (string $peran) {
         ($this->lingkungan)('production');
         config(['pikat-demo.aktif' => true]);
         [$role, $url] = HALAMAN_AWAL[$peran];
 
         ($this->buka)($role, $url)
             ->assertSee(PENANDA_MISI.'="'.$peran.'"', false)
-            ->assertSee('pikat-tur-data', false)
-            ->assertSee('Selamat datang di demo PIKAT')
-            ->assertSee('data-tour=', false);
+            // Tur satu cerita hanya untuk akun ruang demo (P36, TurDemoTest).
+            ->assertDontSee('pikat-tur-data', false)
+            ->assertDontSee('data-tour=', false);
 
         expect(GerbangSurvei::sumber())->toBe('demo');
     })->with(['siswa', 'toolman', 'kaprog']);

@@ -59,6 +59,12 @@ class FollowUp extends Model
         return $this->hasMany(FollowUpMessage::class)->orderBy('id');
     }
 
+    /** Di ruang demo, petugas di luar ruang (misalnya Admin) tidak terbaca (P35). */
+    private function namaPenyelesai(): string
+    {
+        return $this->resolver?->name ?? 'petugas';
+    }
+
     public function isWithKaprog(): bool
     {
         return in_array($this->status, FollowUpStatus::withKaprog(), true);
@@ -71,8 +77,8 @@ class FollowUp extends Model
             FollowUpStatus::Open => 'Belum diteruskan ke Kaprog.',
             FollowUpStatus::Forwarded => 'Diteruskan ke Kaprog pada '.Waktu::tampil($this->forwarded_at).'.',
             FollowUpStatus::Notified => 'Kaprog sudah mengirim pesan ke siswa.',
-            FollowUpStatus::Resolved => 'Diperbaiki pada '.Waktu::tampil($this->resolved_at)." oleh {$this->resolver->name}, kondisi sekarang {$this->asset->condition_status->getLabel()}.",
-            FollowUpStatus::WrittenOff => 'Ditutup tanpa perbaikan pada '.Waktu::tampil($this->resolved_at)." oleh {$this->resolver->name}: {$this->closing_reason}",
+            FollowUpStatus::Resolved => 'Diperbaiki pada '.Waktu::tampil($this->resolved_at)." oleh {$this->namaPenyelesai()}, kondisi sekarang {$this->asset->condition_status->getLabel()}.",
+            FollowUpStatus::WrittenOff => 'Ditutup tanpa perbaikan pada '.Waktu::tampil($this->resolved_at)." oleh {$this->namaPenyelesai()}: {$this->closing_reason}",
         };
     }
 

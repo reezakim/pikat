@@ -68,8 +68,8 @@ class FollowUpResource extends Resource
             ->defaultSort('id', 'desc')
             ->recordActions([
                 Action::make('lihat')->label('Lihat')->icon(Heroicon::OutlinedEye)
-                    // Tur demo hanya menunjuk kasus yang menunggu Kaprog.
-                    ->extraAttributes(fn (FollowUp $record): array => $record->isWithKaprog() ? TurDemo::tanda('aksi-lihat') : [])
+                    // Tur demo hanya menunjuk kasus dari ceritanya sendiri.
+                    ->extraAttributes(fn (FollowUp $record): array => TurDemo::tandaPinjaman('aksi-lihat', $record->borrowingItem->borrowing_id))
                     ->url(fn (FollowUp $record): string => self::getUrl('lihat', ['record' => $record])),
             ])
             ->emptyStateHeading('Tidak ada tindak lanjut')

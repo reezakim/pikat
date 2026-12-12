@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\BorrowingItemStatus;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
+use App\Models\User;
 use App\Support\Waktu;
 
 /** Toolman: barang belum kembali setelah waktu kembali lewat (pikat:periksa-terlambat). */
@@ -33,6 +34,11 @@ class BarangTerlambat extends PemberitahuanPikat
     public function tautan(): string
     {
         return self::tautanPetugas($this->pinjaman);
+    }
+
+    public function siswaTerkait(): ?User
+    {
+        return $this->pinjaman->user;
     }
 
     protected function ikon(): string

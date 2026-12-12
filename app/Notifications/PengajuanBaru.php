@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Borrowing;
+use App\Models\User;
 
 /** Toolman: siswa mengajukan pinjaman atau permintaan baru. */
 class PengajuanBaru extends PemberitahuanPikat
@@ -27,6 +28,11 @@ class PengajuanBaru extends PemberitahuanPikat
     public function tautan(): string
     {
         return self::tautanPetugas($this->pinjaman);
+    }
+
+    public function siswaTerkait(): ?User
+    {
+        return $this->pinjaman->user;
     }
 
     protected function ikon(): string

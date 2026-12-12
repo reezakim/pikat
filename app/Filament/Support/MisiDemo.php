@@ -15,7 +15,8 @@ use Illuminate\Support\HtmlString;
  * Panel "Misi demo" (config/pikat-demo.php). Hanya di APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login.
  *
  * Lingkungan diperiksa lebih dulu, jadi di production, local, dan tes tidak ada markup, skrip, atau query tambahan.
- * Centang disimpan di localStorage browser, bukan dibaca dari database: akun demo dipakai bersama banyak orang.
+ * Centang disimpan di localStorage browser per peran dan per akun, bukan di database: akun Toolman dan Kaprog dipakai
+ * bersama, dan satu akun boleh dipakai di beberapa perangkat sekaligus.
  */
 class MisiDemo
 {
@@ -36,14 +37,17 @@ class MisiDemo
         }
 
         $survei = static::tautanSurvei($peran, 0, count($langkah));
+        // Kunci localStorage per akun (P35): orang lain dengan akun lain di browser yang sama mulai dari awal.
+        $akun = (string) Filament::auth()->user()->username;
 
         return view('filament.partials.misi-demo', [
             'peran' => $peran,
+            'akun' => $akun,
             'judul' => $misi['judul'] ?? 'Misi demo',
             'langkah' => $langkah,
             'survei' => $survei,
-            // Tur terpandu (P34): gerbang yang sama, jadi ikut dirender di sini.
-            'tur' => TurDemo::data($peran, $survei),
+            // Tur satu cerita (P36) hanya untuk akun ruang demo.
+            'tur' => ($ruang = TurDemo::ruang()) === null ? null : TurDemo::data($peran, $ruang, $survei),
         ]);
     }
 

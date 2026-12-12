@@ -4,11 +4,11 @@
 
 <x-filament-panels::page>
     @forelse ($pesan as $baris)
-        <article class="pikat-pinjaman" wire:key="pesan-{{ $baris->id }}">
+        <article class="pikat-pinjaman" wire:key="pesan-{{ $baris->id }}" @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('pesan-kaprog', $baris->followUp->borrowingItem->borrowing_id)) data-tour="{{ $penanda['data-tour'] }}" @endif>
             <header>
                 <div>
                     <h2>{{ $baris->followUp->asset->catalogItem->name }}</h2>
-                    <p class="pikat-kecil">Dari {{ $baris->sender->name }}, {{ Waktu::tampil($baris->created_at) }}</p>
+                    <p class="pikat-kecil">Dari {{ $baris->sender?->name ?? 'petugas' }}, {{ Waktu::tampil($baris->created_at) }}</p>
                 </div>
                 @if ($baris->read_at)
                     <x-filament::badge color="gray" icon="heroicon-m-check">Sudah dibaca</x-filament::badge>

@@ -18,8 +18,8 @@
 
     @forelse ($pinjaman as $transaksi)
         <article class="pikat-pinjaman" id="pinjaman-{{ $transaksi->id }}" wire:key="pinjaman-{{ $transaksi->id }}">
-            {{-- Tur demo menyorot pengajuan terbaru (paling atas). --}}
-            <header @if ($loop->first && ($penanda = \App\Filament\Support\TurDemo::nilai('status-pinjaman'))) data-tour="{{ $penanda }}" @endif>
+            {{-- Tur demo menyorot pinjaman milik ceritanya, bukan yang terbaru. --}}
+            <header @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('status-pinjaman', $transaksi->id)) data-tour="{{ $penanda['data-tour'] }}" @endif>
                 <div>
                     <h2>{{ $transaksi->itemSummary() }}</h2>
                     <p class="pikat-nomor">{{ $transaksi->transaction_number }}</p>

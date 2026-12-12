@@ -202,7 +202,7 @@ describe('ekspor CSV', function () {
         $judul = EksporSurvei::judul();
 
         expect(array_slice($judul, 0, 3))->toBe(['Submission ID', 'Respondent ID', 'Submitted at'])
-            ->and(array_slice($judul, -4))->toBe(['sumber', 'peran', 'misi_selesai', 'misi_total'])
+            ->and(array_slice($judul, -6))->toBe(['sumber', 'peran', 'misi_selesai', 'misi_total', 'tur_bab', 'tur_selesai'])
             ->and($judul)->toContain('Aktivitas Utama Saat Ini', 'Langkah Mana yang membingungkan', 'Saya merasa aplikasi ini mudah digunakan.',
                 'Informasi ketersediaan barang membantu saya sebelum mengajukan peminjaman', 'Kritik dan saran')
             ->and($judul)->not->toContain('skor_sus')

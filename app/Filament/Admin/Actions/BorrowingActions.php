@@ -39,8 +39,8 @@ class BorrowingActions
     {
         return self::base('tinjau', BorrowingStatus::PendingApproval)
             ->label('Tinjau')
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-tinjau'))
-            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-tinjau'))
+            ->extraAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('aksi-tinjau', $record?->id))
+            ->extraModalWindowAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('jendela-tinjau', $record?->id))
             ->icon(Heroicon::ClipboardDocumentCheck)
             ->modalHeading('Tinjau pengajuan')
             ->modalWidth(Width::TwoExtraLarge)
@@ -115,8 +115,8 @@ class BorrowingActions
     {
         return self::base('serahkan', BorrowingStatus::Approved)
             ->label('Serahkan')
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-serahkan'))
-            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-serahkan'))
+            ->extraAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('aksi-serahkan', $record?->id))
+            ->extraModalWindowAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('jendela-serahkan', $record?->id))
             ->icon(Heroicon::ArrowUpRight)
             ->modalHeading('Serahkan barang')
             ->modalWidth(Width::Large)
@@ -144,8 +144,8 @@ class BorrowingActions
     {
         return self::base('terima', BorrowingStatus::Active)
             ->label('Terima kembali')
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-terima'))
-            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-terima'))
+            ->extraAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('aksi-terima', $record?->id))
+            ->extraModalWindowAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('jendela-terima', $record?->id))
             ->icon(Heroicon::InboxArrowDown)
             ->modalHeading('Terima kembali')
             ->modalWidth(Width::Large)
@@ -172,8 +172,8 @@ class BorrowingActions
     {
         return Action::make('periksa')
             ->label('Periksa')
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-periksa'))
-            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-periksa'))
+            ->extraAttributes(fn (?BorrowingItem $record): array => TurDemo::tandaPinjaman('aksi-periksa', $record?->borrowing_id))
+            ->extraModalWindowAttributes(fn (?BorrowingItem $record): array => TurDemo::tandaPinjaman('jendela-periksa', $record?->borrowing_id))
             ->icon(Heroicon::MagnifyingGlass)
             ->button()
             ->visible(fn (BorrowingItem $record): bool => Gate::allows('process', Borrowing::class)

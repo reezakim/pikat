@@ -1,285 +1,432 @@
 <?php
 
+use App\Enums\ConditionStatus;
+use App\Enums\InspectionResult;
+use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
+use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Student\Pages\Katalog;
+use App\Filament\Student\Pages\Pesan;
 use App\Filament\Support\TurDemo;
+use App\Filament\Survei\IsiSurveiSiswa;
 use App\Models\Asset;
+use App\Models\Borrowing;
+use App\Models\CatalogItem;
+use App\Models\DemoRoom;
+use App\Models\FollowUp;
+use App\Models\FollowUpMessage;
+use App\Models\SurveyResponse;
 use App\Models\User;
+use App\Services\BorrowingWorkflow;
+use App\Services\ConsumableWorkflow;
+use App\Services\DemoStockSource;
+use App\Services\FollowUps;
+use App\Services\RuangDemo;
+use App\Services\TurRuang;
+use App\Support\Survei\EksporSurvei;
 use Filament\Actions\View\ActionsRenderHook;
 use Filament\Facades\Filament;
 use Filament\Support\Facades\FilamentView;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /*
- * Tur terpandu demo (P34). Gerbangnya sama dengan panel Misi demo: hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog.
- * Di luar itu tidak ada skrip, gaya, data, sambutan, maupun penanda data-tour di halaman.
+ * Tur satu cerita (P36). Hanya untuk akun ruang demo (P35), jadi tesnya memakai grup "ruang-demo".
  */
 
 const HALAMAN_TUR = [
     'siswa' => [RoleName::Student, '/siswa/katalog'],
     'toolman' => [RoleName::Toolman, '/admin/meja'],
     'kaprog' => [RoleName::Kaprog, '/admin/ringkasan'],
-    'admin' => [RoleName::Admin, '/admin/meja'],
 ];
 
-/** Semua penanda yang mungkin dirender. Tes di bawah memastikan tiap sasaran tur ada di daftar ini dan di kodenya. */
+/** Semua penanda yang dirender aplikasi. Lonceng milik Filament, dikenali dari kelasnya. */
 const PENANDA_TUR = [
-    'nav-katalog', 'nav-pinjaman', 'nav-meja', 'nav-ringkasan', 'nav-tindak-lanjut',
-    'tab-pinjam', 'tab-minta', 'cari-barang', 'aksi-pinjam', 'aksi-minta',
+    'nav-katalog', 'nav-pinjaman', 'nav-pesan', 'nav-meja', 'nav-ringkasan', 'nav-tindak-lanjut',
+    'tab-minta', 'cari-barang', 'aksi-pinjam', 'aksi-minta',
     'aksi-ajukan-pinjaman', 'jendela-ajukan', 'aksi-ajukan-permintaan', 'jendela-minta', 'status-pinjaman',
-    'antrean-sanksi', 'aksi-tinjau', 'jendela-tinjau', 'aksi-serahkan', 'jendela-serahkan',
-    'aksi-terima', 'jendela-terima', 'aksi-periksa', 'jendela-periksa',
-    'ringkasan-angka', 'aksi-lihat', 'kasus-ringkasan', 'aksi-kirim-pesan', 'jendela-kirim-pesan',
+    'aksi-tinjau', 'jendela-tinjau', 'aksi-serahkan', 'jendela-serahkan',
+    'aksi-terima', 'jendela-terima', 'aksi-periksa', 'jendela-periksa', 'aksi-teruskan', 'jendela-teruskan',
+    'ringkasan-angka', 'aksi-lihat', 'kasus-ringkasan', 'aksi-kirim-pesan', 'jendela-kirim-pesan', 'pesan-kaprog',
 ];
 
-beforeEach(function () {
-    $this->lingkungan = fn (string $env) => $this->app['env'] = $env;
-    $this->buka = fn (RoleName $role, string $url) => $this->actingAs(User::factory()->role($role)->create())->get($url)->assertOk();
+function semuaLangkah(): array
+{
+    return TurRuang::bab()->flatMap(fn (array $bab) => $bab['langkah'])->all();
+}
+
+describe('tanpa ruang demo', function () {
+    it('tidak memuat tur untuk akun biasa, di lingkungan apa pun', function (string $env, string $peran) {
+        $this->app['env'] = $env;
+        [$role, $url] = HALAMAN_TUR[$peran];
+
+        $this->actingAs(User::factory()->role($role)->create())->get($url)->assertOk()
+            ->assertDontSee('pikat-tur-data', false)
+            ->assertDontSee('data-tour', false)
+            ->assertDontSee('Selamat datang di demo PIKAT')
+            ->assertDontSee('Ulangi tur');
+        expect(Route::has('demo.tur'))->toBeFalse();
+        $this->post('/demo/tur', ['aksi' => 'mulai'])->assertNotFound();
+    })->with(['production', 'local', 'testing', 'demo'])->with(array_keys(HALAMAN_TUR));
 });
 
-it('tidak memuat aset, data, sambutan, atau penanda tur di luar demo', function (string $env, string $peran) {
-    ($this->lingkungan)($env);
-    [$role, $url] = HALAMAN_TUR[$peran];
+describe('di ruang demo', function () {
+    beforeEach(function () {
+        $this->freezeSecond();
+        $this->seed();
+        User::query()->update(['must_change_password' => false]);
+        $this->alur = app(BorrowingWorkflow::class);
+        $this->tur = app(TurRuang::class);
 
-    ($this->buka)($role, $url)
-        ->assertDontSee('pikat-tur', false)
-        ->assertDontSee('data-tour', false)
-        ->assertDontSee('data-tur-sambutan', false)
-        ->assertDontSee('Selamat datang di demo PIKAT')
-        ->assertDontSee('Ulangi tur');
-})->with(['production', 'local', 'testing'])->with(array_keys(HALAMAN_TUR));
+        $this->ruang = function (string $ip = '10.0.0.1'): object {
+            auth()->logout();
+            $ruang = app(RuangDemo::class)->buat($ip);
 
-it('memuat tur di demo untuk siswa, toolman, dan kaprog', function (string $peran, string $nav) {
-    ($this->lingkungan)('demo');
-    [$role, $url] = HALAMAN_TUR[$peran];
+            return (object) ['id' => $ruang->id, ...collect(RuangDemo::PERAN)->map(fn ($_, string $peran) => app(RuangDemo::class)->akun($ruang, $peran))->all()];
+        };
+        $this->unit = fn (): Asset => Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->orderBy('id')->firstOrFail();
+        $this->ajukan = function (object $ruang, ?Asset $unit = null): Borrowing {
+            $this->actingAs($ruang->siswa);
 
-    ($this->buka)($role, $url)
-        ->assertSee('id="pikat-tur-data"', false)
-        ->assertSee('/build/assets/pikat-tur-', false)
-        ->assertSee('data-tur-sambutan', false)
-        ->assertSee('Selamat datang di demo PIKAT')
-        ->assertSee('Kamu masuk sebagai <strong>'.TurDemo::PERAN[$peran].'</strong>', false)
-        ->assertSee('Mulai tur')
-        ->assertSee('Lewati, saya coba sendiri')
-        ->assertSee('Ulangi tur')
-        ->assertSee('data-tour="'.$nav.'"', false)
-        // Dibundel Vite, tanpa CDN.
-        ->assertDontSee('cdn.jsdelivr', false)
-        ->assertDontSee('unpkg.com', false)
-        ->assertDontSee('cdnjs', false);
-})->with([['siswa', 'nav-katalog'], ['toolman', 'nav-meja'], ['kaprog', 'nav-ringkasan']]);
+            return $this->alur->request($ruang->siswa, 'praktik', now()->addHours(3), [($unit ?? ($this->unit)())->catalog_item_id => 1], true);
+        };
+        $this->status = fn (object $ruang): DemoRoom => DemoRoom::findOrFail($ruang->id);
+        $this->fakta = fn (object $ruang): array => $this->tur->fakta(($this->status)($ruang));
+        /** Akun segar: relasi ruang dibaca ulang, seperti pada permintaan baru. */
+        $this->sebagai = function (User $user) {
+            $this->flushSession();
 
-it('tidak memuat tur untuk admin, bahkan di demo', function (string $url) {
-    ($this->lingkungan)('demo');
+            return $this->actingAs(User::withoutGlobalScopes()->findOrFail($user->id));
+        };
+        $this->kirim = fn (User $user, string $aksi, array $isi = []) => ($this->sebagai)($user)->postJson('/demo/tur', ['aksi' => $aksi, ...$isi]);
+    });
 
-    ($this->buka)(RoleName::Admin, $url)
-        ->assertDontSee('pikat-tur', false)
-        ->assertDontSee('data-tour', false);
-})->with(['/admin/meja', '/admin/ringkasan', '/admin/tindak-lanjut']);
+    it('memuat tur dan sambutan untuk ketiga peran', function () {
+        $a = ($this->ruang)();
 
-it('tidak memuat tur di halaman login', function (string $url) {
-    ($this->lingkungan)('demo');
+        foreach (HALAMAN_TUR as $peran => [$role, $url]) {
+            $html = ($this->sebagai)($a->{$peran})->get($url)->assertOk()
+                ->assertSee('id="pikat-tur-data"', false)->assertSee('/build/assets/pikat-tur-', false)
+                ->assertSee('Selamat datang di demo PIKAT')
+                ->assertSee('Kamu masuk sebagai <strong>'.TurDemo::PERAN[$peran].'</strong>', false)
+                ->assertSee('Lewati bab ini')->assertSee('Keluar dari tur')->assertSee('Ulangi tur dari awal')
+                // Sasaran langkah pertama Toolman. Kelas milik Filament: gagal di sini berarti berubah saat dinaikkan.
+                ->assertSee('fi-topbar-database-notifications-btn', false)
+                ->assertDontSee('cdn.jsdelivr', false)->assertDontSee('unpkg.com', false)
+                ->getContent();
+            // Sambutan dan penutup, masing-masing enam simpul.
+            expect(substr_count($html, 'data-tur-simpul'))->toBe(12);
+        }
+    });
 
-    $this->get($url)->assertOk()->assertDontSee('pikat-tur', false)->assertDontSee('data-tour', false);
-})->with(['/siswa/login', '/admin/login']);
+    it('tidak memuat tur untuk Admin di server demo', function () {
+        ($this->sebagai)(User::withoutGlobalScopes()->firstWhere('username', 'admin'))->get('/admin/meja')->assertOk()
+            ->assertDontSee('pikat-tur', false)->assertDontSee('data-tour', false);
+    });
 
-it('menyorot simpul alur milik peran yang sedang dipakai', function (string $peran, int $jumlah) {
-    ($this->lingkungan)('demo');
-    [$role, $url] = HALAMAN_TUR[$peran];
+    it('menyimpan status tur per ruang dan melanjutkannya setelah pindah peran', function () {
+        $a = ($this->ruang)();
+        $b = ($this->ruang)('10.0.0.2');
 
-    $html = ($this->buka)($role, $url)->getContent();
+        ($this->kirim)($a->siswa, 'mulai')->assertOk()->assertJson(['status' => 'jalan', 'langkah' => 'buka-katalog', 'fakta' => []]);
+        ($this->ajukan)($a);
+        ($this->kirim)($a->siswa, 'langkah', ['langkah' => 'lonceng'])->assertOk()->assertJson(['langkah' => 'lonceng', 'fakta' => ['diajukan']]);
 
-    expect(substr_count($html, 'pikat-alur-satu is-peran'))->toBe($jumlah)
-        ->and(substr_count($html, 'data-tur-simpul'))->toBe(6);
-})->with([['siswa', 2], ['toolman', 4], ['kaprog', 1]]);
+        $this->withCookie(RuangDemo::COOKIE, (string) $a->id)->post('/demo/peran/toolman')->assertRedirect(url('/admin/meja'));
+        expect(auth()->id())->toBe($a->toolman->id);
+        $this->get('/admin/meja')->assertOk()->assertSee('"keadaan":{"status":"jalan","langkah":"lonceng","fakta":["diajukan"]}', false);
 
-it('memasang penanda tur pada halaman siswa', function () {
-    ($this->lingkungan)('demo');
-    $this->seed();
-    $siswa = User::firstWhere('username', 'siswa');
-    $siswa->forceFill(['must_change_password' => false])->save();
+        expect(($this->status)($a)->tur_bab)->toBe('setujui')->and(($this->status)($b)->tur_status)->toBe('baru');
+        ($this->sebagai)($b->toolman)->get('/admin/meja')->assertSee('"keadaan":{"status":"baru","langkah":null,"fakta":[]}', false);
+    });
 
-    $this->actingAs($siswa)->get('/siswa/katalog')->assertOk()
-        ->assertSee('data-tour="nav-katalog"', false)
-        ->assertSee('data-tour="nav-pinjaman"', false)
-        ->assertSee('data-tour="tab-pinjam"', false)
-        ->assertSee('data-tour="tab-minta"', false)
-        ->assertSee('data-tour="cari-barang"', false)
-        ->assertSee('data-tour="aksi-pinjam"', false);
-});
+    it('menyasar pinjaman tur ruang sendiri, walau ruang ini dan ruang lain punya pengajuan lebih baru', function () {
+        $a = ($this->ruang)();
+        $b = ($this->ruang)('10.0.0.2');
+        $units = Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->orderBy('id')->get()->unique('catalog_item_id')->values();
 
-it('memasang penanda tur pada antrean dan tombol Toolman', function () {
-    $this->seed();
-    User::query()->update(['must_change_password' => false]);
-    $siswa = User::firstWhere('username', 'siswa');
-    $unit = Asset::firstWhere('inventory_number', 'DEMO-015');
+        ($this->kirim)($a->siswa, 'mulai');
+        $milikTur = ($this->ajukan)($a, $units[0]);
+        $lebihBaru = ($this->ajukan)($a, $units[1]);
+        ($this->kirim)($b->siswa, 'mulai');
+        $milikB = ($this->ajukan)($b, $units[2]);
 
-    // Pengajuan dibuat di luar demo; penanda hanya diperiksa di halaman Toolman.
-    Filament::setCurrentPanel('student');
-    $this->actingAs($siswa);
-    Livewire::test(Katalog::class)
-        ->call('tambah', $unit->catalog_item_id)
-        ->callAction('ajukan', ['purpose' => 'Praktik', 'requested_due_at' => now('Asia/Jakarta')->addDays(2)->format('Y-m-d H:i')])
-        ->assertHasNoFormErrors();
+        expect(($this->status)($a)->tur_pinjaman_id)->toBe($milikTur->id)->and(($this->status)($b)->tur_pinjaman_id)->toBe($milikB->id);
 
-    ($this->lingkungan)('demo');
-    $html = $this->actingAs(User::firstWhere('username', 'toolman'))->get('/admin/meja')->assertOk()->getContent();
+        $html = ($this->sebagai)($a->toolman)->get('/admin/meja')->assertOk()->getContent();
+        expect(substr_count($html, 'data-tour="aksi-tinjau"'))->toBe(1);
 
-    foreach (['antrean-persetujuan', 'antrean-siap-diambil', 'antrean-dipinjam', 'antrean-pemeriksaan', 'antrean-rusak', 'antrean-sanksi', 'aksi-tinjau'] as $penanda) {
-        expect($html)->toContain('data-tour="'.$penanda.'"');
-    }
-});
+        // Baris bertanda adalah baris pinjaman tur, di urutan mana pun ia tampil.
+        $potong = fn (string $isi, string $tanda): string => Str::afterLast(Str::before($isi, $tanda), 'PJM-');
+        expect('PJM-'.Str::before($potong($html, 'data-tour="aksi-tinjau"'), "\n"))->toContain($milikTur->transaction_number);
 
-it('menaruh petunjuk langkah tur di dalam jendela aksi hanya di demo', function (string $env, bool $tampil) {
-    $this->seed();
-    $siswa = User::firstWhere('username', 'siswa');
-    $siswa->forceFill(['must_change_password' => false])->save();
-    $unit = Asset::firstWhere('inventory_number', 'DEMO-015');
+        $html = ($this->sebagai)($a->siswa)->get('/siswa/pinjaman')->assertOk()->getContent();
+        expect(substr_count($html, 'data-tour="status-pinjaman"'))->toBe(1)
+            ->and(Str::before(Str::after($html, 'data-tour="status-pinjaman"'), '</header>'))->toContain($milikTur->transaction_number)->not->toContain($lebihBaru->transaction_number);
 
-    ($this->lingkungan)($env);
-    Filament::setCurrentPanel('student');
-    $this->actingAs($siswa);
+        // Menyetujui pengajuan lain tidak memajukan tur.
+        $this->actingAs($a->toolman);
+        $this->alur->approve($lebihBaru, $a->toolman, [$lebihBaru->items()->sole()->id => $units[1]->id], now()->addHours(3));
+        expect(($this->fakta)($a))->toBe(['diajukan']);
+    });
 
-    // Modal aksi Filament dirender terpisah dari HTML halaman; yang diuji adalah aksi asli Katalog dan isi render hook-nya.
-    // Render hook panel baru terdaftar saat panel di-boot, seperti pada request sungguhan.
-    Filament::bootCurrentPanel();
-    $aksi = Livewire::test(Katalog::class)
-        ->call('tambah', $unit->catalog_item_id)
-        ->mountAction('ajukan')
-        ->instance()
-        ->getMountedAction();
-    $isi = FilamentView::renderHook(ActionsRenderHook::MODAL_CUSTOM_CONTENT_BEFORE, data: ['action' => $aksi])->toHtml();
+    it('membaca fakta dari awal sampai pesan dibaca, lalu mencatat tur selesai', function () {
+        app(DemoStockSource::class)->sync();
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        $unit = ($this->unit)();
+        $pinjaman = ($this->ajukan)($a, $unit);
+        $item = $pinjaman->items()->sole();
+        $rj45 = CatalogItem::query()->requestable()->where('name', 'ilike', '%RJ45%')->firstOrFail();
+        app(ConsumableWorkflow::class)->request($a->siswa, 'praktik', [$rj45->id => 2]);
+        expect(($this->fakta)($a))->toBe(['permintaan-diajukan', 'diajukan']);
 
-    if ($tampil) {
+        $this->actingAs($a->toolman);
+        $this->alur->approve($pinjaman, $a->toolman, [$item->id => $unit->id], now()->addHours(3));
+        expect(($this->fakta)($a))->toContain('disetujui')->not->toContain('diserahkan');
+        $this->alur->checkout($pinjaman, $a->toolman);
+        expect(($this->fakta)($a))->toContain('diserahkan')->not->toContain('diterima');
+        $this->alur->receive($pinjaman, $a->toolman, [$item->id]);
+        expect(($this->fakta)($a))->toContain('diterima')->not->toContain('diperiksa');
+        $this->alur->inspect($item, $a->toolman, InspectionResult::Damaged, ConditionStatus::Damaged, 'port rusak');
+        expect(($this->fakta)($a))->toContain('diperiksa')->not->toContain('diteruskan')->not->toContain('lolos');
+
+        $html = ($this->sebagai)($a->toolman)->get('/admin/meja')->getContent();
+        expect($html)->toContain('data-tour="aksi-teruskan"');
+        $kasus = FollowUp::query()->sole();
+        app(FollowUps::class)->forward($kasus, $a->toolman);
+        expect(($this->fakta)($a))->toContain('diteruskan')->not->toContain('pesan-dikirim');
+
+        ($this->sebagai)($a->kaprog)->get('/admin/tindak-lanjut')->assertOk()->assertSee('data-tour="aksi-lihat"', false);
+        $this->get("/admin/tindak-lanjut/{$kasus->id}")->assertOk()->assertSee('data-tour="kasus-ringkasan"', false)->assertSee('data-tour="aksi-kirim-pesan"', false);
+        app(FollowUps::class)->sendMessage($kasus, $a->kaprog, 'temui saya');
+        expect(($this->fakta)($a))->toContain('pesan-dikirim')->not->toContain('pesan-dibaca');
+
+        // Sampai penutup sebelum pesannya dibaca belum dihitung selesai.
+        ($this->kirim)($a->siswa, 'langkah', ['langkah' => 'penutup']);
+        expect(($this->status)($a)->tur_selesai_at)->toBeNull();
+
+        ($this->sebagai)($a->siswa)->get('/siswa/pesan')->assertOk()->assertSee('data-tour="pesan-kaprog"', false);
+        Filament::setCurrentPanel('student');
+        Livewire::test(Pesan::class)->call('tandaiDibaca', FollowUpMessage::query()->sole()->id);
+        ($this->kirim)($a->siswa, 'langkah', ['langkah' => 'penutup'])->assertJson(['langkah' => 'penutup']);
+        expect(($this->status)($a)->tur_selesai_at)->not->toBeNull()->and(($this->status)($a)->tur_bab)->toBe('penutup');
+
+        ($this->kirim)($a->siswa, 'tutup')->assertJson(['status' => 'selesai', 'langkah' => null]);
+    });
+
+    it('mengenali barang yang lolos pemeriksaan dan pengajuan yang ditolak', function () {
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        $unit = ($this->unit)();
+        $pinjaman = ($this->ajukan)($a, $unit);
+        $item = $pinjaman->items()->sole();
+        $this->actingAs($a->toolman);
+        $this->alur->approve($pinjaman, $a->toolman, [$item->id => $unit->id], now()->addHours(3));
+        $this->alur->checkout($pinjaman, $a->toolman);
+        $this->alur->receive($pinjaman, $a->toolman, [$item->id]);
+        $this->alur->inspect($item, $a->toolman, InspectionResult::Passed, ConditionStatus::Good);
+        expect(($this->fakta)($a))->toContain('lolos');
+
+        // Mengulang tur memulai cerita dengan pengajuan baru.
+        ($this->kirim)($a->siswa, 'mulai')->assertJson(['langkah' => 'buka-katalog', 'fakta' => []]);
+        $kedua = ($this->ajukan)($a);
+        $this->actingAs($a->toolman);
+        $this->alur->reject($kedua, $a->toolman, 'dipakai kelas lain');
+        expect(($this->fakta)($a))->toBe(['diajukan', 'ditolak'])->and(($this->status)($a)->tur_pinjaman_id)->toBe($kedua->id);
+    });
+
+    it('mengenali unit yang habis diambil ruang lain, dan tidak menyarankan barang yang sudah ditunggu', function () {
+        $a = ($this->ruang)();
+        $b = ($this->ruang)('10.0.0.2');
+        $unit = ($this->unit)();
+        // Sisakan satu unit untuk barang ini.
+        Asset::query()->where('catalog_item_id', $unit->catalog_item_id)->whereKeyNot($unit->id)->update(['operational_status' => OperationalStatus::Maintenance]);
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->ajukan)($a, $unit);
+
+        ($this->sebagai)($b->siswa);
+        $teks = collect(TurDemo::data('siswa', ($this->status)($b), null)['langkah'])->firstWhere('id', 'cari-pinjam')['teks'];
+        expect($teks)->not->toContain(e($unit->catalogItem->name));
+
+        $milikB = ($this->ajukan)($b, $unit);
+        $this->actingAs($a->toolman);
+        expect(($this->fakta)($a))->toBe(['diajukan']);
+        $this->actingAs($b->toolman);
+        $this->alur->approve($milikB, $b->toolman, [$milikB->items()->sole()->id => $unit->id], now()->addHours(3));
+        $this->actingAs($a->toolman);
+        expect(($this->fakta)($a))->toBe(['diajukan', 'kehabisan']);
+    });
+
+    it('melewati bab, keluar, dan melanjutkan', function () {
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->kirim)($a->siswa, 'lewati')->assertJson(['status' => 'jalan', 'langkah' => 'lonceng']);
+        ($this->kirim)($a->toolman, 'keluar')->assertJson(['status' => 'keluar', 'langkah' => 'lonceng']);
+
+        // Di luar tur, pengajuan tidak dicatat sebagai tokoh cerita, dan langkah tidak berubah.
+        ($this->ajukan)($a);
+        ($this->kirim)($a->siswa, 'langkah', ['langkah' => 'periksa'])->assertJson(['langkah' => 'lonceng', 'fakta' => []]);
+        $this->withCookie(RuangDemo::COOKIE, (string) $a->id)->post('/demo/peran/kaprog')->assertRedirect(url('/admin/ringkasan'));
+
+        ($this->kirim)($a->kaprog, 'lanjutkan')->assertJson(['status' => 'jalan', 'langkah' => 'lonceng']);
+        foreach (range(1, 8) as $_) {
+            ($this->kirim)($a->siswa, 'lewati');
+        }
+        expect(($this->status)($a))->tur_langkah->toBe('penutup')->tur_bab->toBe('penutup')->tur_selesai_at->toBeNull();
+
+        // Mengulang tidak menghapus bab terjauh.
+        ($this->kirim)($a->siswa, 'mulai');
+        expect(($this->status)($a)->tur_bab)->toBe('penutup');
+    });
+
+    it('menolak status tur dari akun biasa, tamu, dan masukan yang tidak sah', function () {
+        $a = ($this->ruang)();
+        auth()->logout();
+        $this->postJson('/demo/tur', ['aksi' => 'mulai'])->assertUnauthorized();
+        $this->actingAs(User::withoutGlobalScopes()->firstWhere('username', 'toolman'))->postJson('/demo/tur', ['aksi' => 'mulai'])->assertForbidden();
+
+        ($this->kirim)($a->siswa, 'hapus')->assertUnprocessable();
+        ($this->kirim)($a->siswa, 'langkah')->assertUnprocessable();
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->kirim)($a->siswa, 'langkah', ['langkah' => 'tidak-ada'])->assertOk()->assertJson(['langkah' => 'buka-katalog']);
+        ($this->kirim)($a->siswa, 'tutup')->assertJson(['status' => 'jalan']);
+    });
+
+    it('menaruh petunjuk dan tombol tur di jendela aksi milik tur', function () {
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->sebagai)($a->siswa);
+        Filament::setCurrentPanel('student');
+        Filament::bootCurrentPanel();
+        $aksi = Livewire::test(Katalog::class)->call('tambah', ($this->unit)()->catalog_item_id)->mountAction('ajukan')->instance()->getMountedAction();
+        $isi = FilamentView::renderHook(ActionsRenderHook::MODAL_CUSTOM_CONTENT_BEFORE, data: ['action' => $aksi])->toHtml();
         expect($aksi->getExtraModalWindowAttributes())->toBe(['data-tour' => 'jendela-ajukan'])
-            ->and($isi)->toContain('data-tur-petunjuk="jendela-ajukan"')
-            ->and($isi)->toContain('Langkah tur:')
-            ->and($isi)->toContain('<span class="pikat-misi-chip">Ajukan</span>');
-    } else {
-        expect($aksi->getExtraModalWindowAttributes())->toBe([])
-            ->and($isi)->not->toContain('data-tur-petunjuk')
-            ->and($isi)->not->toContain('Langkah tur:');
-    }
-})->with([['demo', true], ['production', false], ['local', false]]);
+            ->and($isi)->toContain('data-tur-petunjuk="jendela-ajukan"')->toContain('Lewati bab ini')->toContain('Keluar dari tur');
 
-it('memasang penanda pada keempat angka Ringkasan', function () {
-    ($this->lingkungan)('demo');
+        $milikTur = ($this->ajukan)($a);
+        $lain = ($this->ajukan)($a, Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->where('catalog_item_id', '!=', $milikTur->items()->sole()->catalog_item_id)->firstOrFail());
+        ($this->sebagai)($a->toolman);
+        Filament::setCurrentPanel('admin');
+        $jendela = fn (Borrowing $satu): array => Livewire::test(AntreanPersetujuan::class)->mountTableAction('tinjau', $satu)->instance()->getMountedAction()->getExtraModalWindowAttributes();
+        expect($jendela($milikTur))->toBe(['data-tour' => 'jendela-tinjau'])->and($jendela($lain))->toBe([]);
+    });
 
-    $html = ($this->buka)(RoleName::Kaprog, '/admin/ringkasan')->getContent();
+    it('menyebut barang yang sedang tersedia sebagai contoh', function () {
+        $a = ($this->ruang)();
+        ($this->sebagai)($a->siswa);
+        $teks = fn (): string => collect(TurDemo::data('siswa', ($this->status)($a), null)['langkah'])->firstWhere('id', 'cari-pinjam')['teks'];
+        $contoh = CatalogItem::query()->listed()->withAvailableCount()->get()->where('available_count', '>', 0);
 
-    expect(substr_count($html, 'data-tour="ringkasan-angka"'))->toBe(4)
-        ->and($html)->toContain('data-tour="nav-tindak-lanjut"');
-});
+        expect($contoh->contains(fn (CatalogItem $item): bool => str_contains($teks(), e($item->name))))->toBeTrue()
+            ->and($teks())->not->toContain('{barang}');
 
-it('menyusun langkah tur yang konsisten dengan misi', function (string $peran) {
-    $langkah = config("pikat-demo.tur.{$peran}");
-    $ids = array_column($langkah, 'id');
-    $halaman = TurDemo::halaman($peran);
-    $totalMisi = count(config("pikat-demo.misi.{$peran}.langkah"));
+        // Semua unit dipakai ruang lain: tur mengatakannya, bukan menyebut barang yang tidak bisa dipinjam.
+        Asset::query()->update(['operational_status' => OperationalStatus::Borrowed]);
+        expect($teks())->toContain('Semua barang contoh sedang dipakai pengunjung lain');
+    });
 
-    expect($ids)->toHaveCount(count(array_unique($ids)));
+    it('mencatat bab terakhir dan selesai atau tidaknya tur di survei', function () {
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->kirim)($a->siswa, 'lewati');
+        Filament::setCurrentPanel('student');
+        ($this->sebagai)($a->siswa);
+        Livewire::test(IsiSurveiSiswa::class)->call('kirim', [
+            'persetujuan' => 'Bersedia', 'nama' => 'Rina', 'aktivitas' => 'Sekolah', 'jenjang' => 'SMK',
+            'sekolah' => 'SMKN 1 Katapang', 'kelas' => 'XI TKJ 1', 'perangkat' => 'HP', 'hasil' => 'Berhasil coba sendiri',
+            'bingung' => 'Tidak ada', 'kemudahan1' => 4, 'kemudahan2' => 2, 'kemudahan3' => 5, 'kemudahan4' => 1,
+            'manfaat1' => 5, 'manfaat2' => 4, 'manfaat3' => 4, 'manfaat4' => 3, 'manfaat5' => 5, 'manfaat6' => 4, 'kritik_saran' => 'Jelas.',
+        ], '')->assertReturned(['ok' => true]);
 
-    foreach ($langkah as $satu) {
-        expect($satu)->toHaveKeys(['id', 'judul', 'teks', 'maju']);
+        $respons = SurveyResponse::sole();
+        expect($respons->tur_bab)->toBe('setujui')->and($respons->tur_selesai)->toBeFalse()
+            ->and(array_slice(EksporSurvei::baris($respons), -2))->toBe(['setujui', 'tidak'])
+            ->and(view('filament.survei.masukan-detail', ['respons' => $respons])->render())->toContain('Tidak selesai, bab terakhir: Toolman menyetujui dan menyerahkan');
+    })->group('survei-aktif');
 
-        if (isset($satu['halaman'])) {
-            expect($halaman)->toHaveKey($satu['halaman']);
-        }
+    it('menulis data tur tanpa tag yang bisa menutup elemen script', function () {
+        $a = ($this->ruang)();
+        config(['pikat-demo.tur.0.langkah.0.teks' => 'Buka </script><script>alert(1)</script> [Katalog].']);
 
-        if (isset($satu['kembali'])) {
-            expect($ids)->toContain($satu['kembali']);
-        }
+        ($this->sebagai)($a->siswa)->get('/siswa/katalog')->assertOk()->assertDontSee('</script><script>alert(1)', false);
+        expect(collect(TurDemo::data('siswa', ($this->status)($a), null)['langkah'])->first()['teks'])
+            ->toBe('Buka &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="pikat-misi-chip">Katalog</span>.');
+    });
+})->group('ruang-demo');
 
-        if (isset($satu['sasaran'])) {
-            expect(PENANDA_TUR)->toContain($satu['sasaran']);
-        }
+describe('konfigurasi', function () {
+    it('menyusun tujuh bab dengan langkah yang konsisten', function () {
+        $bab = TurRuang::bab();
+        $ids = array_column(semuaLangkah(), 'id');
+        $fakta = ['diajukan', 'permintaan-diajukan', 'ditolak', 'kehabisan', 'disetujui', 'diserahkan', 'diterima', 'diperiksa', 'lolos', 'diteruskan', 'pesan-dikirim', 'pesan-dibaca'];
 
-        foreach (array_filter([$satu['maju'], $satu['syarat'] ?? null], 'is_array') as $kondisi) {
-            expect(array_keys($kondisi))->toHaveCount(1)
-                ->and(['halaman', 'muncul', 'isi', 'aktif', 'peristiwa'])->toContain(array_key_first($kondisi));
+        expect($bab->pluck('id')->all())->toBe(['ajukan', 'setujui', 'dipinjam', 'periksa', 'tindak-lanjut', 'pesan', 'penutup'])
+            ->and($bab->pluck('peran')->all())->toBe(['siswa', 'toolman', 'siswa', 'toolman', 'kaprog', 'siswa', null])
+            ->and($ids)->toHaveCount(count(array_unique($ids)));
 
-            if (isset($kondisi['halaman'])) {
-                expect($halaman)->toHaveKey($kondisi['halaman']);
+        foreach ($bab->where('peran', '!=', null) as $nomor => $satu) {
+            $halaman = TurDemo::halaman($satu['peran']);
+            expect($satu['kartu'])->toHaveKeys(['judul', 'teks']);
+
+            if (isset($satu['butuh'])) {
+                expect($fakta)->toContain($satu['butuh']['fakta'])->and($bab->search(fn ($lain) => $lain['id'] === $satu['butuh']['kembali']))->toBeLessThan($nomor);
+            }
+
+            expect(array_diff(array_column($satu['buntu'] ?? [], 'fakta'), $fakta))->toBe([]);
+
+            foreach ($satu['langkah'] as $langkah) {
+                expect($langkah)->toHaveKeys(['id', 'sasaran', 'judul', 'teks', 'maju'])
+                    ->and([...PENANDA_TUR, 'lonceng'])->toContain($langkah['sasaran'])
+                    ->and(array_diff($langkah['lewat'] ?? [], $fakta))->toBe([]);
+
+                if (isset($langkah['halaman'])) {
+                    expect($halaman)->toHaveKey($langkah['halaman']);
+                }
+
+                if (isset($langkah['kembali'])) {
+                    // Mundur hanya di dalam bab yang sama.
+                    expect(array_column($satu['langkah'], 'id'))->toContain($langkah['kembali']);
+                }
+
+                if ($langkah['maju'] !== 'lanjut') {
+                    expect(array_keys($langkah['maju']))->toHaveCount(1)
+                        ->and(['halaman', 'muncul', 'isi', 'aktif', 'fakta'])->toContain(array_key_first($langkah['maju']));
+                }
+
+                // Jendela yang mengirim transaksi menunggu faktanya, bukan tertutupnya jendela, dan bisa mundur bila dibatalkan.
+                if ($langkah['jendela'] ?? false) {
+                    expect($langkah)->toHaveKeys(['syarat', 'kembali'])->and($fakta)->toContain($langkah['maju']['fakta'] ?? null);
+                }
             }
         }
+    });
 
-        if ($satu['maju'] !== 'lanjut') {
-            expect($satu['maju'])->toBeArray();
+    it('mencentang setiap misi satu kali, kecuali mencabut sanksi yang tidak ada di ruang baru', function () {
+        $perPeran = TurRuang::bab()->where('peran', '!=', null)->groupBy('peran')
+            ->map(fn ($bab) => $bab->flatMap(fn (array $satu) => array_column($satu['langkah'], 'misi'))->sort()->values()->all());
+
+        expect($perPeran->all())->toBe(['siswa' => [0, 1, 2, 3, 4], 'toolman' => [0, 2, 3, 4, 5], 'kaprog' => [0, 1, 2, 3]]);
+    });
+
+    it('menaruh setiap penanda tur di kode aplikasi', function () {
+        $kode = collect([app_path(), resource_path('views')])
+            ->flatMap(fn (string $folder) => iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS))))
+            ->filter(fn (SplFileInfo $berkas) => str_ends_with($berkas->getFilename(), '.php'))
+            ->map(fn (SplFileInfo $berkas) => file_get_contents($berkas->getPathname()))
+            ->implode("\n");
+
+        foreach (PENANDA_TUR as $penanda) {
+            expect($kode)->toContain("'{$penanda}'");
         }
+        expect(array_diff(array_column(semuaLangkah(), 'sasaran'), [...PENANDA_TUR, 'lonceng']))->toBe([]);
+    });
 
-        // Langkah jendela selalu bisa mundur bila jendelanya ditutup.
-        if ($satu['jendela'] ?? false) {
-            expect($satu)->toHaveKeys(['syarat', 'kembali']);
-        }
-    }
+    it('menjalankan tur tanpa timer dan tanpa localStorage untuk statusnya', function () {
+        $js = file_get_contents(resource_path('js/pikat-tur.js'));
 
-    // Setiap misi tercentang tepat satu kali, sesuai urutan misi.
-    $misi = array_values(array_filter(array_column($langkah, 'misi'), 'is_int'));
-    expect($misi)->toBe(range(0, $totalMisi - 1));
-})->with(['siswa', 'toolman', 'kaprog']);
-
-it('memakai label antarmuka yang sama dengan misi', function () {
-    $chip = function (array $teks): array {
-        preg_match_all('/\[([^\[\]]+)\]/', implode(' ', $teks), $cocok);
-
-        return array_unique($cocok[1]);
-    };
-
-    $labelMisi = $chip(collect(config('pikat-demo.misi'))->flatMap(fn (array $peran) => collect($peran['langkah'])
-        ->flatMap(fn (array $satu) => [$satu['teks'], $satu['catatan'] ?? '']))->all());
-    $labelTur = $chip(collect(config('pikat-demo.tur'))->flatten(1)
-        ->flatMap(fn (array $satu) => [$satu['teks'], $satu['catatan'] ?? '', $satu['kosong'] ?? ''])->all());
-
-    expect(array_values(array_diff($labelTur, $labelMisi)))->toBe([]);
-});
-
-it('menaruh setiap penanda tur di kode aplikasi', function () {
-    $kode = collect([app_path(), resource_path('views')])
-        ->flatMap(fn (string $folder) => iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS))))
-        ->filter(fn (SplFileInfo $berkas) => str_ends_with($berkas->getFilename(), '.php'))
-        ->map(fn (SplFileInfo $berkas) => file_get_contents($berkas->getPathname()))
-        ->implode("\n");
-
-    foreach (PENANDA_TUR as $penanda) {
-        // Antrean ditandai dari nama kelas widget (antrean-...); sisanya ditulis apa adanya.
-        $dicari = str_starts_with($penanda, 'antrean-') ? 'class Antrean'.Str::studly(Str::after($penanda, 'antrean-')).' ' : "'{$penanda}'";
-        expect($kode)->toContain($dicari);
-    }
-});
-
-it('meng-escape teks langkah dan mengubah kurung siku menjadi chip', function () {
-    config(['pikat-demo.tur.siswa' => [
-        ['id' => 'a', 'judul' => 'Uji', 'teks' => 'Tekan [Pinjam] <b>sekarang</b>.', 'maju' => 'lanjut', 'misi' => 0],
-    ]]);
-
-    $data = TurDemo::data('siswa', null);
-
-    expect($data['langkah'][0]['teks'])->toBe('Tekan <span class="pikat-misi-chip">Pinjam</span> &lt;b&gt;sekarang&lt;/b&gt;.')
-        ->and($data['langkah'][0])->not->toHaveKey('catatan')
-        ->and($data['label'])->toBe('Siswa')
-        ->and($data['halaman'])->toHaveKeys(['katalog', 'pinjaman']);
-});
-
-it('menulis data tur tanpa tag yang bisa menutup elemen script', function () {
-    ($this->lingkungan)('demo');
-    config(['pikat-demo.tur.siswa.0.teks' => 'Buka </script><script>alert(1)</script> [Katalog].']);
-
-    ($this->buka)(RoleName::Student, '/siswa/katalog')
-        ->assertDontSee('</script><script>alert(1)', false);
-});
-
-it('menjalankan tur tanpa timer, menyimpan keadaan per peran, dan memakai pustaka dari npm', function () {
-    $js = file_get_contents(resource_path('js/pikat-tur.js'));
-    $paket = json_decode(file_get_contents(base_path('package.json')), true);
-
-    expect($js)->toContain("'pikat-demo-tur:' + data.peran")
-        ->toContain("from 'driver.js'")
-        ->toContain("from 'gsap'")
-        ->toContain('pikat-misi-centang')
-        ->toContain('prefers-reduced-motion')
-        ->not->toContain('setTimeout')
-        ->not->toContain('setInterval')
-        ->not->toContain('http')
-        ->and($paket['dependencies'])->toHaveKeys(['gsap', 'driver.js']);
+        expect($js)->toContain("from 'driver.js'")->toContain("from 'gsap'")->toContain('prefers-reduced-motion')->toContain('data.simpan')
+            ->not->toContain('setTimeout')->not->toContain('setInterval')->not->toContain('localStorage.setItem')->not->toContain('http');
+    });
 });

@@ -189,3 +189,13 @@ button.pikat-misi-sekunder { box-sizing: border-box; width: 100%; background: tr
     .pikat-misi-laci,
     .pikat-misi-bilah > span { transition: none !important; }
 }
+
+/* Tur satu cerita (P36): bab yang sedang berjalan. */
+.pikat-misi-tur { margin-top: 12px; padding: 12px; border: 1px solid #B9D6EA; border-radius: 8px; background: #EFF6FB; color: #0F172A; }
+.pikat-misi-tur p { margin: 0; }
+.pikat-misi-tur-bab { font-weight: 600; }
+.pikat-misi-tur-tombol { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pikat-misi-tanda { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #075E8F; }
+.pikat-misi-daftar li.pikat-misi-bab-ini { border-left: 3px solid #0B6BA8; padding-left: 8px; }
+.dark .pikat-misi-tur { background: #052F4A; border-color: #1F7CB8; color: #E2E8F0; }
+.dark .pikat-misi-tanda { color: #8ABBDC; }

@@ -9,6 +9,7 @@ use App\Models\BorrowingItem;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\Demo\RuangScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -87,7 +88,8 @@ class StockService
      */
     public function reserved(array $catalogItemIds): array
     {
-        return BorrowingItem::query()->toBase()
+        // Stok dipakai bersama semua ruang demo (P35).
+        return BorrowingItem::query()->withoutGlobalScope(RuangScope::class)->toBase()
             ->whereIn('catalog_item_id', $catalogItemIds)
             ->where('borrowing_type', BorrowingItem::TYPE_REQUEST)
             ->where('item_status', BorrowingItemStatus::Approved->value)

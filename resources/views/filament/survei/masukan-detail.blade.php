@@ -13,6 +13,9 @@
         @if ($respons->misi_total !== null)
             <div><dt>Misi demo</dt><dd>{{ $respons->misi_selesai ?? '-' }} dari {{ $respons->misi_total }} selesai</dd></div>
         @endif
+        @if ($respons->tur_selesai !== null)
+            <div><dt>Tur demo</dt><dd>{{ $respons->tur_selesai ? 'Selesai' : 'Tidak selesai' }}, bab terakhir: {{ \App\Filament\Support\TurDemo::judulBab($respons->tur_bab) }}</dd></div>
+        @endif
         @if ($respons->versi_aplikasi)
             <div><dt>Versi aplikasi</dt><dd>{{ $respons->versi_aplikasi }}</dd></div>
         @endif

@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class EksporSurvei
 {
-    /** Field tersembunyi di tautan survei lama (sumber, peran, misi). */
-    public const TERSEMBUNYI = ['sumber', 'peran', 'misi_selesai', 'misi_total'];
+    /** Field tersembunyi di tautan survei lama (sumber, peran, misi), ditambah catatan tur (P36). */
+    public const TERSEMBUNYI = ['sumber', 'peran', 'misi_selesai', 'misi_total', 'tur_bab', 'tur_selesai'];
 
     /** @return list<string> */
     public static function judul(): array
@@ -51,6 +51,12 @@ final class EksporSurvei
             $respons->peran_akun ?? '',
             (string) ($respons->misi_selesai ?? ''),
             (string) ($respons->misi_total ?? ''),
+            $respons->tur_bab ?? '',
+            match ($respons->tur_selesai) {
+                true => 'ya',
+                false => 'tidak',
+                null => '',
+            },
         ];
     }
 

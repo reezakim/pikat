@@ -23,7 +23,7 @@ class GrafikMasalah extends GrafikKaprog
 
     protected function hitung(): array
     {
-        $baris = Inspection::query()->toBase()->from('inspections AS kembali')
+        $baris = Inspection::query()->from('inspections AS kembali')->toBase()
             ->join('borrowing_items AS item', 'item.id', '=', 'kembali.borrowing_item_id')
             ->join('borrowings AS transaksi', 'transaksi.id', '=', 'item.borrowing_id')
             ->leftJoin('inspections AS awal', fn ($join) => $join->on('awal.borrowing_item_id', '=', 'item.id')

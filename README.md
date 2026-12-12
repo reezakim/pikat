@@ -81,7 +81,9 @@ Tanpa skrip: `cp .env.example .env`, isi `DB_PASSWORD` (`openssl rand -hex 24`) 
 
 Setelah kode berubah: `docker compose up -d --build`. Untuk mengulang data contoh: `docker compose exec app php artisan pikat:demo-reset`, yang menghapus transaksi demo lalu memuat ulang aset, stok, dan transaksi contoh bertanda DATA DEMO. Aset, stok, dan transaksi nyata tidak disentuh. Sumbernya `docs/seed/demo_aset_dari_kir.csv` dan `docs/seed/demo_stok_dari_kir.csv`. Siswa demo sedang kena sanksi setelahnya, jadi cabut dulu sanksinya sebelum memperagakan pengajuan baru.
 
-**Misi demo.** Di `APP_ENV=demo`, siswa, Toolman, dan Kaprog melihat tombol "Misi demo" di kanan bawah: daftar langkah per peran dari [config/pikat-demo.php](config/pikat-demo.php), dengan centang yang disimpan di browser, lalu tombol "Isi survei" yang membuka survei evaluasi di dalam PIKAT. Di tempat yang sama ada tur terpandu (sambutan dengan animasi alur, lalu sorotan langkah demi langkah). Admin tidak melihat keduanya. Production tidak memuatnya karena `docker-compose.prod.yml` mengunci `APP_ENV=production`, kecuali `.env` berisi `PIKAT_FITUR_DEMO=true`: pakai hanya untuk server demo publik yang dipasang dengan paket production, bersama `PIKAT_SURVEI=true`. Respons survei dari server itu bersumber "demo".
+**Misi demo.** Di `APP_ENV=demo`, siswa, Toolman, dan Kaprog melihat tombol "Misi demo" di kanan bawah: daftar langkah per peran dari [config/pikat-demo.php](config/pikat-demo.php), dengan centang yang disimpan di browser, lalu tombol "Isi survei" yang membuka survei evaluasi di dalam PIKAT. Admin tidak melihat keduanya. Production tidak memuatnya karena `docker-compose.prod.yml` mengunci `APP_ENV=production`, kecuali `.env` berisi `PIKAT_FITUR_DEMO=true`: pakai hanya untuk server demo publik yang dipasang dengan paket production, bersama `PIKAT_SURVEI=true`. Respons survei dari server itu bersumber "demo".
+
+**Ruang demo.** Dengan fitur demo menyala, halaman login menampilkan "Mulai demo": pengunjung mendapat akun Siswa, Toolman, dan Kaprog sendiri dalam satu ruang yang terpisah dari pengunjung lain, dan berpindah peran lewat menu pengguna. Aset dan stok dipakai bersama. Ruang yang tidak aktif lebih dari 2 jam dihapus `pikat:bersihkan-demo` setiap 15 menit. Tur satu cerita membawa pengunjung mengikuti satu pinjaman sebagai Siswa, Toolman, dan Kaprog sampai survei; statusnya disimpan per ruang. Batasnya diatur `PIKAT_DEMO_RUANG_PER_JAM` dan `PIKAT_DEMO_RUANG_AKTIF`.
 
 **Demo lewat internet.** Jawab `y` di `bin/siapkan-env demo`, lalu isi domain dan token tunnel. Skrip mengganti bersama-sama `COMPOSE_FILE`, `APP_URL` (https), `APP_PORT=127.0.0.1:8082`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=*`, dan `CLOUDFLARE_TUNNEL_TOKEN`. Daftar yang sama ada sebagai komentar di akhir `.env.example`.
 
@@ -188,7 +190,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:impor-survei-tally`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:impor-survei-tally`, `pikat:bersihkan-demo`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts`, `bin` | Konfigurasi container, cadangan, pemulihan, dan `bin/siapkan-env` |
 | `tests/Feature` | Tes Pest |

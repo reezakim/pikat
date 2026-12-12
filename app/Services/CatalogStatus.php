@@ -7,7 +7,6 @@ use App\Models\BorrowingItem;
 use App\Models\User;
 use App\Support\Waktu;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /** Keadaan barang di katalog: yang dipegang seorang siswa, dan siapa yang sedang meminjam. */
 class CatalogStatus
@@ -40,7 +39,8 @@ class CatalogStatus
             return [];
         }
 
-        return DB::table('borrowing_items')
+        // Lewat model, supaya nama peminjam dari ruang demo lain tidak tampil (P35).
+        return BorrowingItem::query()->toBase()
             ->join('borrowings', 'borrowings.id', '=', 'borrowing_items.borrowing_id')
             ->join('users', 'users.id', '=', 'borrowings.user_id')
             ->whereIn('borrowing_items.catalog_item_id', $catalogItemIds)

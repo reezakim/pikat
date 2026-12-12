@@ -9,10 +9,11 @@
 <div
     class="pikat-misi"
     data-misi-demo="{{ $peran }}"
-    x-data="pikatMisiDemo(@js(['peran' => $peran, 'total' => $total, 'survei' => $survei]))"
+    x-data="pikatMisiDemo(@js(['peran' => $peran, 'akun' => $akun, 'total' => $total, 'survei' => $survei, 'tur' => $tur !== null]))"
     x-on:keydown.escape="tutup()"
     x-on:pikat-misi-centang.window="tandai($event.detail.indeks)"
     x-on:pikat-misi-tutup.window="tutupDiam()"
+    x-on:pikat-tur-keadaan.window="ikuti($event.detail)"
 >
     <button
         type="button"
@@ -68,9 +69,20 @@
             @endif
         </div>
 
+        @if ($tur)
+            {{-- Tur satu cerita (P36): bab yang sedang berjalan, dilaporkan resources/js/pikat-tur.js. --}}
+            <div class="pikat-misi-tur" x-cloak x-show="tur !== null">
+                <p class="pikat-misi-tur-bab" x-text="turTeks"></p>
+                <div class="pikat-misi-tur-tombol">
+                    <button type="button" class="pikat-misi-sekunder" x-show="tur?.status === 'keluar'" x-on:click="perintahTur('lanjutkan')">Lanjutkan tur</button>
+                    <button type="button" class="pikat-misi-sekunder" x-on:click="perintahTur('mulai')" x-text="tur?.status === 'baru' ? 'Mulai tur' : 'Ulangi tur dari awal'">Ulangi tur dari awal</button>
+                </div>
+            </div>
+        @endif
+
         <ol class="pikat-misi-daftar">
             @foreach ($langkah as $i => $isi)
-                <li x-bind:class="{ 'pikat-misi-beres': centang[{{ $i }}] }">
+                <li x-bind:class="{ 'pikat-misi-beres': centang[{{ $i }}], 'pikat-misi-bab-ini': diBab({{ $i }}) }">
                     <label>
                         <input
                             type="checkbox"
@@ -79,6 +91,9 @@
                         >
                         <span><span class="pikat-misi-nomor">{{ $i + 1 }}.</span> {{ \App\Filament\Support\MisiDemo::teks($isi['teks']) }}</span>
                     </label>
+                    @if ($tur)
+                        <p class="pikat-misi-tanda" x-cloak x-show="diBab({{ $i }})">Bab yang sedang berjalan</p>
+                    @endif
                     @if (filled($isi['catatan'] ?? null))
                         <p class="pikat-misi-catatan">Catatan: {{ \App\Filament\Support\MisiDemo::teks($isi['catatan']) }}</p>
                     @endif
@@ -86,13 +101,12 @@
             @endforeach
         </ol>
 
-        {{-- Tur terpandu (P34): mulai lagi dari langkah pertama. --}}
-        <button type="button" class="pikat-misi-sekunder" x-on:click="ulangiTur()">Ulangi tur</button>
-
         @if ($survei)
             <a class="pikat-misi-sekunder" href="{{ $survei }}" x-bind:href="tautan()" x-on:click="keSurvei()">Sudah cukup mencoba? Isi survei</a>
         @endif
     </section>
 </div>
 
-@include('filament.partials.tur-demo', ['tur' => $tur])
+@if ($tur)
+    @include('filament.partials.tur-demo', ['tur' => $tur])
+@endif

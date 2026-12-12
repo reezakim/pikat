@@ -59,9 +59,21 @@ trait MengisiSurvei
 
         $id = session(self::SESI);
 
-        if ($id !== null) {
+        if ($id !== null || static::ruangSudahMengisi()) {
             $this->terkirim = true;
         }
+    }
+
+    /**
+     * Ruang demo milik satu orang (P35): satu respons per ruang, dari peran atau perangkat mana pun. Pindah peran
+     * mengganti sesi, jadi batas per sesi saja tidak cukup.
+     */
+    protected static function ruangSudahMengisi(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && $user->demo_room_id !== null
+            && SurveyResponse::query()->whereRelation('user', 'demo_room_id', $user->demo_room_id)->exists();
     }
 
     /**
@@ -76,6 +88,10 @@ trait MengisiSurvei
 
         if (session()->has(self::SESI)) {
             return $this->tolak(['_' => 'Survei dari sesi ini sudah terkirim. Keluar lalu masuk lagi untuk mengisi survei baru.']);
+        }
+
+        if (static::ruangSudahMengisi()) {
+            return $this->tolak(['_' => 'Survei dari ruang demo ini sudah terkirim. Terima kasih.']);
         }
 
         if (RateLimiter::tooManyAttempts("survei:{$sesi}", self::BATAS_KIRIM)) {
@@ -93,8 +109,8 @@ trait MengisiSurvei
             return ['ok' => true];
         }
 
-        // Klik ganda atau dua tab: hanya satu kiriman per sesi yang diproses.
-        $kunci = Cache::lock("survei:{$sesi}", 15);
+        // Klik ganda atau dua tab: hanya satu kiriman per sesi yang diproses. Ruang demo: per ruang.
+        $kunci = Cache::lock(auth()->user()->demo_room_id !== null ? 'survei:ruang:'.auth()->user()->demo_room_id : "survei:{$sesi}", 15);
 
         if (! $kunci->get()) {
             return $this->tolak(['_' => 'Jawaban sedang dikirim. Tunggu sebentar.']);
@@ -104,7 +120,7 @@ trait MengisiSurvei
             $layanan = app(PenerimaSurvei::class);
             $bersih = $layanan->bersihkan(is_array($jawaban) ? $jawaban : []);
 
-            if (session()->has(self::SESI)) {
+            if (session()->has(self::SESI) || static::ruangSudahMengisi()) {
                 return $this->tolak(['_' => 'Survei dari sesi ini sudah terkirim.']);
             }
 

@@ -66,7 +66,7 @@
                     <p>Mulai {{ Waktu::tampil($baris->starts_at) }}, sampai {{ Waktu::tampil($baris->ends_at) }}@if ($baris->isRunning()), sisa {{ Waktu::hitungMundur($baris->ends_at) }}@endif.</p>
                 @endif
                 @if ($baris->released_at)
-                    <p>Dicabut {{ Waktu::tampil($baris->released_at) }} oleh {{ $baris->releaser->name }}: {{ $baris->release_reason }}</p>
+                    <p>Dicabut {{ Waktu::tampil($baris->released_at) }} oleh {{ $baris->releaser?->name ?? 'petugas' }}: {{ $baris->release_reason }}</p>
                 @endif
             </div>
         @empty

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
+use App\Support\Demo\RuangScope;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -72,9 +73,10 @@ class Asset extends Model
         return $this->hasMany(FollowUp::class)->orderByDesc('id');
     }
 
+    /** Dari semua ruang demo (P35): unit yang dipegang ruang lain tetap tidak tersedia. */
     public function activeAllocations(): HasMany
     {
-        return $this->borrowingItems()->whereIn('item_status', BorrowingItemStatus::activeAllocations());
+        return $this->borrowingItems()->withoutGlobalScope(RuangScope::class)->whereIn('item_status', BorrowingItemStatus::activeAllocations());
     }
 
     /** Unit yang dapat dialokasikan menurut BR-020 dan BR-021. */

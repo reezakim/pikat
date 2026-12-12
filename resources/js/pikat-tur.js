@@ -1,13 +1,12 @@
-// Tur terpandu demo PIKAT (P34): sambutan dengan animasi alur (GSAP) dan tur per peran (driver.js).
+// Tur satu cerita demo PIKAT (P36): sambutan dengan animasi alur (GSAP), enam bab lewat tiga peran (driver.js), dan penutup.
 //
-// Hanya dimuat dari resources/views/filament/partials/tur-demo.blade.php, yang hanya dirender di APP_ENV=demo untuk
-// siswa, toolman, dan kaprog (App\Filament\Support\MisiDemo). Langkah tur datang dari config/pikat-demo.php lewat
-// <script id="pikat-tur-data">. Elemen sasaran ditandai data-tour="...", bukan kelas CSS Filament.
+// Hanya dimuat dari resources/views/filament/partials/tur-demo.blade.php, yang hanya dirender untuk akun ruang demo
+// (App\Filament\Support\TurDemo). Bab dan langkah datang dari config/pikat-demo.php lewat <script id="pikat-tur-data">.
+// Elemen sasaran ditandai data-tour="...". Di antrean, penanda itu hanya ada pada pengajuan milik tur ruang ini.
 //
-// Keadaan (sambutan sudah dilihat, tur aktif, langkah sekarang) disimpan di localStorage per peran, jadi tur berlanjut
-// setelah pindah halaman. Langkah yang menunggu aksi peserta tidak memakai timer: tur menilai ulang setelah event yang
-// sudah ada (Livewire "morphed", modal Filament dibuka atau ditutup, event "meja-diperbarui" setelah aksi Toolman
-// berhasil, menu samping dibuka). Langkah selesai ikut mencentang misinya di panel Misi demo (event pikat-misi-centang).
+// Status tur (langkah, keluar, selesai) disimpan per ruang di database (App\Services\TurRuang), jadi berlanjut setelah
+// pindah akun atau menutup tab. Langkah yang menunggu transaksi maju dari "fakta" yang dibaca server, bukan dari dugaan
+// di browser. Tidak ada timer: penilaian ulang dipicu pesan Livewire yang selesai, modal dibuka atau ditutup, dan menu samping.
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { gsap } from 'gsap';
@@ -39,31 +38,58 @@ import '../css/pikat-tur.css';
     window.PikatTur = true;
 
     const langkah = data.langkah;
-    const KUNCI = 'pikat-demo-tur:' + data.peran;
-    const KUNCI_MISI = 'pikat-demo-misi:' + data.peran;
+    const daftarBab = data.bab;
+    const PENUTUP = daftarBab.length - 1;
     const kurangiGerak = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // ---------------------------------------------------------------- simpanan
+    // ---------------------------------------------------------------- status di server
 
-    const bacaJson = (kunci) => {
-        try {
-            const isi = JSON.parse(window.localStorage.getItem(kunci) || 'null');
+    /** { status: baru|jalan|keluar|selesai, langkah: id, fakta: [...] } */
+    let keadaan = data.keadaan;
+    let langkahTersimpan = keadaan.langkah;
+    let antrean = Promise.resolve();
 
-            return isi !== null && typeof isi === 'object' ? isi : null;
-        } catch (galat) {
-            return null;
-        }
+    /** Dikirim berurutan, dan tetap sampai walau halaman berganti. Null bila gagal: tur jalan terus di halaman ini. */
+    const kirim = (aksi, isi = {}) => {
+        antrean = antrean.then(() => fetch(data.simpan, {
+            method: 'POST',
+            keepalive: true,
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': data.csrf },
+            body: JSON.stringify({ aksi, ...isi }),
+        })).then((jawaban) => (jawaban.ok ? jawaban.json() : null)).catch(() => null);
+
+        return antrean;
     };
 
-    /** { sambutan: bool, aktif: bool, langkah: id } */
-    let keadaan = bacaJson(KUNCI) ?? {};
+    const punya = (fakta) => keadaan.fakta.includes(fakta);
 
-    const simpan = () => {
-        try {
-            window.localStorage.setItem(KUNCI, JSON.stringify(keadaan));
-        } catch (galat) {
-            // Penyimpanan diblokir (mode privat): tur tetap jalan di halaman ini, hanya tidak berlanjut.
+    /** Panel Misi demo mengikuti bab yang berjalan. */
+    const siarkan = () => {
+        const nomor = langkah[indeks()]?.bab ?? 0;
+        const bab = daftarBab[nomor];
+
+        window.dispatchEvent(new CustomEvent('pikat-tur-keadaan', {
+            detail: { status: keadaan.status, nomor: nomor + 1, jumlah: PENUTUP, judul: bab.judul, misi: bab.peran === data.peran ? bab.misi : [] },
+        }));
+    };
+
+    /** Perintah yang mengubah status: jawaban server menjadi keadaan baru. False bila gagal. */
+    const perintah = async (aksi) => {
+        const jawaban = await kirim(aksi);
+
+        if (jawaban === null) {
+            umumkan('Tur belum bisa diproses. Periksa koneksi, lalu coba lagi.');
+
+            return false;
         }
+
+        keadaan = jawaban;
+        langkahTersimpan = keadaan.langkah;
+        nilaiAwal = null;
+        siarkan();
+
+        return true;
     };
 
     // ---------------------------------------------------------------- bantuan DOM
@@ -77,7 +103,13 @@ import '../css/pikat-tur.css';
         return wadah.textContent.replace(/\s+/g, ' ').trim();
     };
 
-    const semua = (nama) => Array.from(document.querySelectorAll('[data-tour="' + CSS.escape(nama) + '"]'));
+    /**
+     * Tombol lonceng milik Filament tidak bisa diberi data-tour: getTrigger() dinyatakan tidak boleh ditimpa. Satu-satunya
+     * sasaran yang dikenali dari kelas; TurDemoTest gagal bila kelasnya berubah saat Filament dinaikkan.
+     */
+    const PEMILIH_KHUSUS = { lonceng: '.fi-topbar-database-notifications-btn' };
+
+    const semua = (nama) => Array.from(document.querySelectorAll(PEMILIH_KHUSUS[nama] ?? '[data-tour="' + CSS.escape(nama) + '"]'));
 
     /**
      * Bisa dilihat: tidak disembunyikan, punya ukuran, dan tidak tergeser ke kiri luar layar (menu samping yang tertutup
@@ -143,13 +175,15 @@ import '../css/pikat-tur.css';
 
     // ---------------------------------------------------------------- penilaian langkah
 
-    /** Event yang terjadi sejak langkah sekarang dimulai (misalnya "meja-diperbarui"). */
-    const peristiwa = new Set();
     let nilaiAwal = null;
 
     const terpenuhi = (syarat) => {
         if (!syarat || typeof syarat !== 'object') {
             return false;
+        }
+
+        if (syarat.fakta) {
+            return punya(syarat.fakta);
         }
 
         if (syarat.halaman) {
@@ -170,10 +204,6 @@ import '../css/pikat-tur.css';
             return nilai !== '' && nilai !== nilaiAwal;
         }
 
-        if (syarat.peristiwa) {
-            return peristiwa.has(syarat.peristiwa);
-        }
-
         return false;
     };
 
@@ -181,28 +211,18 @@ import '../css/pikat-tur.css';
 
     const keLangkah = (id) => {
         keadaan.langkah = id;
-        simpan();
-        peristiwa.clear();
         nilaiAwal = null;
     };
 
-    /** Langkah selesai: centang misinya, lalu pindah ke langkah berikutnya. */
-    const selesaikan = (satu, centang = true) => {
-        if (centang && Number.isInteger(satu.misi)) {
+    const keBab = (nomor) => keLangkah(langkah.find((satu) => satu.bab === nomor).id);
+
+    /** Langkah selesai: centang misinya, lalu pindah ke langkah berikutnya. Setelah langkah terakhir selalu ada penutup. */
+    const selesaikan = (satu) => {
+        if (Number.isInteger(satu.misi) && daftarBab[satu.bab].peran === data.peran) {
             window.dispatchEvent(new CustomEvent('pikat-misi-centang', { detail: { indeks: satu.misi } }));
         }
 
-        const berikut = langkah[langkah.indexOf(satu) + 1];
-
-        if (berikut === undefined) {
-            akhiri();
-
-            return false;
-        }
-
-        keLangkah(berikut.id);
-
-        return true;
+        keLangkah(langkah[langkah.indexOf(satu) + 1].id);
     };
 
     // ---------------------------------------------------------------- driver.js
@@ -235,7 +255,7 @@ import '../css/pikat-tur.css';
      * kelas CSS. Dialog yang memuat sasaran sendiri (menu samping di HP) tidak dihitung.
      */
     const jendelaTerbuka = (sasaran) => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'))
-        .some((el) => !el.closest('[data-tur-sambutan]') && !(sasaran && el.contains(sasaran)) && Array.from(el.children).some(terlihat));
+        .some((el) => !el.closest('.pikat-tur-sambutan') && !(sasaran && el.contains(sasaran)) && Array.from(el.children).some(terlihat));
 
     const sembunyikan = () => {
         tampil = null;
@@ -244,14 +264,6 @@ import '../css/pikat-tur.css';
         if (pemandu?.isActive()) {
             pemandu.destroy();
         }
-    };
-
-    const hentikan = () => {
-        keadaan.aktif = false;
-        simpan();
-        tampil = null;
-        lepasJendela();
-        pemandu?.destroy();
     };
 
     const buatPemandu = () => driver({
@@ -270,18 +282,18 @@ import '../css/pikat-tur.css';
         prevBtnText: 'Kembali',
         doneBtnText: 'Lanjut',
         closeBtnLabel: 'Tutup tur',
-        // Tombol tutup dan Esc menghentikan tur.
-        onDestroyStarted: () => hentikan(),
+        // Esc keluar dari tur.
+        onDestroyStarted: () => keluar(),
     });
 
     /**
      * Menyorot satu elemen (atau popover di tengah bila el null).
-     * mode: 'lanjut' (tombol Lanjut), 'tunggu' (menunggu aksi), 'kosong' (sasaran tidak ada), 'akhir'.
+     * mode: 'lanjut' (tombol Lanjut), 'tunggu' (menunggu aksi), 'kosong' (sasaran tidak ada).
      */
-    const sorot = ({ kunci, el, judul, teks, catatan = null, mode, satu = null }) => {
-        // Peserta membuka jendela lain (misalnya menyetujui pengajuan sambil menunggu): popover disembunyikan supaya
-        // tidak menutupi tombol jendela itu, dan muncul lagi setelah jendelanya ditutup.
-        if (mode !== 'akhir' && jendelaTerbuka(el)) {
+    const sorot = ({ kunci, el, judul, teks, mode, satu }) => {
+        // Pengunjung membuka jendela lain: popover disembunyikan supaya tidak menutupi tombol jendela itu, dan muncul
+        // lagi setelah jendelanya ditutup.
+        if (jendelaTerbuka(el)) {
             sembunyikan();
 
             return;
@@ -297,39 +309,40 @@ import '../css/pikat-tur.css';
         tampil = { kunci, el, jendela: false };
         pemandu ??= buatPemandu();
 
-        const nomor = indeks() + 1;
+        const lanjut = satu.maju === 'lanjut' && mode !== 'tunggu';
+        const langkahBab = langkah.filter((lain) => lain.bab === satu.bab);
         let isi = '<p>' + teks + '</p>';
-
-        if (catatan) {
-            isi += '<p class="pikat-tur-catatan">Catatan: ' + catatan + '</p>';
-        }
 
         if (mode === 'tunggu') {
             isi += '<p class="pikat-tur-petunjuk">Tur lanjut sendiri setelah kamu melakukannya.</p>';
         }
 
-        if (mode !== 'akhir' && nomor > 0) {
-            isi += '<p class="pikat-tur-progres">Langkah ' + nomor + ' dari ' + langkah.length + '</p>';
-        }
+        isi += '<p class="pikat-tur-progres">Bab ' + (satu.bab + 1) + ' dari ' + PENUTUP + ', langkah ' + (langkahBab.indexOf(satu) + 1) + ' dari ' + langkahBab.length + '</p>';
 
         pemandu.highlight({
             element: el ?? undefined,
             focus: 'popover',
-            // Sasaran belum ada: halaman tetap bisa dipakai (misalnya menyetujui pengajuan lain), sambil menunggu.
+            // Sasaran belum ada: halaman tetap bisa dipakai, misalnya mengosongkan pencarian.
             allowPageInteraction: mode === 'kosong',
             popover: {
                 title: escape(judul),
                 description: isi,
                 // Sasaran belum ada: popover ke sudut bawah supaya isi halaman tetap bisa dipakai.
                 popoverClass: mode === 'kosong' ? 'pikat-tur-popover pikat-tur-sudut' : 'pikat-tur-popover',
-                showButtons: mode === 'lanjut' ? ['next', 'close'] : ['close'],
+                showButtons: lanjut ? ['next'] : [],
                 nextBtnText: 'Lanjut',
                 onNextClick: () => {
-                    if (mode === 'lanjut' && satu !== null && selesaikan(satu)) {
+                    if (lanjut) {
+                        selesaikan(satu);
                         nilai();
                     }
                 },
-                onPopoverRender: (popover) => tambahTombol(popover, mode, satu),
+                onPopoverRender: (popover) => {
+                    const wadah = document.createElement('div');
+                    wadah.className = 'pikat-tur-kendali-tur';
+                    wadah.append(tombol('Lewati bab ini', 'pikat-tur-tautan', lewati), tombol('Keluar dari tur', 'pikat-tur-tautan', keluar));
+                    popover.footer.after(wadah);
+                },
             },
         });
     };
@@ -364,83 +377,75 @@ import '../css/pikat-tur.css';
         return el;
     };
 
-    const tautanSurvei = () => {
-        try {
-            const url = new URL(data.survei);
-            const misi = bacaJson(KUNCI_MISI);
-            url.searchParams.set('misi_selesai', String(Array.isArray(misi?.selesai) ? misi.selesai.length : 0));
-
-            return url.toString();
-        } catch (galat) {
-            return data.survei;
-        }
-    };
-
-    /** Tombol tambahan di popover: "Lewati langkah" saat sasaran tidak ada, dan pilihan di akhir tur. */
-    const tambahTombol = (popover, mode, satu) => {
-        const tambahan = [];
-
-        if (mode === 'kosong' && satu !== null) {
-            tambahan.push(tombol('Lewati langkah', 'pikat-tur-sekunder', () => {
-                if (selesaikan(satu, false)) {
-                    nilai();
-                }
-            }));
-        }
-
-        if (mode === 'akhir') {
-            if (data.survei) {
-                const survei = document.createElement('a');
-                survei.className = 'pikat-tur-utama';
-                survei.href = tautanSurvei();
-                survei.textContent = 'Isi survei';
-                survei.addEventListener('click', () => pemandu?.destroy());
-                tambahan.push(survei);
-            }
-
-            tambahan.push(tombol('Coba peran lain', data.survei ? 'pikat-tur-sekunder' : 'pikat-tur-utama', () => {
-                document.getElementById('pikat-tur-keluar')?.requestSubmit();
-            }));
-        }
-
-        if (tambahan.length === 0) {
-            return;
-        }
-
-        const wadah = document.createElement('div');
-        wadah.className = 'pikat-tur-tambahan';
-        wadah.append(...tambahan);
-        popover.footer.before(wadah);
-    };
-
     // ---------------------------------------------------------------- jalannya tur
 
     /** Satu putaran penilaian: maju bila aksinya sudah terjadi, mundur bila syaratnya hilang, lalu sorot. */
-    const nilai = () => {
-        if (!keadaan.aktif || pergi || jedaDiSurvei) {
-            return;
-        }
-
+    const putar = () => {
         // Batas putaran menjaga dari rantai "kembali" yang berputar.
         for (let putaran = 0; putaran <= langkah.length * 2; putaran++) {
             const i = indeks();
 
             if (i < 0) {
-                keLangkah(langkah[0].id);
+                keBab(0);
                 continue;
             }
 
             const satu = langkah[i];
+            const bab = daftarBab[satu.bab];
+
+            if (satu.bab === PENUTUP) {
+                sembunyikan();
+                bukaPenutup();
+
+                return;
+            }
+
+            // Fakta transaksi berlaku dari peran mana pun.
+            if ((satu.lewat ?? []).some(punya) || (satu.maju?.fakta && terpenuhi(satu.maju))) {
+                selesaikan(satu);
+                continue;
+            }
+
+            const buntu = (bab.buntu ?? []).find((sebab) => punya(sebab.fakta));
+
+            if (buntu) {
+                bukaAntarbab(satu.bab, bab.judul, buntu.teks, 'Ulangi tur dari awal', () => jalankan('mulai'));
+
+                return;
+            }
+
+            if (bab.butuh && !punya(bab.butuh.fakta)) {
+                const asal = daftarBab.findIndex((lain) => lain.id === bab.butuh.kembali);
+
+                bukaAntarbab(satu.bab, bab.judul, bab.butuh.teks, 'Kembali ke bab ' + (asal + 1), () => {
+                    keBab(asal);
+                    nilai();
+                });
+
+                return;
+            }
+
+            if (bab.peran !== data.peran) {
+                const pertama = langkah.find((lain) => lain.bab === satu.bab) === satu;
+                const peran = data.label[bab.peran];
+
+                bukaAntarbab(
+                    satu.bab,
+                    pertama ? bab.kartu.judul : 'Tur berlanjut sebagai ' + peran,
+                    pertama ? bab.kartu.teks : 'Kamu sedang melihat sebagai ' + escape(data.label[data.peran]) + '. Bab ini dikerjakan ' + escape(peran) + '.',
+                    'Pindah ke ' + peran,
+                    () => pindah(bab.peran),
+                );
+
+                return;
+            }
 
             if (satu.maju?.isi && nilaiAwal === null) {
                 nilaiAwal = nilaiIsian(satu.maju.isi);
             }
 
             if (terpenuhi(satu.maju)) {
-                if (!selesaikan(satu)) {
-                    return;
-                }
-
+                selesaikan(satu);
                 continue;
             }
 
@@ -478,7 +483,7 @@ import '../css/pikat-tur.css';
                     kunci: satu.id + ':kosong',
                     el: null,
                     judul: satu.judul,
-                    teks: satu.kosong ?? 'Bagian ini belum ada di layar. Lewati langkah ini atau coba lagi nanti.',
+                    teks: satu.kosong ?? 'Bagian ini belum ada di layar.',
                     mode: 'kosong',
                     satu,
                 });
@@ -492,17 +497,24 @@ import '../css/pikat-tur.css';
                 return;
             }
 
-            sorot({
-                kunci: satu.id,
-                el,
-                judul: satu.judul,
-                teks: satu.teks,
-                catatan: satu.catatan ?? null,
-                mode: satu.maju === 'lanjut' ? 'lanjut' : 'tunggu',
-                satu,
-            });
+            sorot({ kunci: satu.id, el, judul: satu.judul, teks: satu.teks, mode: satu.maju === 'lanjut' ? 'lanjut' : 'tunggu', satu });
 
             return;
+        }
+    };
+
+    const nilai = () => {
+        if (keadaan.status !== 'jalan' || pergi || jedaDiSurvei || dialog !== null) {
+            return;
+        }
+
+        putar();
+
+        // Satu kiriman per putaran: hanya langkah tempat tur berhenti yang disimpan.
+        if (keadaan.langkah !== langkahTersimpan) {
+            langkahTersimpan = keadaan.langkah;
+            kirim('langkah', { langkah: keadaan.langkah });
+            siarkan();
         }
     };
 
@@ -512,7 +524,7 @@ import '../css/pikat-tur.css';
         const teks = 'Tur berlanjut di ' + chip(tujuan.label) + '. Buka ' + chip(tujuan.label) + ' dari menu.';
 
         if (nav !== null) {
-            sorot({ kunci: satu.id + ':menu', el: nav, judul: tujuan.label, teks, mode: 'tunggu' });
+            sorot({ kunci: satu.id + ':menu', el: nav, judul: tujuan.label, teks, mode: 'tunggu', satu });
 
             return;
         }
@@ -521,7 +533,7 @@ import '../css/pikat-tur.css';
             return;
         }
 
-        sorot({ kunci: satu.id + ':menu', el: null, judul: tujuan.label, teks, mode: 'tunggu' });
+        sorot({ kunci: satu.id + ':menu', el: null, judul: tujuan.label, teks, mode: 'tunggu', satu });
     };
 
     /** Menu samping tertutup (HP): sorot tombol menunya dulu. Terbukanya menu memicu penilaian ulang. */
@@ -538,38 +550,59 @@ import '../css/pikat-tur.css';
             judul: label,
             teks: 'Tekan tombol menu ini, lalu pilih ' + chip(label) + '.',
             mode: 'tunggu',
+            satu,
         });
 
         return true;
     };
 
-    const akhiri = () => {
-        keadaan.aktif = false;
-        keadaan.langkah = null;
-        simpan();
+    /** Mulai, lanjutkan, atau lewati: server menentukan langkahnya, lalu dinilai dari sana. */
+    const jalankan = async (aksi) => {
+        // Jendela Filament yang masih terbuka mengunci fokus; halaman dimuat ulang supaya bab berikutnya mulai bersih.
+        const muatUlang = jendelaTerbuka(null);
 
-        // Dirender setelah putaran penilaian ini selesai.
-        window.requestAnimationFrame(() => sorot({
-            kunci: 'akhir',
-            el: null,
-            judul: 'Kamu sudah mencoba alur ' + data.label,
-            teks: 'Terima kasih sudah mencoba PIKAT. Ceritakan pengalamanmu lewat survei, atau coba alur peran lain.',
-            mode: 'akhir',
-        }));
-    };
+        if (!(await perintah(aksi))) {
+            return;
+        }
 
-    const mulaiTur = () => {
+        tutupDialog();
+        sembunyikan();
+
+        if (muatUlang) {
+            pergi = true;
+            window.location.reload();
+
+            return;
+        }
+
         jedaDiSurvei = false;
-        keadaan = { ...keadaan, sambutan: true, aktif: true };
-        keLangkah(langkah[0].id);
-        tampil = null;
         // Laci Misi demo ditutup supaya tidak menutupi bagian yang disorot (terutama di HP).
         window.dispatchEvent(new CustomEvent('pikat-misi-tutup'));
         nilai();
     };
 
-    // Penilaian ulang dikumpulkan per frame, dan ditunda selama masih ada permintaan Livewire yang berjalan, supaya
-    // jendela yang tertutup karena aksinya berhasil tidak dibaca sebagai "dibatalkan".
+    const lewati = () => jalankan('lewati');
+
+    const keluar = () => {
+        keadaan.status = 'keluar';
+        tutupDialog();
+        sembunyikan();
+        kirim('keluar');
+        siarkan();
+        umumkan('Kamu keluar dari tur. Tur bisa dilanjutkan dari panel Misi demo.');
+    };
+
+    const pindah = async (peran) => {
+        // Langkah bab baru harus sudah tersimpan sebelum akunnya berganti.
+        await antrean;
+        pergi = true;
+        const formulir = document.getElementById('pikat-tur-pindah');
+        formulir.action = data.pindah[peran];
+        formulir.submit();
+    };
+
+    // Penilaian ulang dikumpulkan per frame, dan ditunda selama masih ada permintaan yang berjalan, supaya jendela yang
+    // tertutup karena aksinya berhasil tidak dibaca sebagai "dibatalkan".
     let sibuk = 0;
     let pergi = false;
     // Tur yang sedang berjalan tidak menyela halaman survei; berlanjut di halaman lain, atau bila dimulai di sini.
@@ -618,6 +651,29 @@ import '../css/pikat-tur.css';
         pemandu?.refresh();
     };
 
+    /** Pesan Livewire selesai. Bila langkah ini menunggu transaksi, faktanya dibaca dulu dari server. */
+    const setelahPesan = () => {
+        if (sibuk > 0) {
+            return;
+        }
+
+        if (keadaan.status !== 'jalan' || pergi || !langkah[indeks()]?.maju?.fakta) {
+            jadwalkan();
+
+            return;
+        }
+
+        sibuk++;
+        kirim('baca').then((jawaban) => {
+            if (jawaban !== null) {
+                keadaan.fakta = jawaban.fakta;
+            }
+
+            sibuk = Math.max(0, sibuk - 1);
+            jadwalkan();
+        });
+    };
+
     const pasangPendengar = () => {
         const livewire = window.Livewire;
 
@@ -632,28 +688,30 @@ import '../css/pikat-tur.css';
             sibuk++;
             onFinish(() => {
                 sibuk = Math.max(0, sibuk - 1);
-                jadwalkan();
+                setelahPesan();
             });
         });
-
-        const namaPeristiwa = new Set(langkah.map((satu) => satu.maju?.peristiwa).filter(Boolean));
-        namaPeristiwa.forEach((nama) => window.addEventListener(nama, () => {
-            peristiwa.add(nama);
-            jadwalkan();
-        }));
 
         document.addEventListener('x-modal-opened', jadwalkanSetelahTampil);
         window.addEventListener('modal-closed', jadwalkanSetelahTampil);
         // Jendela Filament selesai beranimasi: dinilai ulang, posisi sorotan ikut disesuaikan.
         document.addEventListener('transitionend', (event) => {
-            if (keadaan.aktif && event.target instanceof Element && event.target.closest('[data-tour^="jendela-"]')) {
+            if (keadaan.status === 'jalan' && event.target instanceof Element && event.target.closest('[data-tour^="jendela-"]')) {
                 jadwalkan();
             }
         });
-        window.addEventListener('pikat-tur-ulangi', () => {
-            tutupSambutan(false);
-            mulaiTur();
+        // Tombol di petunjuk jendela dan kartu antarbab.
+        document.addEventListener('click', (event) => {
+            const tindakan = event.target instanceof Element ? event.target.closest('[data-tur-tindakan]')?.dataset.turTindakan : null;
+
+            if (tindakan === 'lewati') {
+                lewati();
+            } else if (tindakan === 'keluar') {
+                keluar();
+            }
         });
+        // Panel Misi demo: mulai, ulangi, atau lanjutkan.
+        window.addEventListener('pikat-tur-perintah', (event) => jalankan(event.detail.aksi));
 
         const alpine = window.Alpine;
 
@@ -666,12 +724,15 @@ import '../css/pikat-tur.css';
         }
     };
 
-    // ---------------------------------------------------------------- sambutan dan animasi alur
+    // ---------------------------------------------------------------- jendela tur: sambutan, antarbab, penutup
 
     const sambutan = document.querySelector('[data-tur-sambutan]');
-    const kotak = sambutan?.querySelector('[role="dialog"]');
-    const alur = sambutan?.querySelector('[data-tur-alur]');
-    const kendali = sambutan?.querySelector('[data-tur-kendali]');
+    const antarbab = document.querySelector('[data-tur-antarbab]');
+    const penutup = document.querySelector('[data-tur-penutup]');
+    const alur = sambutan.querySelector('[data-tur-alur]');
+    const kendali = sambutan.querySelector('[data-tur-kendali]');
+    /** Yang sedang terbuka: { el, esc }. Hanya satu. */
+    let dialog = null;
     let media = null;
     let garis = null;
     let fokusSebelum = null;
@@ -723,10 +784,6 @@ import '../css/pikat-tur.css';
     };
 
     const mulaiAlur = () => {
-        if (!alur) {
-            return;
-        }
-
         media = gsap.matchMedia();
         media.add(
             // Callback hanya berjalan bila salah satu kondisi cocok, jadi lebar dan sempit sama-sama didaftarkan.
@@ -768,14 +825,14 @@ import '../css/pikat-tur.css';
     const fokusDi = (wadah) => Array.from(wadah.querySelectorAll('a[href], button:not([disabled])')).filter(terlihat);
 
     const kunciFokus = (event) => {
-        if (sambutan.hidden) {
+        if (dialog === null) {
             return;
         }
 
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            tutupSambutan(true);
+            dialog.esc();
 
             return;
         }
@@ -784,6 +841,7 @@ import '../css/pikat-tur.css';
             return;
         }
 
+        const kotak = dialog.el.querySelector('[role="dialog"]');
         const daftar = fokusDi(kotak);
         const pertama = daftar[0];
         const terakhir = daftar[daftar.length - 1];
@@ -797,52 +855,100 @@ import '../css/pikat-tur.css';
         }
     };
 
-    const bukaSambutan = () => {
+    const bukaDialog = (el, esc) => {
+        sembunyikan();
         fokusSebelum = document.activeElement;
-        sambutan.hidden = false;
+        dialog = { el, esc };
+        el.hidden = false;
         document.documentElement.classList.add('pikat-tur-terkunci');
         document.addEventListener('keydown', kunciFokus, true);
-        window.addEventListener('resize', ukurUlangAlur);
-        // Laci Misi demo yang terbuka sendiri pertama kali ada di belakang sambutan; ditutup supaya tidak bertumpuk.
+        // Laci Misi demo yang terbuka ada di belakang jendela ini; ditutup supaya tidak bertumpuk.
         window.dispatchEvent(new CustomEvent('pikat-misi-tutup'));
-        kotak.focus();
-        mulaiAlur();
+        el.querySelector('[role="dialog"]').focus();
     };
 
-    /** lewati: true bila peserta memilih mencoba sendiri (atau Esc). */
-    function tutupSambutan(lewati) {
-        if (!sambutan || sambutan.hidden) {
+    function tutupDialog() {
+        if (dialog === null) {
             return;
         }
 
         media?.revert();
         media = null;
         garis = null;
-        sambutan.hidden = true;
+        dialog.el.hidden = true;
+        dialog = null;
         document.documentElement.classList.remove('pikat-tur-terkunci');
         document.removeEventListener('keydown', kunciFokus, true);
         window.removeEventListener('resize', ukurUlangAlur);
-        keadaan.sambutan = true;
 
-        if (lewati) {
-            keadaan.aktif = false;
-        }
-
-        simpan();
-
-        if (lewati && fokusSebelum instanceof HTMLElement) {
+        if (fokusSebelum instanceof HTMLElement && fokusSebelum.isConnected) {
             fokusSebelum.focus();
         }
     }
 
-    sambutan?.addEventListener('click', (event) => {
+    const bukaSambutan = () => {
+        bukaDialog(sambutan, keluar);
+        window.addEventListener('resize', ukurUlangAlur);
+        mulaiAlur();
+    };
+
+    /** Kartu besar di antara dua bab. Tombol utamanya berganti sesuai keperluan. */
+    function bukaAntarbab(nomor, judul, teks, label, aksi) {
+        antarbab.querySelector('[data-tur-antarbab-nomor]').textContent = 'Bab ' + (nomor + 1) + ' dari ' + PENUTUP;
+        antarbab.querySelector('h2').textContent = judul;
+        antarbab.querySelector('#pikat-tur-antarbab-isi').innerHTML = teks;
+        const utama = antarbab.querySelector('[data-tur-antarbab-utama]');
+        utama.textContent = label;
+        utama.onclick = () => {
+            tutupDialog();
+            aksi();
+        };
+        bukaDialog(antarbab, keluar);
+    }
+
+    /** Ringkasan perjalanan: simpul yang benar-benar terjadi menyala satu per satu. */
+    function bukaPenutup() {
+        const simpul = Array.from(penutup.querySelectorAll('[data-tur-simpul]'));
+        const selesai = simpul.filter((el) => punya(el.dataset.turFakta));
+
+        penutup.querySelector('#pikat-tur-penutup-isi').textContent = selesai.length === simpul.length
+            ? 'Kamu sudah menjalankan satu pinjaman dari pengajuan sampai tindak lanjut, sebagai Siswa, Toolman, dan Kaprog.'
+            : selesai.length + ' dari ' + simpul.length + ' bagian alur kamu jalankan. Bagian lain bisa dicoba sendiri atau lewat Ulangi tur di panel Misi demo.';
+        bukaDialog(penutup, tutupPenutup);
+
+        const nyalakan = (el) => {
+            el.classList.add('is-lewat');
+            el.querySelector('[data-tur-selesai]').hidden = false;
+        };
+
+        if (kurangiGerak()) {
+            selesai.forEach(nyalakan);
+
+            return;
+        }
+
+        const tl = gsap.timeline({ delay: 0.3 });
+        selesai.forEach((el) => {
+            tl.call(nyalakan, [el]);
+            tl.fromTo(el.querySelector('.pikat-alur-nomor'), { scale: 0.8 }, { scale: 1, duration: 0.3, ease: 'power2.out' });
+        });
+    }
+
+    const tutupPenutup = () => {
+        keadaan.status = 'selesai';
+        tutupDialog();
+        siarkan();
+
+        return kirim('tutup');
+    };
+
+    sambutan.addEventListener('click', (event) => {
         const aksi = event.target.closest('[data-tur-aksi]')?.dataset.turAksi;
 
         if (aksi === 'mulai') {
-            tutupSambutan(false);
-            mulaiTur();
+            jalankan('mulai');
         } else if (aksi === 'lewati') {
-            tutupSambutan(true);
+            keluar();
         } else if (aksi === 'ulang') {
             garis?.restart();
         } else if (aksi === 'lewati-animasi') {
@@ -850,16 +956,41 @@ import '../css/pikat-tur.css';
         }
     });
 
+    penutup.addEventListener('click', (event) => {
+        const el = event.target.closest('[data-tur-aksi]');
+
+        if (el === null) {
+            return;
+        }
+
+        if (el.dataset.turAksi === 'survei') {
+            event.preventDefault();
+            const tujuan = new URL(el.href);
+
+            try {
+                const misi = JSON.parse(window.localStorage.getItem('pikat-demo-misi:' + data.peran + ':' + data.akun) || 'null');
+                tujuan.searchParams.set('misi_selesai', String(misi?.selesai?.length ?? 0));
+            } catch (galat) {
+                // Penyimpanan diblokir: jumlah misi tetap 0.
+            }
+
+            tutupPenutup().then(() => window.location.assign(tujuan.toString()));
+        } else {
+            tutupPenutup();
+        }
+    });
+
     // ---------------------------------------------------------------- mulai
 
     const mulai = () => {
         pasangPendengar();
+        siarkan();
 
-        // Sambutan tetap muncul di halaman survei bila peran ini baru pertama kali masuk: saat survei aktif,
-        // halaman awal petugas bisa saja halaman survei.
-        if (keadaan.aktif) {
+        // Sambutan tetap muncul di halaman survei bila ruangnya baru: saat survei aktif, halaman awal petugas bisa saja
+        // halaman survei.
+        if (keadaan.status === 'jalan') {
             nilai();
-        } else if (keadaan.sambutan !== true && sambutan) {
+        } else if (keadaan.status === 'baru') {
             bukaSambutan();
         }
     };

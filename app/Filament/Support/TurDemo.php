@@ -2,17 +2,27 @@
 
 namespace App\Filament\Support;
 
+use App\Enums\BorrowingItemStatus;
 use App\Filament\Admin\Pages\MejaToolman;
 use App\Filament\Admin\Pages\Ringkasan;
 use App\Filament\Admin\Resources\FollowUpResource;
 use App\Filament\Student\Pages\Katalog;
+use App\Filament\Student\Pages\Pesan;
 use App\Filament\Student\Pages\PinjamanSaya;
+use App\Models\CatalogItem;
+use App\Models\DemoRoom;
+use App\Services\CatalogStatus;
+use App\Services\RuangDemo;
+use App\Services\TurRuang;
+use App\Support\Demo\RuangScope;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Tur terpandu demo (config/pikat-demo.php, kunci "tur"). Gerbangnya sama dengan panel Misi demo (MisiDemo::peran()):
- * hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login.
+ * Tur satu cerita demo (config/pikat-demo.php, kunci "tur"). Gerbangnya panel Misi demo (MisiDemo::peran()) ditambah
+ * ruang demo: akun biasa tidak punya pengajuan sendiri untuk diikuti, jadi hanya mendapat panel Misi.
  *
  * Elemen sasaran ditandai data-tour="...". Di luar gerbang penanda itu tidak dirender sama sekali, jadi production
  * tidak memuat markup tur apa pun. Skrip dan gayanya dimuat dari partial Misi demo (resources/js/pikat-tur.js).
@@ -24,7 +34,30 @@ class TurDemo
 
     public static function aktif(): bool
     {
-        return MisiDemo::peran() !== null;
+        return static::ruang() !== null;
+    }
+
+    /** Ruang akun yang login. Relasinya tersimpan di objek akun, jadi satu query per permintaan. */
+    public static function ruang(): ?DemoRoom
+    {
+        return MisiDemo::peran() !== null && RuangDemo::aktif() ? Filament::auth()->user()->demoRoom : null;
+    }
+
+    /**
+     * Penanda untuk satu transaksi: hanya pinjaman milik tur ruang ini, bukan baris pertama di antrean.
+     *
+     * @return array<string, string>
+     */
+    public static function tandaPinjaman(string $nama, ?int $pinjaman): array
+    {
+        $milik = $pinjaman === null ? null : static::ruang()?->tur_pinjaman_id;
+
+        return $milik !== null && $milik === $pinjaman ? ['data-tour' => $nama] : [];
+    }
+
+    public static function judulBab(?string $id): string
+    {
+        return TurRuang::bab()->firstWhere('id', $id)['judul'] ?? '-';
     }
 
     /** @return array<string, string> ['data-tour' => $nama] bila gerbang terbuka, selain itu kosong. */
@@ -63,14 +96,14 @@ class TurDemo
      */
     public static function petunjukJendela(?Action $action): string
     {
-        $peran = MisiDemo::peran();
+        $peran = static::aktif() ? MisiDemo::peran() : null;
         $nama = $action?->getExtraModalWindowAttributes()['data-tour'] ?? null;
 
         if ($peran === null || ! is_string($nama)) {
             return '';
         }
 
-        $langkah = collect(config("pikat-demo.tur.{$peran}", []))->firstWhere('sasaran', $nama);
+        $langkah = TurRuang::bab()->where('peran', $peran)->flatMap(fn (array $bab): array => $bab['langkah'])->firstWhere('sasaran', $nama);
 
         if ($langkah === null) {
             return '';
@@ -80,40 +113,63 @@ class TurDemo
             'nama' => $nama,
             'judul' => $langkah['judul'],
             'teks' => MisiDemo::teks($langkah['teks']),
-            'catatan' => isset($langkah['catatan']) ? MisiDemo::teks($langkah['catatan']) : null,
         ])->render();
     }
 
     /**
-     * Data untuk resources/js/pikat-tur.js. Teks langkah sudah di-escape, [kurung siku] menjadi chip.
+     * Data untuk resources/js/pikat-tur.js. Teks sudah di-escape, [kurung siku] menjadi chip.
      *
      * @return array<string, mixed>
      */
-    public static function data(string $peran, ?string $survei): array
+    public static function data(string $peran, DemoRoom $ruang, ?string $survei): array
     {
-        $langkah = array_values(config("pikat-demo.tur.{$peran}", []));
+        $barang = $peran === 'siswa' ? static::contohBarang() : null;
+        $habis = $peran === 'siswa' && $barang === null;
+        $teks = fn (?string $isi): ?string => $isi === null ? null : str_replace('{barang}', e($barang ?? 'Switch'), MisiDemo::teks($isi)->toHtml());
+        $adaNilai = fn (mixed $nilai): bool => $nilai !== null;
+        $bab = TurRuang::bab();
 
         return [
             'peran' => $peran,
-            'label' => self::PERAN[$peran],
+            'akun' => (string) Filament::auth()->user()->username,
+            'label' => self::PERAN,
             'survei' => $survei,
             'halaman' => static::halaman($peran),
-            'langkah' => array_map(fn (array $satu): array => array_filter([
+            'simpan' => route('demo.tur'),
+            'pindah' => collect(self::PERAN)->map(fn (string $_, string $ke): string => route('demo.peran', ['peran' => $ke]))->all(),
+            'csrf' => csrf_token(),
+            'keadaan' => app(TurRuang::class)->keadaan($ruang),
+            'bab' => $bab->map(fn (array $satu): array => array_filter([
                 'id' => $satu['id'],
-                'halaman' => $satu['halaman'] ?? null,
-                'sasaran' => $satu['sasaran'] ?? null,
-                'gabung' => $satu['gabung'] ?? null,
+                'peran' => $satu['peran'],
                 'judul' => $satu['judul'],
-                'teks' => MisiDemo::teks($satu['teks'])->toHtml(),
-                'catatan' => isset($satu['catatan']) ? MisiDemo::teks($satu['catatan'])->toHtml() : null,
-                'kosong' => isset($satu['kosong']) ? MisiDemo::teks($satu['kosong'])->toHtml() : null,
-                'maju' => $satu['maju'],
-                'syarat' => $satu['syarat'] ?? null,
-                'kembali' => $satu['kembali'] ?? null,
-                'jendela' => $satu['jendela'] ?? null,
-                'misi' => $satu['misi'] ?? null,
-            ], fn (mixed $nilai): bool => $nilai !== null), $langkah),
+                'kartu' => isset($satu['kartu']) ? ['judul' => $satu['kartu']['judul'], 'teks' => $teks($satu['kartu']['teks'])] : null,
+                'butuh' => isset($satu['butuh']) ? [...$satu['butuh'], 'teks' => $teks($satu['butuh']['teks'])] : null,
+                'buntu' => array_map(fn (array $sebab): array => [...$sebab, 'teks' => $teks($sebab['teks'])], $satu['buntu'] ?? []),
+                'misi' => array_values(array_filter(array_column($satu['langkah'], 'misi'), is_int(...))),
+            ], $adaNilai))->all(),
+            'langkah' => $bab->flatMap(fn (array $satu, int $nomor): array => array_map(fn (array $langkah): array => array_filter([
+                ...$langkah,
+                'bab' => $nomor,
+                'teks' => $teks($habis && isset($langkah['habis']) ? $langkah['habis'] : $langkah['teks']),
+                'kosong' => $teks($habis && isset($langkah['habis']) ? $langkah['habis'] : $langkah['kosong'] ?? null),
+                'habis' => null,
+            ], $adaNilai), $satu['langkah']))->values()->all(),
         ];
+    }
+
+    /** Barang yang bisa dipinjam sekarang. Null bila habis: aset dipakai bersama semua ruang. */
+    private static function contohBarang(): ?string
+    {
+        $dipegang = array_keys(app(CatalogStatus::class)->heldBy(Filament::auth()->user()));
+
+        // Pengajuan ruang lain yang belum disetujui ikut dikurangkan, supaya dua pengunjung tidak diarahkan ke unit yang sama.
+        return CatalogItem::query()->listed()->withAvailableCount()
+            ->withCount(['borrowingItems as menunggu_count' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)->where('item_status', BorrowingItemStatus::Requested)])
+            ->whereKeyNot($dipegang)->get()
+            ->reject(fn (CatalogItem $item): bool => $item->available_count <= $item->menunggu_count || $item->isAfterCutoff(now()))
+            ->sortByDesc(fn (CatalogItem $item): int => $item->available_count - $item->menunggu_count)
+            ->first()?->name;
     }
 
     /**
@@ -127,6 +183,7 @@ class TurDemo
             'siswa' => [
                 'katalog' => static::satuHalaman(Katalog::getUrl(panel: 'student'), 'Katalog', 'nav-katalog'),
                 'pinjaman' => static::satuHalaman(PinjamanSaya::getUrl(panel: 'student'), 'Pinjaman saya', 'nav-pinjaman'),
+                'pesan' => static::satuHalaman(Pesan::getUrl(panel: 'student'), 'Pesan', 'nav-pesan'),
             ],
             'toolman' => [
                 'meja' => static::satuHalaman(MejaToolman::getUrl(panel: 'admin'), 'Meja Toolman', 'nav-meja'),

@@ -19,6 +19,11 @@ abstract class TestCase extends BaseTestCase
         $_ENV['PIKAT_SURVEI'] = $_SERVER['PIKAT_SURVEI'] = $survei;
         putenv("PIKAT_SURVEI={$survei}");
 
+        // Ruang demo (P35): scope, rute, dan jadwalnya dipasang saat boot, jadi gerbangnya juga diatur di sini.
+        $demo = in_array('ruang-demo', $this->groups(), true) ? 'true' : '';
+        $_ENV['PIKAT_FITUR_DEMO'] = $_SERVER['PIKAT_FITUR_DEMO'] = $demo;
+        putenv("PIKAT_FITUR_DEMO={$demo}");
+
         $app = parent::createApplication();
 
         $database = $app['config']->get('database.connections.pgsql.database');

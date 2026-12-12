@@ -396,3 +396,28 @@ Keputusan awal proyek dicatat di bawah.
 **Fitur demo di server demo publik berpaket production**
 
 2026-12-11 | `PIKAT_FITUR_DEMO` (config `pikat-demo.aktif`, dibaca `MisiDemo::aktif()`) menyalakan panel Misi demo, tur terpandu, dan sumber survei "demo" tanpa `APP_ENV=demo`. Kosong = ikut APP_ENV, `false` mematikannya walau di demo. Template production berisi `false` | pikat.reezakim.my.id adalah server demo publik yang dipasang dengan `docker-compose.prod.yml`, yang mengunci `APP_ENV=production`. Mengganti APP_ENV di sana akan membuka `db:seed` dan `pikat:demo-reset`, jadi yang dibuka hanya fitur tampilannya | tidak
+
+**P35: ruang demo sekali pakai**
+
+2026-12-12 | Diagnosis: gerbang demo adalah `MisiDemo::aktif()` (`PIKAT_FITUR_DEMO`, kosong = ikut `APP_ENV=demo`). Sambutan, tur, dan centang misi hanya di localStorage. Notifikasi petugas dikirim ke SEMUA Toolman aktif (pengajuan baru, tambah waktu, terlambat), semua Kaprog (kerusakan diteruskan), atau semua Admin (masukan) | Bahan langkah 0 tugas P35 | tidak
+2026-12-12 | Rute, scope, jadwal, dan tombol dipasang saat boot hanya bila gerbang menyala. Migrasinya tanpa syarat: server sekolah mendapat tabel `demo_rooms` kosong dan kolom `users.demo_room_id` yang selalu null | Skema yang berbeda antar server lebih berisiko daripada satu kolom kosong | tidak
+2026-12-12 | Satu scope global (`RuangScope::PETA`) untuk User, Borrowing, BorrowingItem, BorrowingSanction, FollowUp, FollowUpMessage, AuditLog, Approval, DueExtension, Inspection, dan StockMovement. Tes membandingkan peta ini dengan foreign key di database, jadi tabel baru yang merujuk pengguna atau transaksi menggagalkan tes sampai didaftarkan | Isolasi tidak boleh bergantung pada filter per halaman | tidak
+2026-12-12 | Ketersediaan unit dan stok dihitung tanpa scope; nama peminjam di ruang lain tidak ditampilkan | Aset dan stok dipakai bersama | tidak
+2026-12-12 | Notifikasi petugas dikirim ke petugas dengan `demo_room_id` yang sama dengan siswanya. Pengajuan akun biasa hanya ke petugas biasa. Masukan survei tetap ke Admin | Bunyi tugas | tidak
+2026-12-12 | Pindah peran hanya bila ruang di cookie sama dengan ruang akun yang login. Admin dan akun biasa selalu ditolak | Bunyi tugas | tidak
+2026-12-12 | Akun ruang tidak bisa membuka panel bila gerbang dimatikan | Tanpa scope, akun Toolman yang tertinggal akan melihat semua data | tidak
+2026-12-12 | Saat ruang dihapus: unit kembali Tersedia dengan kondisi saat diserahkan, stok yang diserahkan kembali, survei dan audit tetap dengan `user_id` null. Foto dan penambahan atau koreksi stok oleh Toolman demo TIDAK dibatalkan; pencatatnya dialihkan ke Admin pertama karena kolomnya wajib terisi | Data master dipakai bersama, dan membatalkan penambahan bisa membuat stok negatif bila sudah dipakai ruang lain | ya: tolak perubahan data master oleh Toolman demo bila perlu
+2026-12-12 | Satu respons survei per ruang, bukan per akun | Satu ruang satu pengunjung | tidak
+2026-12-12 | Setiap klik Mulai demo, Toolman, atau Kaprog di halaman login membuat ruang dan tiga akun baru, juga dari browser yang sama. Cookie ruang hanya dipakai untuk pindah peran. Setiap klik dihitung dalam batas 20 per IP per jam | Permintaan pemilik, menggantikan bunyi spek "pakai lagi ruang yang masih aktif": sambutan dan animasi tur harus selalu tampil | tidak
+
+**P36: tur satu cerita**
+
+2026-12-12 | Tur per peran (P34) diganti satu cerita enam bab plus penutup: ajukan, setujui, dipinjam, periksa, tindak-lanjut, pesan, penutup. Hanya untuk akun ruang demo; akun demo biasa tetap mendapat panel Misi tanpa tur | Cerita mengikuti pengajuan milik satu orang, dan akun biasa dipakai bersama | tidak
+2026-12-12 | Status tur ada di `demo_rooms.tur_*`. Centang misi tetap di localStorage (P31). Id pinjaman tur disimpan tanpa foreign key | FK dari demo_rooms ke borrowings akan membuat TRUNCATE saat reset menolak atau ikut mengosongkan demo_rooms | tidak
+2026-12-12 | Langkah transaksi maju dari fakta yang dibaca server (`TurRuang::fakta`) untuk pinjaman pertama yang diajukan selama tur. Menyetujui pengajuan lain tidak memajukan tur | Bunyi tugas: menyasar pengajuan milik ruang, bukan baris pertama | tidak
+2026-12-12 | "Lewati langkah" dihapus, diganti "Lewati bab ini". Bab yang prasyaratnya belum ada menampilkan alasannya dan tombol kembali ke bab yang diperlukan. Sistem tidak mengerjakan transaksi untuk pengunjung yang melewati bab | Langkah aksi tidak boleh maju tanpa aksinya, dan data tidak dibuat diam-diam | tidak
+2026-12-12 | Tur "selesai" bila mencapai penutup dan pesan Kaprog sudah dibaca. Survei menyimpan `tur_bab` (bab terjauh) dan `tur_selesai`, juga di detail Masukan dan dua kolom baru di akhir ekspor CSV | Bunyi tugas | tidak
+2026-12-12 | Lonceng dikenali dari kelas Filament, satu-satunya sasaran tanpa data-tour | `getTrigger()` dinyatakan tidak boleh ditimpa; tes gagal bila kelasnya berubah | tidak
+2026-12-12 | Pengunjung tunggal tidak bisa melihat detik perubahan status, karena ia sedang menjadi Toolman. Bab 3 menunjukkan status barunya dan menjelaskan bahwa halaman yang sedang terbuka berganti sendiri | Satu browser satu akun; tidak ada perubahan yang dipalsukan | tidak
+2026-12-12 | Tiap tur yang selesai membuat satu unit Rusak sampai ruangnya dibersihkan. Bila semua barang habis, tur mengatakannya | Aset dipakai bersama (P35) | ya: tambah unit aset di server demo sebelum dipakai banyak orang
+2026-12-12 | Contoh barang tur dikurangi pengajuan yang masih menunggu di semua ruang. Bila unitnya tetap habis diambil ruang lain sebelum disetujui, tur menjelaskannya dan menawarkan "Ulangi tur" | Dua pengunjung bersamaan sempat diarahkan ke unit terakhir yang sama; penolakan sistem benar, tetapi tur buntu | tidak

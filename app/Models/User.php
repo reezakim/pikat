@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RoleName;
+use App\Services\RuangDemo;
 use App\Support\Kelas;
 use Database\Factories\UserFactory;
 use Filament\Facades\Filament;
@@ -30,6 +31,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     protected $fillable = ['role_id', 'name', 'username', 'password', 'student_number', 'class_name'];
 
     // avatar_path, must_change_password, dan kolom arsip sengaja tidak fillable: hanya layanan yang mengisinya.
+    // demo_room_id juga tidak: hanya RuangDemo dan RuangScope.
     // tingkat, jurusan, dan rombel juga tidak: selalu hasil baca class_name.
     protected $hidden = ['password', 'remember_token', 'avatar_path'];
 
@@ -58,8 +60,15 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
             'tingkat' => 'integer',
+            'demo_room_id' => 'integer',
             'notification_sound' => 'boolean',
         ];
+    }
+
+    /** Ruang demo (P35). Null untuk akun biasa. */
+    public function demoRoom(): BelongsTo
+    {
+        return $this->belongsTo(DemoRoom::class);
     }
 
     public function role(): BelongsTo
@@ -223,7 +232,8 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     public function canAccessPanel(Panel $panel): bool
     {
-        if (! $this->is_active) {
+        // Akun ruang demo hanya hidup bersama isolasinya: bila fitur demo dimatikan, akunnya tidak bisa masuk (P35).
+        if (! $this->is_active || ($this->demo_room_id !== null && ! RuangDemo::aktif())) {
             return false;
         }
 

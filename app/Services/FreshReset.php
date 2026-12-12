@@ -26,9 +26,10 @@ class FreshReset
 
     /**
      * Baris Admin di users tidak disentuh, baris lainnya dihapus dengan DELETE.
+     * demo_rooms dirujuk users, jadi ikut dikosongkan dengan DELETE setelah akunnya, bukan TRUNCATE (P35).
      * Masukan survei bukan data operasional: dipertahankan, user_id-nya menjadi null bila akunnya terhapus.
      */
-    public const KEPT = ['migrations', 'roles', 'users', 'survey_responses'];
+    public const KEPT = ['migrations', 'roles', 'users', 'demo_rooms', 'survey_responses'];
 
     /** @var array<string, list<string>> */
     public const DELETED = [
@@ -113,6 +114,7 @@ class FreshReset
 
             // Kunci asing RESTRICT membatalkan semuanya bila masih ada yang merujuk akun ini.
             DB::table('users')->whereNotIn('id', $admins)->delete();
+            DB::table('demo_rooms')->delete();
 
             $this->audit->record(self::AUDIT_ACTION, 'system', null, null, [
                 'actor' => $actor,

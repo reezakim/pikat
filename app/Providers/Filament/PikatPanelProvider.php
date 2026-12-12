@@ -8,8 +8,11 @@ use App\Filament\Support\LoncengPikat;
 use App\Filament\Support\MisiDemo;
 use App\Filament\Support\TurDemo;
 use App\Http\Middleware\ArahkanKePanelSendiri;
+use App\Http\Middleware\CatatAktivitasRuang;
 use App\Http\Middleware\WajibGantiSandi;
+use App\Services\RuangDemo;
 use Filament\Actions\View\ActionsRenderHook;
+use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -71,6 +74,9 @@ abstract class PikatPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): string => Blade::render('@livewire(\\App\\Livewire\\SaklarSuara::class)'))
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
+            // Ruang demo (P35): "Mulai demo" di halaman login dan pemilih peran di menu pengguna. Kosong bila fitur demo mati.
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn (): View|string => RuangDemo::aktif() ? view('filament.partials.mulai-demo') : '')
+            ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): View|string => RuangDemo::aktif() && Filament::auth()->user()?->demo_room_id !== null ? view('filament.partials.pemilih-peran') : '')
             // Hanya APP_ENV=demo, untuk siswa, toolman, dan kaprog yang sudah login. Di tempat lain kosong.
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => MisiDemo::render())
             // Petunjuk tur di dalam jendela aksi (P34). Gerbang yang sama; kosong di luar demo.
@@ -88,6 +94,6 @@ abstract class PikatPanelProvider extends PanelProvider
             ])
             // Persisten: akun yang diarsipkan atau wajib ganti kata sandi langsung tertahan, termasuk pada permintaan Livewire.
             // Akun dari panel lain dialihkan ke panelnya sendiri.
-            ->authMiddleware([ArahkanKePanelSendiri::class, WajibGantiSandi::class], isPersistent: true);
+            ->authMiddleware([ArahkanKePanelSendiri::class, WajibGantiSandi::class, ...(MisiDemo::aktif() ? [CatatAktivitasRuang::class] : [])], isPersistent: true);
     }
 }

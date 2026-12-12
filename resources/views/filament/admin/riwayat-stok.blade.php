@@ -6,7 +6,7 @@
     <div class="pikat-catatan" wire:key="gerak-{{ $gerak->id }}">
         <strong>{{ $gerak->type->getLabel() }}: {{ $gerak->quantity > 0 ? '+' : '' }}{{ $saldo->label($gerak->quantity) }}</strong>
         <span class="pikat-baris pikat-kecil">
-            {{ Waktu::tampil($gerak->created_at) }}, {{ $gerak->creator?->name ?? 'konsol' }}
+            {{ Waktu::tampil($gerak->created_at) }}, {{ $gerak->creator?->name ?? ($gerak->created_by === null ? 'konsol' : 'petugas') }}
             @if ($gerak->borrowingItem)
                 , <span class="pikat-nomor">{{ $gerak->borrowingItem->borrowing->transaction_number }}</span>
             @endif

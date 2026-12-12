@@ -21,6 +21,8 @@ class FollowUpActions
     {
         return self::base('teruskan')
             ->label('Teruskan ke Kaprog')
+            ->extraAttributes(fn (?FollowUp $record): array => TurDemo::tandaPinjaman('aksi-teruskan', $record?->borrowingItem?->borrowing_id))
+            ->extraModalWindowAttributes(fn (?FollowUp $record): array => TurDemo::tandaPinjaman('jendela-teruskan', $record?->borrowingItem?->borrowing_id))
             ->icon(Heroicon::PaperAirplane)
             ->visible(fn (?FollowUp $record): bool => $record?->status === FollowUpStatus::Open && Gate::allows('forward', $record))
             ->modalHeading('Teruskan ke Kaprog')
@@ -42,8 +44,8 @@ class FollowUpActions
     {
         return self::base('kirimPesan')
             ->label('Kirim pesan')
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-kirim-pesan'))
-            ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-kirim-pesan'))
+            ->extraAttributes(fn (?FollowUp $record): array => TurDemo::tandaPinjaman('aksi-kirim-pesan', $record?->borrowingItem?->borrowing_id))
+            ->extraModalWindowAttributes(fn (?FollowUp $record): array => TurDemo::tandaPinjaman('jendela-kirim-pesan', $record?->borrowingItem?->borrowing_id))
             ->icon(Heroicon::Envelope)
             ->visible(fn (?FollowUp $record): bool => (bool) $record?->isWithKaprog() && Gate::allows('handle', $record))
             ->modalHeading(fn (FollowUp $record): string => "Kirim pesan ke {$record->student->name}")

@@ -26,7 +26,7 @@ class SurveyResponse extends Model
 
     protected $fillable = [
         'sumber', 'peran_akun', 'user_id', 'identitas', 'jawaban', 'perangkat', 'hasil_uji',
-        'misi_selesai', 'misi_total', 'versi_aplikasi', 'tally_submission_id', 'created_at',
+        'misi_selesai', 'misi_total', 'tur_bab', 'tur_selesai', 'versi_aplikasi', 'tally_submission_id', 'created_at',
     ];
 
     protected function casts(): array
@@ -36,6 +36,7 @@ class SurveyResponse extends Model
             'jawaban' => 'array',
             'misi_selesai' => 'integer',
             'misi_total' => 'integer',
+            'tur_selesai' => 'boolean',
             'created_at' => 'datetime',
         ];
     }

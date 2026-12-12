@@ -40,6 +40,15 @@ abstract class PemberitahuanPikat extends Notification
         return self::SUARA_LEMBUT;
     }
 
+    /**
+     * Siswa yang transaksinya diberitakan ke petugas. Petugas yang menerima adalah yang satu ruang demo dengannya (P35).
+     * Null: bukan tentang transaksi siswa.
+     */
+    public function siswaTerkait(): ?User
+    {
+        return null;
+    }
+
     /** @return list<string> */
     public function via(object $notifiable): array
     {

@@ -218,6 +218,31 @@ html.pikat-tur-terkunci { overflow: hidden; }
     .pikat-tur-tombol > * { width: 100%; }
 }
 
+/* ------------------------------------------------------------ antarbab dan penutup */
+
+.pikat-tur-sambutan.is-antarbab { background: rgb(15 23 42 / 0.85); }
+.pikat-tur-sambutan-kotak.is-kartu { max-width: 520px; padding: 32px; }
+.pikat-tur-sambutan-kotak.is-kartu h2 { font-size: 28px; }
+.pikat-tur-sambutan-kotak.is-kartu > p + p,
+.pikat-tur-sambutan-kotak.is-kartu h2 + p { margin-bottom: 24px; }
+.pikat-tur-sambutan-kotak .pikat-misi-chip {
+    padding: 0 6px;
+    border: 1px solid #B9D6EA;
+    border-radius: 6px;
+    background: #EFF6FB;
+    color: #075E8F;
+    font-weight: 500;
+}
+.pikat-tur-kendali-tur { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 8px 0 0 -8px; }
+.pikat-alur.is-penutup { padding-top: 0; }
+.pikat-alur.is-penutup .pikat-alur-simpul { padding-right: 0; }
+.pikat-alur-milik[hidden] { display: none; }
+
+@media (max-width: 639px) {
+    .pikat-tur-sambutan-kotak.is-kartu { padding: 24px 16px 16px; }
+    .pikat-tur-sambutan-kotak.is-kartu h2 { font-size: 24px; }
+}
+
 /* ------------------------------------------------------------ popover driver.js */
 
 .driver-popover.pikat-tur-popover {
@@ -380,6 +405,7 @@ html[data-tur-jendela] .pikat-tur-petunjuk { display: block !important; }
 .dark .pikat-alur-satu.is-lewat .pikat-alur-nomor { background: #1F7CB8; border-color: #1F7CB8; color: #FFFFFF; }
 .dark .pikat-alur-satu.is-peran .pikat-alur-nomor { box-shadow: 0 0 0 3px #064E77; }
 .dark .pikat-alur-milik,
+.dark .pikat-tur-sambutan-kotak .pikat-misi-chip,
 .dark .pikat-tur-popover .pikat-misi-chip { background: #064E77; border-color: #1F7CB8; color: #EFF6FB; }
 .dark .pikat-alur-kartu { background: #1E293B; border-color: #334155; color: #F8FAFC; }
 .dark .pikat-tur-tautan { color: #8ABBDC; }

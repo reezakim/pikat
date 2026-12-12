@@ -1,11 +1,12 @@
 /*
  * Panel "Misi demo" (resources/views/filament/partials/misi-demo.blade.php). Hanya dimuat di APP_ENV=demo.
  *
- * Centang dan keadaan laci disimpan di localStorage per peran, bukan di database: akun demo dipakai bersama.
+ * Centang dan keadaan laci disimpan di localStorage per peran dan per akun (P35), bukan di database: satu akun bisa
+ * dipakai di beberapa perangkat, dan akun Toolman dan Kaprog dipakai bersama.
  * Komponen Alpine dibuat ulang di setiap halaman (juga saat navigasi SPA), lalu membaca keadaan dari localStorage.
  */
 window.pikatMisiDemo = function (konfigurasi) {
-    const kunci = 'pikat-demo-misi:' + konfigurasi.peran;
+    const kunci = 'pikat-demo-misi:' + konfigurasi.peran + ':' + konfigurasi.akun;
 
     const baca = function () {
         try {
@@ -21,6 +22,8 @@ window.pikatMisiDemo = function (konfigurasi) {
         total: konfigurasi.total,
         centang: [],
         buka: false,
+        /** Keadaan tur satu cerita (P36): { status, nomor, jumlah, judul, misi }. Null sampai skrip tur melapor. */
+        tur: null,
 
         init() {
             const tersimpan = baca();
@@ -28,7 +31,8 @@ window.pikatMisiDemo = function (konfigurasi) {
 
             this.centang = Array.from({ length: this.total }, (_, i) => selesai.includes(i));
             // Pertama kali peran ini dibuka di browser ini: laci terbuka sendiri, sekali.
-            this.buka = tersimpan === null ? true : tersimpan.terbuka === true;
+            // Di ruang demo tur yang menyambut, jadi lacinya tetap tertutup.
+            this.buka = tersimpan === null ? !konfigurasi.tur : tersimpan.terbuka === true;
 
             // Di halaman survei laci tidak terbuka sendiri: di HP laci menutupi pertanyaan.
             if (document.querySelector('[data-survei], [data-survei-selesai]') !== null) {
@@ -96,7 +100,9 @@ window.pikatMisiDemo = function (konfigurasi) {
                 return;
             }
 
-            this.ubah(i, true);
+            // Laci tidak ikut terbuka: tur masih berjalan.
+            this.centang[i] = true;
+            this.simpan();
         },
 
         /** Tur dimulai: laci ditutup tanpa memindahkan fokus, supaya tidak menutupi bagian yang disorot. */
@@ -105,9 +111,31 @@ window.pikatMisiDemo = function (konfigurasi) {
             this.simpan();
         },
 
-        ulangiTur() {
+        ikuti(keadaan) {
+            this.tur = keadaan;
+        },
+
+        get turTeks() {
+            if (this.tur === null) {
+                return '';
+            }
+
+            return {
+                baru: 'Tur belum dimulai.',
+                jalan: this.tur.nomor > this.tur.jumlah ? 'Tur: penutup' : 'Tur, bab ' + this.tur.nomor + ' dari ' + this.tur.jumlah + ': ' + this.tur.judul,
+                keluar: 'Kamu keluar dari tur. Silakan coba sendiri, atau lanjutkan kapan saja.',
+                selesai: 'Tur selesai.',
+            }[this.tur.status];
+        },
+
+        /** Misi ini dikerjakan di bab yang sedang berjalan. */
+        diBab(i) {
+            return this.tur?.status === 'jalan' && this.tur.misi.includes(i);
+        },
+
+        perintahTur(aksi) {
             this.tutupDiam();
-            window.dispatchEvent(new CustomEvent('pikat-tur-ulangi'));
+            window.dispatchEvent(new CustomEvent('pikat-tur-perintah', { detail: { aksi: aksi } }));
         },
 
         /** Tautan survei menutup laci lebih dulu, supaya halaman survei terbuka tanpa laci di atasnya. */

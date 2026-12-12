@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\RoleName;
 use App\Models\User;
 use App\Notifications\PemberitahuanPikat;
+use App\Support\Demo\RuangScope;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -27,10 +28,16 @@ class Pemberitahuan
         $penerima->notify($notifikasi);
     }
 
-    /** Semua akun aktif dengan peran itu, kecuali pelakunya. */
+    /**
+     * Semua akun aktif dengan peran itu di ruang demo yang sama dengan siswanya, kecuali pelakunya (P35).
+     * Di luar ruang demo, yaitu selalu di server sekolah, ruangnya null: semua petugas biasa.
+     */
     public function kePeran(RoleName $peran, PemberitahuanPikat $notifikasi, ?User $pelaku = null): void
     {
         $penerima = User::query()
+            // Ruangnya ditentukan di bawah. Masukan survei dari dalam ruang tetap sampai ke Admin.
+            ->withoutGlobalScope(RuangScope::class)
+            ->where('demo_room_id', $notifikasi->siswaTerkait()?->demo_room_id)
             ->active()
             ->whereRelation('role', 'name', $peran->value)
             ->when($pelaku, fn ($query) => $query->whereKeyNot($pelaku->getKey()))

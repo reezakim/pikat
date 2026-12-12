@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Filament\Support\MisiDemo;
 use App\Http\Middleware\PeriksaHost;
 use App\Models\User;
+use App\Services\TurRuang;
+use App\Support\Demo\RuangScope;
 use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
         FilamentTimezone::set(config('pikat.display_timezone'));
 
         Model::preventLazyLoading($this->app->runningUnitTests());
+
+        // Isolasi ruang demo (P35). Di server tanpa fitur demo tidak ada scope yang terpasang.
+        if (MisiDemo::aktif()) {
+            RuangScope::pasang();
+            TurRuang::pasang();
+        }
 
         Event::listen(function (Login $event): void {
             if ($event->user instanceof User) {

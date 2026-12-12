@@ -2,6 +2,7 @@
 
 namespace App\Filament\Student\Pages;
 
+use App\Filament\Support\TurDemo;
 use App\Models\FollowUpMessage;
 use App\Services\FollowUps;
 use BackedEnum;
@@ -24,6 +25,12 @@ class Pesan extends Page
 
     protected string $view = 'filament.student.pesan';
 
+    /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
+    public static function getNavigationItems(): array
+    {
+        return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-pesan');
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $student = auth()->user();
@@ -45,7 +52,7 @@ class Pesan extends Page
     {
         return [
             'pesan' => FollowUpMessage::query()->forStudent(auth()->user())
-                ->with(['sender', 'followUp.asset.catalogItem'])
+                ->with(['sender', 'followUp.asset.catalogItem', 'followUp.borrowingItem'])
                 ->latest('id')->paginate(10),
         ];
     }

@@ -22,7 +22,7 @@
             <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto()) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
         </div>
 
-        <dl class="pikat-ringkasan" @if ($penanda = \App\Filament\Support\TurDemo::nilai('kasus-ringkasan')) data-tour="{{ $penanda }}" @endif>
+        <dl class="pikat-ringkasan" @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('kasus-ringkasan', $kasus->borrowingItem->borrowing_id)) data-tour="{{ $penanda['data-tour'] }}" @endif>
             <div><dt>Transaksi</dt><dd class="pikat-nomor">{{ $kasus->borrowingItem->borrowing->transaction_number }}</dd></div>
             <div><dt>Saat diserahkan</dt><dd>{{ $kasus->checkout_condition?->getLabel() ?? 'Tidak tercatat' }}</dd></div>
             <div><dt>Saat kembali</dt><dd>{{ $kasus->return_condition->getLabel() }}</dd></div>
@@ -38,7 +38,7 @@
     <x-filament::section heading="Pesan ke siswa">
         @forelse ($kasus->messages as $pesan)
             <div class="pikat-catatan" wire:key="pesan-{{ $pesan->id }}">
-                <strong>{{ $pesan->sender->name }}</strong>, {{ Waktu::tampil($pesan->created_at) }}
+                <strong>{{ $pesan->sender?->name ?? 'petugas' }}</strong>, {{ Waktu::tampil($pesan->created_at) }}
                 <p class="pikat-isi-pesan">{{ $pesan->body }}</p>
                 <p class="pikat-kecil">{{ $pesan->read_at ? 'Dibaca '.Waktu::tampil($pesan->read_at) : 'Belum dibaca' }}</p>
             </div>

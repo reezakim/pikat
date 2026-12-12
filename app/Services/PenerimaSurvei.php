@@ -91,8 +91,9 @@ class PenerimaSurvei
     public function simpan(User $pengisi, array $jawaban, ?int $misiSelesai, ?int $misiTotal): SurveyResponse
     {
         [$identitas, $lain] = Turunan::pisah($jawaban);
+        $ruang = $pengisi->demoRoom()->first();
 
-        return DB::transaction(function () use ($pengisi, $identitas, $lain, $jawaban, $misiSelesai, $misiTotal): SurveyResponse {
+        return DB::transaction(function () use ($pengisi, $identitas, $lain, $jawaban, $misiSelesai, $misiTotal, $ruang): SurveyResponse {
             $respons = SurveyResponse::create([
                 'sumber' => GerbangSurvei::sumber(),
                 'peran_akun' => GerbangSurvei::peranPengisi($pengisi),
@@ -102,6 +103,9 @@ class PenerimaSurvei
                 ...Turunan::dari($jawaban),
                 'misi_selesai' => $misiTotal === null ? null : $misiSelesai,
                 'misi_total' => $misiTotal,
+                // Tur satu cerita (P36), dari ruangnya di database. Null untuk akun di luar ruang demo.
+                'tur_bab' => $ruang?->tur_bab,
+                'tur_selesai' => $ruang === null ? null : $ruang->tur_selesai_at !== null,
                 'versi_aplikasi' => (string) config('pikat.versi'),
                 'created_at' => now(),
             ]);

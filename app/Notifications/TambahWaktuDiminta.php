@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\DueExtension;
+use App\Models\User;
 use App\Support\Waktu;
 
 /** Toolman: siswa meminta tambah waktu. */
@@ -29,6 +30,11 @@ class TambahWaktuDiminta extends PemberitahuanPikat
     public function tautan(): string
     {
         return self::tautanPetugas($this->tambahWaktu->borrowing);
+    }
+
+    public function siswaTerkait(): ?User
+    {
+        return $this->tambahWaktu->borrowing->user;
     }
 
     protected function ikon(): string

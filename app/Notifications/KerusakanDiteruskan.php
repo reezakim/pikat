@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Filament\Admin\Resources\FollowUpResource;
 use App\Models\FollowUp;
+use App\Models\User;
 
 /** Kaprog: Toolman meneruskan laporan kerusakan. */
 class KerusakanDiteruskan extends PemberitahuanPikat
@@ -27,6 +28,11 @@ class KerusakanDiteruskan extends PemberitahuanPikat
     public function tautan(): string
     {
         return FollowUpResource::getUrl('lihat', ['record' => $this->kasus], panel: 'admin');
+    }
+
+    public function siswaTerkait(): ?User
+    {
+        return $this->kasus->student;
     }
 
     protected function ikon(): string
