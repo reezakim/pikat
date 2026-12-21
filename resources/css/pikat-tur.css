@@ -315,6 +315,11 @@ html.pikat-tur-terkunci { overflow: hidden; }
 .pikat-tur-popover .driver-popover-footer-btn:hover { background: var(--pk-primary-hover); border-color: var(--pk-primary-hover); }
 .pikat-tur-popover .driver-popover-footer-btn:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; background: var(--pk-primary-hover); }
 
+/* Pengenalan siswa (P37): Lewati di kiri tombol Kembali dan Lanjut. Baris tombol boleh turun di HP 360 px. */
+.pikat-tur-popover .driver-popover-footer { flex-wrap: wrap; gap: 8px; }
+.pikat-tur-popover .driver-popover-navigation-btns { flex-wrap: wrap; align-items: center; gap: 8px; }
+.pikat-tur-popover .pikat-pengenalan-lewati { min-height: 44px; margin-right: auto; padding: 0 4px; }
+
 /* Sasaran belum ada dan halaman tetap bisa dipakai: popover di sudut bawah, lapisan gelap tipis. */
 .driver-popover.pikat-tur-popover.pikat-tur-sudut {
     top: auto !important;

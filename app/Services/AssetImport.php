@@ -35,11 +35,10 @@ class AssetImport
     public function __construct(private AuditLogger $audit) {}
 
     /**
-     * Hanya membaca.
+     * Hanya membaca. Di hasilnya, codes dan categories berisi [nama => kode], categories hanya yang akan dibuat.
      *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
      * @return array{rows: list<array<string, mixed>>, codes: array<string, string>, categories: array<string, string>, locations: list<string>, types: list<string>, manufacturers: list<string>, items: int, warnings: list<string>, kinds: AssetKinds}
-     *         codes dan categories berisi [nama => kode], categories hanya yang akan dibuat
      */
     public function plan(array $rows): array
     {

@@ -23,6 +23,12 @@ return [
             : filter_var(env('PIKAT_SURVEI'), FILTER_VALIDATE_BOOL),
     ],
 
+    // Pengenalan siswa (P37): sambutan dengan animasi alur, lalu tur petunjuk, satu kali per akun siswa. Kosong atau tidak
+    // ada = menyala, supaya server yang .env-nya belum memuat kunci ini tetap mendapatkannya. false = mati total: tanpa
+    // rute, menu, markup, aset, atau query tambahan.
+    'pengenalan' => in_array(env('PIKAT_PENGENALAN'), [null, ''], true)
+        || filter_var(env('PIKAT_PENGENALAN'), FILTER_VALIDATE_BOOL),
+
     // Disimpan bersama setiap respons survei, supaya masukan bisa dikaitkan dengan versi yang dicoba.
     'versi' => env('PIKAT_VERSI', 'v2'),
 
