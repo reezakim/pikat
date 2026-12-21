@@ -2,20 +2,49 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Student\Pages\ProfilSaya;
+use App\Filament\Support\Pengenalan;
 use App\Filament\Survei\IsiSurveiSiswa;
 use App\Support\Survei\GerbangSurvei;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Panel;
+use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 
 class StudentPanelProvider extends PikatPanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $this->base($panel)
+        $panel = $this->base($panel)
             ->default()
             ->id('student')
             ->path('siswa')
             ->discoverPages(in: app_path('Filament/Student/Pages'), for: 'App\\Filament\\Student\\Pages')
             // Survei evaluasi (P33): saat mati, halamannya tidak didaftarkan sama sekali (tanpa rute dan menu).
             ->pages(GerbangSurvei::aktif() ? [IsiSurveiSiswa::class] : []);
+
+        // Pengenalan siswa (P37). Saat PIKAT_PENGENALAN=false tidak ada hook maupun menu.
+        if (! Pengenalan::aktif()) {
+            return $panel;
+        }
+
+        return $panel
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => Pengenalan::render())
+            ->userMenuItems([
+                Action::make('profilSaya')
+                    ->label('Profil saya')
+                    ->icon(Heroicon::OutlinedUserCircle)
+                    ->url(fn (): string => ProfilSaya::getUrl(panel: 'student'))
+                    ->visible(fn (): bool => Pengenalan::berhak(Filament::auth()->user())),
+                Action::make('pengenalanUlang')
+                    ->label('Lihat pengenalan lagi')
+                    ->icon(Heroicon::OutlinedPlayCircle)
+                    ->url(fn (): string => route('pengenalan.ulang'))
+                    ->postToUrl()
+                    // Selama wajib ganti kata sandi hanya Profil saya yang terbuka.
+                    ->visible(fn (): bool => Pengenalan::berhak(Filament::auth()->user()) && ! Filament::auth()->user()->must_change_password),
+            ]);
     }
 }

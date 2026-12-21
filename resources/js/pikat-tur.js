@@ -11,6 +11,7 @@ import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { gsap } from 'gsap';
 import '../css/pikat-tur.css';
+import { pasangAlur } from './tur/alur.js';
 
 (() => {
     if (window.PikatTur) {
@@ -733,94 +734,9 @@ import '../css/pikat-tur.css';
     const kendali = sambutan.querySelector('[data-tur-kendali]');
     /** Yang sedang terbuka: { el, esc }. Hanya satu. */
     let dialog = null;
-    let media = null;
-    let garis = null;
+    /** Animasi diagram alur di sambutan (resources/js/tur/alur.js). */
+    const animasiAlur = pasangAlur(alur, kendali);
     let fokusSebelum = null;
-
-    /** Satu timeline: kartu barang bergerak melewati keenam simpul (sekitar 7 detik). */
-    const bangunAlur = (tegak) => {
-        const simpul = Array.from(alur.querySelectorAll('[data-tur-simpul]'));
-        const nomor = simpul.map((el) => el.querySelector('.pikat-alur-nomor'));
-        const kartu = alur.querySelector('[data-tur-kartu]');
-        const teksKartu = alur.querySelector('[data-tur-kartu-teks]');
-        const teksAwal = teksKartu.textContent;
-
-        const posisi = (el) => {
-            const wadah = alur.getBoundingClientRect();
-            const kotakSimpul = el.getBoundingClientRect();
-
-            return tegak
-                ? { x: 0, y: kotakSimpul.top - wadah.top + (kotakSimpul.height - kartu.offsetHeight) / 2 }
-                : { x: kotakSimpul.left - wadah.left + (kotakSimpul.width - kartu.offsetWidth) / 2, y: 0 };
-        };
-
-        const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
-
-        tl.call(() => {
-            simpul.forEach((el) => el.classList.remove('is-lewat'));
-            teksKartu.textContent = teksAwal;
-        });
-        tl.set(kartu, { x: () => posisi(simpul[0]).x, y: () => posisi(simpul[0]).y });
-        tl.fromTo(kartu, { autoAlpha: 0, scale: 0.9 }, { autoAlpha: 1, scale: 1, duration: 0.4, ease: 'power2.out' });
-
-        simpul.forEach((el, i) => {
-            if (i > 0) {
-                tl.to(kartu, { x: () => posisi(el).x, y: () => posisi(el).y, duration: 0.55 }, '+=0.15');
-            }
-
-            if (i === simpul.length - 1) {
-                tl.call(() => {
-                    teksKartu.textContent = 'Bila rusak';
-                }, null, '<');
-            }
-
-            tl.call(() => el.classList.add('is-lewat'));
-            tl.fromTo(nomor[i], { scale: 1 }, { scale: 1.2, duration: 0.18, yoyo: true, repeat: 1, ease: 'power1.out' });
-        });
-
-        tl.to({}, { duration: 0.6 });
-
-        return tl;
-    };
-
-    const mulaiAlur = () => {
-        media = gsap.matchMedia();
-        media.add(
-            // Callback hanya berjalan bila salah satu kondisi cocok, jadi lebar dan sempit sama-sama didaftarkan.
-            {
-                lebar: '(min-width: 640px)',
-                sempit: '(max-width: 639.98px)',
-                kurang: '(prefers-reduced-motion: reduce)',
-            },
-            (konteks) => {
-                const { lebar, kurang } = konteks.conditions;
-
-                alur.classList.toggle('is-diam', kurang);
-                kendali.hidden = kurang;
-
-                if (kurang) {
-                    // Diagram diam: semua simpul tampil tanpa kartu bergerak.
-                    alur.querySelectorAll('[data-tur-simpul]').forEach((el) => el.classList.add('is-lewat'));
-                    garis = null;
-
-                    return;
-                }
-
-                garis = bangunAlur(!lebar);
-
-                return () => {
-                    garis = null;
-                };
-            },
-        );
-    };
-
-    const ukurUlangAlur = () => {
-        if (garis !== null) {
-            const kemajuan = garis.progress();
-            garis.invalidate().progress(kemajuan);
-        }
-    };
 
     const fokusDi = (wadah) => Array.from(wadah.querySelectorAll('a[href], button:not([disabled])')).filter(terlihat);
 
@@ -872,14 +788,11 @@ import '../css/pikat-tur.css';
             return;
         }
 
-        media?.revert();
-        media = null;
-        garis = null;
+        animasiAlur.hentikan();
         dialog.el.hidden = true;
         dialog = null;
         document.documentElement.classList.remove('pikat-tur-terkunci');
         document.removeEventListener('keydown', kunciFokus, true);
-        window.removeEventListener('resize', ukurUlangAlur);
 
         if (fokusSebelum instanceof HTMLElement && fokusSebelum.isConnected) {
             fokusSebelum.focus();
@@ -888,8 +801,7 @@ import '../css/pikat-tur.css';
 
     const bukaSambutan = () => {
         bukaDialog(sambutan, keluar);
-        window.addEventListener('resize', ukurUlangAlur);
-        mulaiAlur();
+        animasiAlur.mulai();
     };
 
     /** Kartu besar di antara dua bab. Tombol utamanya berganti sesuai keperluan. */
@@ -950,9 +862,9 @@ import '../css/pikat-tur.css';
         } else if (aksi === 'lewati') {
             keluar();
         } else if (aksi === 'ulang') {
-            garis?.restart();
+            animasiAlur.ulang();
         } else if (aksi === 'lewati-animasi') {
-            garis?.progress(1);
+            animasiAlur.lewati();
         }
     });
 

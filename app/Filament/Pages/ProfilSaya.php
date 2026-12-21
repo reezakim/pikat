@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Student\Pages\Katalog;
 use App\Filament\Support\FotoProfil;
 use App\Filament\Support\Jalankan;
+use App\Filament\Support\Pengenalan;
 use App\Models\User;
 use App\Services\AccountManager;
 use BackedEnum;
@@ -82,6 +84,11 @@ abstract class ProfilSaya extends Page
 
                 // Sesi ini tetap masuk. Sesi lain keluar karena hash kata sandinya berubah.
                 session()->forget('password_hash_'.Filament::getAuthGuard());
+
+                // Pengenalan siswa (P37): tur petunjuk berlanjut di beranda setelah kata sandi diganti.
+                if (Pengenalan::tampil(auth()->user())) {
+                    $this->redirect(Katalog::getUrl(panel: 'student'));
+                }
             });
     }
 

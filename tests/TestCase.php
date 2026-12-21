@@ -24,6 +24,12 @@ abstract class TestCase extends BaseTestCase
         $_ENV['PIKAT_FITUR_DEMO'] = $_SERVER['PIKAT_FITUR_DEMO'] = $demo;
         putenv("PIKAT_FITUR_DEMO={$demo}");
 
+        // Pengenalan siswa (P37): rute dan menunya dipasang saat boot. Grup "pengenalan-mati" berjalan dengan
+        // PIKAT_PENGENALAN=false, tes lain dengan kunci kosong (bawaan: menyala).
+        $pengenalan = in_array('pengenalan-mati', $this->groups(), true) ? 'false' : '';
+        $_ENV['PIKAT_PENGENALAN'] = $_SERVER['PIKAT_PENGENALAN'] = $pengenalan;
+        putenv("PIKAT_PENGENALAN={$pengenalan}");
+
         $app = parent::createApplication();
 
         $database = $app['config']->get('database.connections.pgsql.database');

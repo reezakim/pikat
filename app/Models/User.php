@@ -62,6 +62,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'tingkat' => 'integer',
             'demo_room_id' => 'integer',
             'notification_sound' => 'boolean',
+            'pengenalan_dilihat_at' => 'datetime',
         ];
     }
 

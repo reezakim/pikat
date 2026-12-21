@@ -1,6 +1,7 @@
 {{--
     Diagram alur peminjaman, dipakai sambutan dan penutup tur. $peran menandai simpul yang dikerjakan peran itu (null:
     tanpa tanda). data-tur-fakta: fakta TurRuang yang membuat simpul itu selesai di penutup.
+    $ringkas (opsional, pengenalan siswa): tanpa simpul tindak lanjut Kaprog. $kartu (opsional): teks kartu barang.
 --}}
 @php
     $simpul = [
@@ -11,6 +12,10 @@
         ['teks' => 'Diperiksa', 'peran' => ['toolman'], 'fakta' => 'diperiksa'],
         ['teks' => 'Kaprog menindaklanjuti bila rusak', 'peran' => ['kaprog'], 'fakta' => 'pesan-dikirim'],
     ];
+
+    if ($ringkas ?? false) {
+        array_pop($simpul);
+    }
 @endphp
 <figure class="pikat-alur {{ $peran === null ? 'is-penutup' : '' }}" data-tur-alur>
     <figcaption class="pikat-tur-sr">{{ $keterangan }}</figcaption>
@@ -35,7 +40,7 @@
         {{-- Kartu barang yang bergerak melewati simpul. Hiasan untuk mata saja: urutannya sudah dibacakan dari daftar di atas. --}}
         <div class="pikat-alur-kartu" data-tur-kartu aria-hidden="true">
             <x-filament::icon icon="heroicon-o-cube" class="pikat-alur-kartu-ikon" />
-            <span data-tur-kartu-teks>Switch</span>
+            <span data-tur-kartu-teks>{{ $kartu ?? 'Switch' }}</span>
         </div>
     @endif
 </figure>

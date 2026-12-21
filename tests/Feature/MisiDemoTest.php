@@ -180,8 +180,11 @@ describe('PIKAT_FITUR_DEMO', function () {
     it('mematikan panel Misi dan tur walau APP_ENV=demo', function () {
         ($this->lingkungan)('demo');
         config(['pikat-demo.aktif' => false]);
+        // Pengenalan siswa (P37) memakai gaya tur yang sama; siswa ini sudah melihatnya supaya yang diuji hanya fitur demo.
+        $siswa = User::factory()->role(RoleName::Student)->create();
+        $siswa->forceFill(['pengenalan_dilihat_at' => now()])->save();
 
-        ($this->buka)(RoleName::Student, '/siswa/katalog')
+        $this->actingAs($siswa)->get('/siswa/katalog')->assertOk()
             ->assertDontSee(PENANDA_MISI, false)
             ->assertDontSee('pikat-tur', false)
             ->assertDontSee('data-tour', false);

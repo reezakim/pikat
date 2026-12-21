@@ -1,0 +1,135 @@
+# Catatan rilis PIKAT
+
+## v2-prod-2
+
+Semua perubahan sejak `v2-prod-1` (versi production pertama, 30 November 2026).
+
+### Fitur baru
+
+- **Pengenalan untuk siswa.** Saat login pertama, siswa melihat sambutan "Selamat datang di PIKAT" dengan animasi alur peminjaman. Bila kata sandi awal wajib diganti, sambutan tampil di halaman ganti kata sandi. Setelah kata sandi diganti, tur petunjuk enam langkah berjalan di Katalog: Katalog, tab Pinjam dan Minta, Keranjang, Pinjaman saya, lonceng notifikasi, dan menu profil. Muncul satu kali per akun, di komputer mana pun. Bisa diputar lagi lewat menu profil "Lihat pengenalan lagi". Toolman, Kaprog, dan Admin tidak melihatnya. Siswa yang sudah ada juga melihatnya satu kali di login berikutnya.
+- **Menu profil siswa** berisi Profil saya dan Lihat pengenalan lagi.
+- **Impor siswa massal** dari CSV, dengan pratinjau dan pemeriksaan per baris. Akun hasil impor wajib mengganti kata sandi saat login pertama.
+- **Permintaan barang habis pakai.** Tab Minta di Katalog, stok per barang, batas per permintaan, peringatan stok menipis, dan impor stok.
+- **Impor aset dari KIR** dan antrean verifikasi untuk Toolman. Pembaruan aset tidak pernah menurunkan tanda perlu verifikasi.
+- **Tipe dan model aset**: Kategori, lalu Tipe, Pabrikan, dan Model. Filter, pencarian, dan pengelompokan per tipe di menu Aset, Katalog, dan katalog siswa.
+- **Arsip akun.** Akun yang punya riwayat diarsipkan, bukan dihapus. Arsip, pulihkan, dan arsipkan satu kelas khusus Admin. Akun nonaktif lama otomatis menjadi akun arsip.
+- **Hapus massal** untuk Admin (Pabrikan, Lokasi, Kategori, Tipe, Katalog, Aset, Stok, dan Pengguna) dengan pratinjau. Data yang masih dipakai atau punya riwayat ditahan beserta alasannya. Gabungkan pabrikan ganda.
+- **Hapus akun yang salah dibuat**, selama akun itu belum punya riwayat.
+- **Filter dan urutan Pengguna** berdasarkan kelas.
+- **Status tanpa memuat ulang halaman** di Pinjaman saya, Katalog, Meja Toolman, Ringkasan, dan Tindak lanjut.
+- **Lonceng notifikasi** di kedua panel: pengajuan disetujui, siap diambil, terlambat, tambah waktu, dan pesan Kaprog. Penjadwal memeriksa keterlambatan tiap menit.
+- **Suara notifikasi**, dengan saklar dan tombol Coba suara di menu pengguna.
+- **Login di pintu mana pun.** `/siswa/login` dan `/admin/login` menerima semua akun, lalu mengarahkan ke panel yang sesuai.
+- **Survei evaluasi di dalam PIKAT** (Laporan > Masukan). Mati di production kecuali `PIKAT_SURVEI=true`.
+- **Perintah pemeliharaan**: `pikat:reset-bersih` untuk mengembalikan ke lingkungan segar, `pikat:periksa-env` untuk memeriksa `.env` saat container dinyalakan, dan `bin/siapkan-env` untuk membuat `.env`.
+- **Cloudflare Tunnel** sebagai berkas compose opsional (`docker-compose.tunnel.yml`).
+
+### Perbaikan
+
+- Istilah "tenggat" diganti "waktu kembali" di semua layar, notifikasi, dan pesan galat. Lewat waktunya disebut "Terlambat".
+- Jaringan lokal tanpa HTTPS didukung lewat pengaturan `.env`.
+- Template `.env` dirapikan, dan `.env` yang salah isi menghentikan container dengan pesan yang jelas di `docker logs`.
+- Log container dirotasi supaya tidak menghabiskan disk. Versi image dipin.
+- Tes waktu kembali dibekukan supaya tidak gagal saat menit berganti.
+
+### Keamanan
+
+- Login tanpa "Ingat saya". Sesi berakhir setelah 30 menit tanpa aktivitas dan saat browser ditutup.
+- Unggahan sementara hanya foto JPG, PNG, dan WebP sampai 5 MB, paling banyak 10 kali per menit.
+- Akun bawaan wajib mengganti kata sandi. Admin tidak bisa mengganti kata sandinya sendiri lewat menu Pengguna.
+- Keranjang katalog tidak bisa diubah dari browser. Isinya diperiksa ulang di server, paling banyak 20 barang.
+- Header keamanan di semua halaman. HSTS hanya di production lewat HTTPS. Versi Apache tidak ditampilkan.
+- Hanya host dari `APP_URL` dan localhost yang dilayani. Host lain langsung ditolak (400).
+- Alamat tujuan setelah login hanya dipakai bila berada di panel tujuan (tanpa open redirect).
+
+### Untuk demo saja
+
+Semua fitur di bawah ini mati di server sekolah selama `.env` berisi `PIKAT_FITUR_DEMO=false` dan `PIKAT_SURVEI=false`.
+
+- Panel Misi demo untuk siswa, Toolman, dan Kaprog.
+- Tur terpandu demo dengan animasi alur.
+- Ruang demo sekali pakai ("Mulai demo" di halaman login) dan tur satu cerita lewat tiga peran.
+- Data demo dari KIR dengan skenario transaksi.
+- `PIKAT_FITUR_DEMO` untuk menyalakan fitur demo di server demo yang dipasang dengan paket production.
+
+## Langkah memperbarui server sekolah
+
+Lakukan di luar jam sekolah. Semua perintah dijalankan di folder PIKAT di server.
+
+1. **Cadangkan dulu**, lalu pastikan berkasnya ada:
+
+   ```bash
+   sh scripts/backup.sh
+   ls -la backups/ | tail -n 2
+   ```
+
+2. **Ambil versi baru:**
+
+   ```bash
+   git fetch --tags
+   git checkout v2-prod-2
+   ```
+
+3. **Periksa `.env`.** Bandingkan dengan `.env.production.example`. Kunci yang baru sejak v2-prod-1:
+
+   | Kunci | Nilai untuk sekolah | Keterangan |
+   |---|---|---|
+   | `PIKAT_FITUR_DEMO` | `false` | Wajib `false`. Mematikan misi, tur, dan ruang demo. |
+   | `PIKAT_SURVEI` | `false` | Survei evaluasi mati. |
+   | `PIKAT_PENGENALAN` | kosong | Pengenalan siswa menyala. Kosong atau tidak ada juga menyala; `false` mematikannya. |
+   | `PIKAT_POLL_DETIK` | `10` | Boleh tidak ditulis (bawaan 10, paling cepat 5). |
+   | `PIKAT_POLL_LONCENG_DETIK` | `30` | Boleh tidak ditulis (bawaan 30). |
+   | `SESSION_LIFETIME` | `30` | Sebelumnya 120. |
+   | `SESSION_EXPIRE_ON_CLOSE` | `true` | Sesi berakhir saat browser ditutup. |
+
+   Pastikan juga `APP_URL` berisi alamat server sekolah yang benar, dengan `https://`. Versi ini menolak host selain `APP_URL`, dan container tidak mau menyala bila `APP_KEY`, `APP_URL`, atau `APP_DEBUG` salah isi. `COMPOSE_FILE` boleh dibiarkan seperti sekarang.
+
+4. **Bangun dan nyalakan.** Migrasi berjalan otomatis saat container dinyalakan:
+
+   ```bash
+   docker compose up -d --build --wait
+   ```
+
+5. **Periksa setelah naik:**
+
+   ```bash
+   docker compose ps
+   docker compose exec app php artisan about --only=environment
+   docker compose exec app php artisan migrate:status | tail -n 15
+   docker compose exec -T app php artisan tinker --execute='echo "survei: ", var_export(App\Support\Survei\GerbangSurvei::aktif(), true), "\nfitur demo: ", var_export(App\Filament\Support\MisiDemo::aktif(), true), "\npengenalan: ", var_export(App\Filament\Support\Pengenalan::aktif(), true), "\n";'
+   ```
+
+   Hasil yang benar: semua container `healthy` (termasuk `scheduler`, yang baru), environment `production`, 14 migrasi baru berstatus `Ran`, survei `false`, fitur demo `false`, pengenalan `true`.
+
+6. **Uji dengan satu akun siswa uji**, bukan akun siswa asli: sambutan muncul, ganti kata sandi, tur berjalan, keluar, lalu masuk lagi tanpa pengenalan. Masuk sebagai Toolman: tidak ada pengenalan.
+
+## Kembali ke versi sebelumnya
+
+Versi ini menambah **14 migrasi**. Semuanya bisa diturunkan, dan sudah diuji naik lalu turun pada database berisi data v2-prod-1 tanpa kehilangan akun, aset, atau pinjaman lama.
+
+1. Turunkan migrasi **saat container versi baru masih berjalan** (berkas migrasinya hanya ada di versi baru):
+
+   ```bash
+   docker compose exec app php artisan migrate:rollback --step=14 --force
+   ```
+
+2. Kembali ke versi lama dan bangun ulang:
+
+   ```bash
+   git checkout v2-prod-1
+   docker compose up -d --build --wait
+   ```
+
+3. Container `scheduler` tidak dikenal versi lama. Hapus bila masih tertinggal:
+
+   ```bash
+   docker compose up -d --remove-orphans
+   ```
+
+**Kapan perlu memulihkan dari cadangan, bukan rollback:**
+
+- Bila sudah ada data baru yang dicatat di versi ini dan perlu dipertahankan. Rollback menghapus tabel dan kolom baru beserta isinya: stok dan permintaan barang habis pakai, notifikasi, tipe dan model aset, tanda verifikasi aset, kelas siswa, dan alasan arsip. Akun arsip kembali menjadi akun nonaktif.
+- Bila rollback gagal. Contoh: nama katalog yang lebih dari 255 karakter tidak muat di kolom versi lama.
+- Bila ada yang tidak beres setelah rollback.
+
+Pemulihan memakai `sh scripts/restore.sh` dengan cadangan dari langkah 1 pembaruan. `restore.sh` hanya memulihkan ke proyek yang masih kosong; ikuti [docs/RESTORE-LINUX.md](docs/RESTORE-LINUX.md).
