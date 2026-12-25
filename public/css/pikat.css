@@ -85,15 +85,27 @@
 .pikat-daftar-hapus { max-height: 220px; overflow-y: auto; padding: 8px 12px; border: 1px solid var(--pk-line); border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }
 
 /* Merek */
-.pikat-merek { display: inline-flex; align-items: center; gap: 8px; height: 40px; font-size: 20px; font-weight: 600; color: var(--pk-text); }
-.pikat-merek img { height: 40px; width: auto; }
+.pikat-merek { display: inline-flex; align-items: center; height: 40px; }
+.pikat-merek img { height: 40px; width: auto; max-width: none; }
+.pikat-merek .pikat-merek-ikon { display: none; }
 .fi-simple-header .fi-logo { height: auto !important; }
-.fi-simple-header .pikat-merek { flex-direction: column; height: auto; font-size: 24px; }
-.fi-simple-header .pikat-merek img { height: 96px; }
+.fi-simple-header .pikat-merek { height: auto; }
+.fi-simple-header .pikat-merek img { height: 56px; }
+/* Menu samping diciutkan (layar lebar). [x-cloak]: Alpine belum jalan, jadi keadaannya belum diketahui. */
+@media (min-width: 1024px) {
+    body:has(.fi-main-sidebar:not(.fi-sidebar-open, [x-cloak])) .fi-topbar .pikat-merek-logo { display: none; }
+    body:has(.fi-main-sidebar:not(.fi-sidebar-open, [x-cloak])) .fi-topbar .pikat-merek-ikon { display: block; }
+    /* Bilah gulir memotong ikon menu di lebar 72px. Menu tetap bisa digulir. */
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav { scrollbar-width: none; }
+    .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar { justify-content: center; padding: 16px 8px; }
+    .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar span { display: none; }
+}
 .pikat-kaki-sidebar { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--pk-line); font-size: 12px; color: var(--pk-text-2); }
 .pikat-kaki-sidebar img { height: 40px; width: auto; }
 .pikat-kaki-login { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--pk-line); text-align: center; font-size: 14px; color: var(--pk-text-2); }
-.pikat-kaki-login img { height: 56px; width: auto; }
+.pikat-kaki-login-logo { display: flex; align-items: center; gap: 16px; }
+.pikat-kaki-login img { height: 40px; width: auto; }
+.pikat-kaki-login-sekolah { font-weight: 600; color: var(--pk-text); }
 .pikat-kaki-login a { color: var(--pk-primary); font-weight: 600; text-decoration: underline; padding: 8px; }
 .pikat-tautan { color: var(--pk-primary); font-weight: 600; text-decoration: underline; }
 
@@ -185,7 +197,7 @@
 /* Halaman galat */
 .pikat-galat { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--pk-page); color: var(--pk-text); font: 400 16px/1.5 var(--font-family); }
 .pikat-galat main { max-width: 480px; padding: 24px; text-align: center; }
-.pikat-galat img { height: 96px; }
+.pikat-galat img { height: 56px; width: auto; }
 .pikat-galat h1 { font-size: 24px; font-weight: 600; }
 .pikat-galat p { color: var(--pk-text-2); }
 .pikat-galat a { display: inline-block; margin-top: 8px; padding: 10px 16px; border-radius: 6px; background: var(--pk-primary); color: #FFFFFF; font-weight: 600; text-decoration: none; }
