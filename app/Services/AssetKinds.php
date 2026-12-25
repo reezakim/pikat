@@ -77,7 +77,7 @@ class AssetKinds
                 'id' => $item?->id,
                 'name' => $item->name ?? CatalogItem::derivedName($typeName, $values['model'], $manufacturerName),
                 'unidentified' => $technical && $keys['manufacturer'] === '' && $keys['model'] === '',
-                'borrowable' => $item->is_borrowable ?? true,
+                'borrowable' => $item->is_borrowable ?? false,
                 'error' => match (true) {
                     $item?->is_consumable === true => 'jenis ini sudah tercatat sebagai barang habis pakai',
                     $item?->is_active === false => 'jenis ini sudah diarsipkan',

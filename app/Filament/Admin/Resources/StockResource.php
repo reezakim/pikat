@@ -10,6 +10,7 @@ use App\Models\CatalogItem;
 use App\Models\StockBalance;
 use App\Support\PohonLokasi;
 use BackedEnum;
+use Filament\Actions\ActionGroup;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -69,7 +70,11 @@ class StockResource extends Resource
             ->defaultSort(fn (Builder $query): Builder => $query->orderBy(
                 CatalogItem::query()->select('name')->whereColumn('catalog_items.id', 'stock_balances.catalog_item_id'),
             ))
-            ->recordActions([StockActions::tambah(), StockActions::koreksi(), StockActions::ubahJenis(), StockActions::riwayat()])
+            ->recordActions([
+                StockActions::tambah(),
+                StockActions::koreksi(),
+                ActionGroup::make([StockActions::ubahJenis(), StockActions::gabung(), StockActions::riwayat()])->label('Lainnya'),
+            ])
             ->toolbarActions([HapusMassal::buat(BulkTarget::Stock)])
             ->emptyStateHeading('Belum ada stok')
             ->emptyStateDescription('Jenis bahan habis pakai dan stok awalnya muncul di sini.');

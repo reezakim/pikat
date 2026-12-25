@@ -431,3 +431,17 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-21 | Menu samping kedua panel bisa diciutkan di layar lebar (`sidebarCollapsibleOnDesktop`). Saat diciutkan, kepala panel hanya menampilkan ikon PIKAT | P38 meminta tampilan logo untuk menu samping yang diciutkan; sebelumnya menu itu tidak bisa diciutkan | ya: bila tidak diinginkan, hapus satu baris di PikatPanelProvider
 2026-12-21 | Logo putih dipasang lewat `darkModeBrandLogo`, tetapi mode gelap tetap mati (`darkMode(false)`) | DESIGN.md bagian 2 dan 10 menunda mode gelap; warna di pikat.css masih khusus terang | ya: kapan mode gelap dikerjakan
 2026-12-21 | Logo TJKT tetap di kaki halaman login, di samping logo sekolah | P38 tidak meminta logo TJKT dihapus | tidak
+
+**P40: izin siswa, kabel per meter, RJ45 per pcs**
+
+2026-12-25 | Diagnosis: dev hanya berisi data demo (0 aset hasil impor). Tab Pinjam 8 jenis (3 tanpa unit), tab Minta 6 bahan, tanpa permintaan yang belum selesai. Jenis baru terbuka karena bawaan `is_borrowable = true` di model dan formulir Katalog; impor aset, impor stok, dan formulir Stok ikut bawaan itu | Bahan langkah 0 P40 | tidak
+2026-12-25 | Bawaan `is_borrowable` menjadi false di model dan formulir, tanpa migrasi. Bawaan kolom di database tetap true | Semua pembuatan lewat model, dan jenis yang sudah ada tidak boleh berubah | tidak
+2026-12-25 | `pikat:izin-siswa` menutup semua jenis di luar berkas, termasuk yang dibuka manual dan yang diarsipkan. Jenis pinjaman tanpa unit aktif ditutup walau cocok dan dilaporkan, bukan dianggap galat | Bunyi tugas. Berkas menjadi satu-satunya sumber izin saat perintah dijalankan | tidak
+2026-12-25 | `kelompok`, `maks_unit`, dan `kelengkapan` hanya diperiksa bentuknya | Disimpan mulai P41 dan P42 | tidak
+2026-12-25 | `--status` hanya menahan unit yang SEDANG dialokasikan, bukan yang pernah dipinjam. Bila pemindahan jenis sebuah unit dilewati, statusnya juga tidak diubah | Bunyi tugas; satu baris tidak dikerjakan setengah | tidak
+2026-12-25 | Audit `asset.import_updated` hanya memuat jumlah perubahan status bila `--status` dipakai | Tanpa opsi itu hasilnya harus sama seperti sebelumnya | tidak
+2026-12-25 | Gabung stok: jenis asal mendapat koreksi negatif, tujuan mendapat penambahan, dan keduanya memakai catatan yang sama. Diaudit satu baris `stock.merged`. Ambang menipis dan batas per permintaan jenis asal tidak ikut pindah | Satuannya berbeda, jadi angkanya tidak berlaku lagi | ya: isi ambang dan batas untuk Kabel UTP dan Konektor RJ45
+2026-12-25 | Di menu Stok, Ubah, Gabungkan ke jenis lain, dan Riwayat dipindah ke menu titik tiga per baris. Tambah stok dan Koreksi tetap tampil langsung | Lima tombol sebaris terdorong keluar layar laptop | tidak
+2026-12-25 | Kotak centang di kepala tiap tipe di menu Katalog memakai satu kueri untuk semua tipe | Aksi massal baru membuat Toolman juga mendapat kotak centang; bawaan Filament menjalankan satu kueri per tipe | tidak
+2026-12-25 | Data demo: Kabel UTP 610 meter dan Connector RJ45 500 pcs, tanpa keterangan kemasan. Contoh permintaannya 12 meter dan 20 pcs. Teks tur dan misi tidak menyebut rol atau bungkus, jadi tidak diubah | Bunyi tugas | tidak
+2026-12-25 | Latihan jalur sekolah di stack sementara: v8 ke v9 menghasilkan 2 unit baru, 196 unit Tersedia pada jenis terbuka, 51 di antaranya perlu verifikasi. Stok lama tiruan memakai lokasi R.Toolman karena lokasi R.Bahan tidak ada di data aset | `stok_siswa_v1.csv` tidak ada di server dev | ya: pastikan versi CSV yang dipakai server sekolah

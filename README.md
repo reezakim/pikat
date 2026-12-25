@@ -154,6 +154,17 @@ docker compose exec -T -u www-data app php artisan pikat:impor-stok - < stok.csv
 
 Satu galat membatalkan semuanya. Tiap `source_reference` hanya dikenakan sekali, jadi aman diulang. Di luar produksi, tambahkan `--izinkan-non-produksi`.
 
+### Izin siswa
+
+Jenis barang baru tertutup untuk siswa sampai dibuka lewat menu Katalog atau `pikat:izin-siswa`. Perintah itu membuka jenis yang ada di CSV dan menutup semua jenis lain.
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:izin-siswa - --dry-run < izin_siswa.csv
+docker compose exec -T -u www-data app php artisan pikat:izin-siswa - < izin_siswa.csv
+```
+
+Kolom dan urutan langkah untuk server sekolah: [docs/IMPOR-ASET.md](docs/IMPOR-ASET.md) bagian 5 dan 6.
+
 ### Survei evaluasi
 
 Menu **Survei** untuk siswa, Toolman, dan Kaprog (`/siswa/survei`, `/admin/survei`), hasilnya dibaca Admin di **Laporan > Masukan** (ringkasan, tabel, detail, ekspor CSV). Bawaan menyala hanya di `APP_ENV=demo`; `PIKAT_SURVEI=true` menyalakannya di tempat lain, `false` mematikannya. Saat mati tidak ada rute, menu, atau tombol survei. Pertanyaan ada di [app/Support/Survei/BankSurvei.php](app/Support/Survei/BankSurvei.php).
@@ -192,7 +203,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:impor-survei-tally`, `pikat:bersihkan-demo`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:izin-siswa`, `pikat:impor-survei-tally`, `pikat:bersihkan-demo`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts`, `bin` | Konfigurasi container, cadangan, pemulihan, dan `bin/siapkan-env` |
 | `tests/Feature` | Tes Pest |

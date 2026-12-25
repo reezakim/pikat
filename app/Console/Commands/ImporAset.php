@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Console\Concerns\MasukanCsv;
+use App\Enums\OperationalStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
 use App\Services\AssetImport;
@@ -22,6 +23,7 @@ class ImporAset extends Command
         {--buat-kategori : Buat kategori, lokasi, dan merek yang belum ada}
         {--buat-tipe : Buat tipe yang belum ada, di bawah kategori pada baris yang sama}
         {--perbarui : Hanya rapikan tipe, pabrikan, model, spesifikasi, kategori, dan tanda verifikasi aset yang sudah diimpor}
+        {--status : Bersama --perbarui, pindahkan juga unit antara ready dan permanent_placement mengikuti berkas}
         {--izinkan-non-produksi : Izinkan di luar lingkungan produksi}
         {--yakin : Lanjutkan walau sudah ada transaksi}';
 
@@ -33,6 +35,10 @@ class ImporAset extends Command
             return $this->fails('Ditolak: lingkungan ini bukan produksi. Tambahkan --izinkan-non-produksi bila memang disengaja.');
         }
 
+        if ($this->option('status') && ! $this->option('perbarui')) {
+            return $this->fails('--status hanya dipakai bersama --perbarui.');
+        }
+
         if (! $this->option('yakin') && Borrowing::query()->exists()) {
             return $this->fails('Ditolak: sudah ada transaksi di sistem ini. Cadangkan dulu, lalu tambahkan --yakin bila memang disengaja.');
         }
@@ -42,7 +48,9 @@ class ImporAset extends Command
             $options = [(bool) $this->option('buat-kategori'), (bool) $this->option('buat-tipe'), $this->actor()];
 
             if ($this->option('perbarui')) {
-                return $this->finishUpdate($reclassification->run($rows, ...$options, dryRun: (bool) $this->option('dry-run')));
+                return $this->finishUpdate($reclassification->run(
+                    $rows, ...$options, dryRun: (bool) $this->option('dry-run'), withStatus: (bool) $this->option('status'),
+                ));
             }
 
             $plan = $import->plan($rows);
@@ -122,7 +130,7 @@ class ImporAset extends Command
     {
         foreach ($plan['rows'] as $row) {
             $this->note("Baris {$row['line']}: ".match ($row['status']) {
-                'update' => "diperbarui | {$row['number']} | {$row['name']}".self::verifyNote([...$row, 'unidentified' => $row['kind']['unidentified']]),
+                'update' => "diperbarui | {$row['number']} | {$row['name']}".self::verifyNote([...$row, 'unidentified' => $row['kind']['unidentified']]).self::statusNote($row),
                 'same' => "sudah sesuai | {$row['number']} | {$row['name']}",
                 'skip' => 'dilewati | '.($row['number'] ?? $row['name'])." | {$row['reason']}",
                 default => "GALAT | {$row['name']} | {$row['reason']}",
@@ -135,6 +143,21 @@ class ImporAset extends Command
 
         foreach ($rows->where('status', 'skip')->countBy('reason') as $reason => $total) {
             $this->note("Dilewati karena {$reason}: {$total}");
+        }
+
+        foreach ($rows->where('status', 'update')->whereNotNull('status_reason')->countBy('status_reason') as $reason => $total) {
+            $this->note("Status tidak diubah karena {$reason}: {$total}");
+        }
+
+        foreach ($plan['moved'] as $status => $types) {
+            ksort($types);
+            $label = OperationalStatus::from($status)->getLabel();
+
+            foreach ($types as $type => $total) {
+                $this->note("Status menjadi {$label} ({$status}) | {$type}: {$total}");
+            }
+
+            $this->note("Status menjadi {$label} ({$status}) | jumlah: ".array_sum($types));
         }
 
         foreach ($plan['emptied'] as $name) {
@@ -162,6 +185,16 @@ class ImporAset extends Command
         foreach ($plan['warnings'] as $warning) {
             $this->note("PERINGATAN: {$warning}");
         }
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private static function statusNote(array $row): string
+    {
+        return match (true) {
+            $row['move'] !== null => " | status menjadi {$row['move']->value}",
+            $row['status_reason'] !== null => " | status tidak diubah, {$row['status_reason']}",
+            default => '',
+        };
     }
 
     /** @param  array<string, mixed>  $row */

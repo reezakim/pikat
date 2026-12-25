@@ -171,7 +171,7 @@ class DemoAssetSource
 
         return CatalogItem::query()
             ->where('identity_key', CatalogItem::identityKey($type->id, $attributes['manufacturer_id'], $attributes['model'], $attributes['specification']))
-            ->first() ?? CatalogItem::create($attributes);
+            ->first() ?? CatalogItem::create([...$attributes, 'is_borrowable' => true]);
     }
 
     public static function location(string $path): Location

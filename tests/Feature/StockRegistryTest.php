@@ -209,7 +209,7 @@ it('memuat data uji yang bervariasi dan bertanda DATA DEMO', function () {
         expect($permintaan->purpose)->toStartWith('DATA DEMO')->and($permintaan->user_id)->toBe($siswa->id);
     }
     expect(Borrowing::where('type', 'request')->orderBy('id')->pluck('status')->map->value->all())->toBe(['pending_approval', 'completed'])
-        ->and(StockMovement::where('type', 'handover')->sole()->quantity)->toBe(-1);
+        ->and(StockMovement::where('type', 'handover')->sole()->quantity)->toBe(-12);
 
     foreach (StockBalance::all() as $saldo) {
         expect($saldo->quantity)->toBe((int) StockMovement::where('catalog_item_id', $saldo->catalog_item_id)->sum('quantity'));
@@ -223,7 +223,7 @@ it('memuat data uji yang bervariasi dan bertanda DATA DEMO', function () {
     $this->actingAs($siswa);
     Livewire::test(Katalog::class)->call('pilihTab', 'minta')
         ->assertSee(['Kabel UTP BELDEN', 'Connector RJ45 Commscope', 'Protection Sleeve', 'Connector BNC', 'Kabel FO LC to LC 10 meter', 'Kabel Consol USB'])
-        ->assertSee(['Habis', 'Tersedia 10 bungkus (isi 50 pcs)', 'Tersedia 1 rol (panjang 305 meter)']);
+        ->assertSee(['Habis', 'Tersedia 500 pcs', 'Tersedia 598 meter']);
 });
 
 it('menghasilkan keadaan yang sama di dua kali jalan, juga setelah datanya diubah', function () {

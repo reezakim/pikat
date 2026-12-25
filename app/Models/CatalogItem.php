@@ -31,7 +31,8 @@ class CatalogItem extends Model
 
     protected $attributes = [
         'tracking_mode' => 'individual',
-        'is_borrowable' => true,
+        // "Boleh untuk siswa". Tertutup sampai dibuka lewat Katalog atau pikat:izin-siswa.
+        'is_borrowable' => false,
         'is_consumable' => false,
         'is_returnable' => true,
         'is_active' => true,
@@ -146,6 +147,14 @@ class CatalogItem extends Model
     public function borrowingItems(): HasMany
     {
         return $this->hasMany(BorrowingItem::class);
+    }
+
+    /** Nama dengan pembedanya. Nama jenis bertipe sudah memuat model dan pabrikan. */
+    public function fullName(): string
+    {
+        $details = array_filter([$this->type_id === null ? $this->manufacturer?->name : null, $this->specification], filled(...));
+
+        return $this->name.($details === [] ? '' : ' ('.implode(', ', $details).')');
     }
 
     /** Hanya untuk barang habis pakai. */

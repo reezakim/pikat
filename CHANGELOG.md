@@ -1,5 +1,15 @@
 # Catatan rilis PIKAT
 
+## Belum dirilis
+
+- **Jenis barang baru tertutup untuk siswa** sampai dibuka. Berlaku untuk impor aset, impor stok, menu Katalog, dan menu Stok. Jenis yang sudah ada tidak berubah.
+- **`pikat:izin-siswa`** membuka jenis yang ada di CSV dan menutup semua jenis lain. Menu Katalog mendapat kolom dan filter "Boleh siswa" serta aksi massal Buka dan Tutup untuk siswa.
+- **`pikat:impor-aset --perbarui --status`** memindahkan unit antara Tersedia dan Terpasang tetap mengikuti CSV.
+- **Gabungkan jenis bahan** di menu Stok, misal 2 rol x 305 menjadi 610 meter. Jenis lama diarsipkan dan riwayatnya tetap.
+- **Tambah stok per kemasan**: jumlah kemasan kali isinya dihitung otomatis dan dicatat di catatan.
+- Data demo kabel UTP memakai meter dan konektor RJ45 memakai pcs.
+- Langkah untuk server sekolah: `docs/IMPOR-ASET.md` bagian 6.
+
 ## v2-prod-2
 
 Semua perubahan sejak `v2-prod-1` (versi production pertama, 30 November 2026).

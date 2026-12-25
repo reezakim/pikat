@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Actions\IzinSiswaMassal;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
@@ -120,7 +121,7 @@ class CatalogItemResource extends Resource
                 ->numeric()->integer()->minValue(0)->maxValue(StockService::MAX)
                 ->suffix(fn (?CatalogItem $record): ?string => $record?->stockBalance?->unit)
                 ->helperText('Muncul di Meja Toolman bila saldo sama dengan atau di bawah angka ini. Kosongkan bila tidak perlu.'),
-            Toggle::make('is_borrowable')->label(fn (?CatalogItem $record): string => $record?->is_consumable ? 'Boleh diminta siswa' : 'Boleh dipinjam siswa')->default(true),
+            Toggle::make('is_borrowable')->label(fn (?CatalogItem $record): string => $record?->is_consumable ? 'Boleh diminta siswa' : 'Boleh dipinjam siswa')->default(false),
             Toggle::make('is_active')->label('Aktif')->default(true)->helperText('Matikan untuk mengarsipkan.'),
         ]);
     }
@@ -142,10 +143,12 @@ class CatalogItemResource extends Resource
                     ->formatStateUsing(fn (CatalogItem $record) => $record->is_consumable
                         ? ($record->stockBalance?->label() ?? 'Belum ada stok')
                         : "{$record->available_count} dari {$record->assets_count} unit"),
+                IconColumn::make('is_borrowable')->label('Boleh siswa')->boolean(),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->filters([
                 KindFilters::katalog(),
+                TernaryFilter::make('is_borrowable')->label('Boleh siswa'),
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
             ->groups([
@@ -163,7 +166,7 @@ class CatalogItemResource extends Resource
                 EditAction::make()->label('Ubah')
                     ->using(fn (EditAction $action, CatalogItem $record, array $data): CatalogItem => Jalankan::coba($action, fn () => tap($record)->update($data))),
             ])
-            ->toolbarActions([HapusMassal::buat(BulkTarget::CatalogItem)])
+            ->toolbarActions([IzinSiswaMassal::buka(), IzinSiswaMassal::tutup(), HapusMassal::buat(BulkTarget::CatalogItem)])
             ->emptyStateHeading('Katalog masih kosong')
             ->emptyStateDescription('Tambahkan jenis barang lewat tombol di kanan atas.');
     }

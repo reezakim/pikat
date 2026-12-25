@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\ConditionStatus;
+use App\Enums\OperationalStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Category;
@@ -13,17 +15,21 @@ use Throwable;
 /**
  * Mode --perbarui: memindahkan aset hasil impor ke struktur Kategori > Tipe > Pabrikan > Model.
  *
- * Yang diubah hanya jenis katalog dan needs_verification (hanya dari tidak menjadi ya). Aset yang pernah disentuh orang tidak diubah. Atomik.
+ * Yang diubah hanya jenis katalog dan needs_verification (hanya dari tidak menjadi ya). Dengan --status, juga perpindahan antara
+ * Tersedia dan Terpasang tetap. Aset yang pernah disentuh orang tidak diubah. Atomik.
  */
 class AssetReclassification
 {
+    /** Hanya dua status ini yang boleh dipindahkan --status, bolak-balik. */
+    private const MOVABLE = [OperationalStatus::Ready, OperationalStatus::PermanentPlacement];
+
     public function __construct(private AssetImport $import, private AuditLogger $audit) {}
 
     /**
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
      * @return array{rows: list<array<string, mixed>>, categories: list<string>, types: list<string>, manufacturers: list<string>, warnings: list<string>, kinds: AssetKinds, inherit: array<string, array<string, mixed>>}
      */
-    private function plan(array $rows): array
+    private function plan(array $rows, bool $withStatus): array
     {
         $masters = $this->import->masters();
         $kinds = new AssetKinds($masters['categories']);
@@ -46,7 +52,7 @@ class AssetReclassification
                 $reason = $kind['error'];
             }
 
-            $entry = ['line' => $row['line'], 'number' => $asset?->inventory_number, 'name' => $kind['name'] ?? $values['tipe'], 'reason' => $reason, 'kept' => false];
+            $entry = ['line' => $row['line'], 'number' => $asset?->inventory_number, 'name' => $kind['name'] ?? $values['tipe'], 'reason' => $reason, 'kept' => false, 'move' => null, 'status_reason' => null];
 
             if ($reason !== null) {
                 $plan[] = [...$entry, 'status' => 'error'];
@@ -59,16 +65,27 @@ class AssetReclassification
             $verify = $wanted || $asset?->needs_verification === true;
             $entry['kept'] = $verify && ! $wanted;
 
-            if ($asset !== null && $asset->catalog_item_id === $kind['id'] && $asset->needs_verification === $verify) {
+            $sameKind = $asset !== null && $asset->catalog_item_id === $kind['id'] && $asset->needs_verification === $verify;
+            $target = OperationalStatus::from($values['operational_status']);
+
+            if ($withStatus && $asset !== null && $asset->operational_status !== $target) {
+                $entry['status_reason'] = $this->statusReason($asset, $target, $facts);
+                $entry['move'] = $entry['status_reason'] === null ? $target : null;
+            }
+
+            if ($sameKind && $entry['move'] === null && $entry['status_reason'] === null) {
                 $plan[] = [...$entry, 'status' => 'same'];
 
                 continue;
             }
 
-            $skip = $this->skipReason($asset, $kind, $facts);
+            // Jenisnya sudah sesuai: hanya statusnya yang dinilai. Selain itu, unit yang jenisnya dilewati dilewati seluruhnya.
+            $skip = $sameKind
+                ? ($entry['status_reason'] === null ? null : "status tidak diubah, {$entry['status_reason']}")
+                : $this->skipReason($asset, $kind, $facts);
 
             if ($skip !== null) {
-                $plan[] = [...$entry, 'status' => 'skip', 'reason' => $skip, 'kept' => false];
+                $plan[] = [...$entry, 'status' => 'skip', 'reason' => $skip, 'kept' => false, 'move' => null, 'status_reason' => null];
 
                 continue;
             }
@@ -104,14 +121,15 @@ class AssetReclassification
      * lalu dibatalkan bila dry-run. Opsi --buat-* yang kurang hanya menolak eksekusi sungguhan.
      *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
+     * @param  bool  $withStatus  pindahkan juga Tersedia dan Terpasang tetap mengikuti operational_status
      * @return array<string, mixed> isi plan() ditambah hasil penulisan, refused berisi alasan bila ditolak
      */
-    public function run(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun): array
+    public function run(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun, bool $withStatus = false): array
     {
         DB::beginTransaction();
 
         try {
-            $report = $this->apply($rows, $createMasters, $createTypes, $actor, $dryRun);
+            $report = $this->apply($rows, $createMasters, $createTypes, $actor, $dryRun, $withStatus);
             $dryRun || $report['refused'] !== null ? DB::rollBack() : DB::commit();
         } catch (Throwable $exception) {
             DB::rollBack();
@@ -126,12 +144,12 @@ class AssetReclassification
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
      * @return array<string, mixed>
      */
-    private function apply(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun): array
+    private function apply(array $rows, bool $createMasters, bool $createTypes, string $actor, bool $dryRun, bool $withStatus): array
     {
         $this->import->lock();
 
         // Aset dikunci, supaya verifikasi yang bersamaan tidak tertimpa.
-        $plan = $this->plan($rows);
+        $plan = $this->plan($rows, $withStatus);
         $entries = collect($plan['rows']);
         $report = [
             ...$plan,
@@ -141,6 +159,8 @@ class AssetReclassification
             'skipped' => $entries->where('status', 'skip')->count(),
             'catalog_created' => 0,
             'emptied' => [],
+            // [status tujuan => [tipe => jumlah unit]]
+            'moved' => [],
         ];
 
         if ($report['refused'] !== null) {
@@ -168,8 +188,15 @@ class AssetReclassification
             $asset->forceFill([
                 'catalog_item_id' => $plan['kinds']->ensure($row['kind']['key'], $category, $plan['inherit'][$row['kind']['key']] ?? []),
                 'needs_verification' => $row['verify'],
+                ...($row['move'] === null ? [] : ['operational_status' => $row['move']]),
             ])->save();
             $report['updated']++;
+
+            if ($row['move'] !== null) {
+                $moved = &$report['moved'][$row['move']->value][$row['kind']['type']];
+                $moved = ($moved ?? 0) + 1;
+                unset($moved);
+            }
 
             if ($asset->wasChanged('catalog_item_id')) {
                 $left[$old->id] = "{$old->name} (id {$old->id})";
@@ -183,6 +210,7 @@ class AssetReclassification
         if ($report['updated'] > 0) {
             $this->audit->record('asset.import_updated', 'assets', null, null, [
                 'actor' => $actor, 'updated' => $report['updated'], 'skipped' => $report['skipped'], 'catalog_created' => $report['catalog_created'],
+                ...($withStatus ? ['status_changed' => array_map(array_sum(...), $report['moved'])] : []),
             ]);
         }
 
@@ -204,6 +232,24 @@ class AssetReclassification
             ! in_array($asset->operational_status, AssetImport::STATUSES, true) => 'status operasionalnya bukan dari impor',
             $kind['id'] !== null && $kind['id'] !== $asset->catalog_item_id && $kind['borrowable']
                 && ! ($asset->catalogItem->is_borrowable && $asset->catalogItem->is_active) => 'jenis lamanya tidak dipinjamkan, jenis tujuannya dipinjamkan',
+            default => null,
+        };
+    }
+
+    /**
+     * Alasan status unit tidak mengikuti berkas, atau null bila boleh dipindah.
+     *
+     * @param  array<string, array<int, int>>  $facts
+     */
+    private function statusReason(Asset $asset, OperationalStatus $target, array $facts): ?string
+    {
+        return match (true) {
+            isset($facts['allocated'][$asset->id]) => 'unitnya sedang dialokasikan ke transaksi',
+            isset($facts['manual'][$asset->id]) => 'pernah diubah atau diverifikasi petugas',
+            ! $asset->is_active => 'sudah diarsipkan',
+            $asset->condition_status === ConditionStatus::Damaged => 'kondisinya rusak',
+            ! in_array($asset->operational_status, self::MOVABLE, true) => "statusnya sekarang {$asset->operational_status->getLabel()}",
+            ! in_array($target, self::MOVABLE, true) => "status di berkas {$target->getLabel()}",
             default => null,
         };
     }
@@ -232,6 +278,8 @@ class AssetReclassification
         return [
             // Impor dan mode ini mencatat audit tanpa subject_id, jadi setiap catatan per aset berasal dari orang.
             'manual' => DB::table('audit_logs')->where('subject_type', 'assets')->whereIn('subject_id', $ids)->pluck('subject_id', 'subject_id')->all(),
+            'allocated' => DB::table('borrowing_items')->whereIn('asset_id', $ids)
+                ->whereIn('item_status', array_column(BorrowingItemStatus::activeAllocations(), 'value'))->pluck('asset_id', 'asset_id')->all(),
             'borrowed' => DB::table('borrowing_items')->whereIn('asset_id', $ids)->pluck('asset_id', 'asset_id')->all(),
             // Pengajuan yang belum diputuskan akan kehilangan unitnya bila dipindah.
             'requested' => DB::table('borrowing_items')->whereIn('catalog_item_id', $assets->pluck('catalog_item_id')->unique())

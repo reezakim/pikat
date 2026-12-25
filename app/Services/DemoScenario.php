@@ -32,7 +32,7 @@ class DemoScenario
 
     private const REQUEST = 'Minta normal';
 
-    private const REQUEST_ROLL = 'Minta per rol';
+    private const REQUEST_LENGTH = 'Minta per meter';
 
     public function __construct(
         private DemoAssetSource $assets,
@@ -76,11 +76,11 @@ class DemoScenario
             $this->lend($student, $toolman, self::NORMAL, 'praktik konfigurasi router', $now->addDays(2));
             $extended = $this->lend($student, $toolman, self::EXTENSION, 'praktik mengukur tegangan', $now->addHours(4));
 
-            $this->consumables->request($student, $this->text('praktik memasang konektor'), [$this->stock($stock, self::REQUEST) => 2]);
+            $this->consumables->request($student, $this->text('praktik memasang konektor'), [$this->stock($stock, self::REQUEST) => 20]);
 
-            $roll = $this->consumables->request($student, $this->text('praktik membuat kabel jaringan'), [$this->stock($stock, self::REQUEST_ROLL) => 1]);
-            $this->consumables->approve($roll, $toolman, [$roll->items()->sole()->id => 1]);
-            $this->consumables->handover($roll, $toolman, DemoStockSource::MARK);
+            $cable = $this->consumables->request($student, $this->text('praktik membuat kabel jaringan'), [$this->stock($stock, self::REQUEST_LENGTH) => 12]);
+            $this->consumables->approve($cable, $toolman, [$cable->items()->sole()->id => 12]);
+            $this->consumables->handover($cable, $toolman, DemoStockSource::MARK);
 
             return $extended;
         });

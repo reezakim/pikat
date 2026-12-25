@@ -195,6 +195,7 @@ it('tidak menyentuh aset, stok, dan transaksi hasil impor nyata dari baris KIR y
     DemoAssetSource::location('Area TKJ > R.Bahan');
     $impor = app(StockImport::class);
     $impor->commit($impor->plan($baca(DemoStockSource::FILE, StockImport::COLUMNS)), 'tes');
+    CatalogItem::query()->update(['is_borrowable' => true]);
 
     // Transaksi nyata yang sudah selesai, atas unit dan stok nyata.
     $siswaNyata = User::factory()->create();
