@@ -20,7 +20,6 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -55,9 +54,10 @@ beforeEach(function () {
     $this->pukul = fn (string $jam) => $this->travelTo(CarbonImmutable::parse("2026-12-01 {$jam}", 'Asia/Jakarta'));
 });
 
-it('menolak barang yang masih dipegang tetapi mengizinkan barang lain', function () {
+it('menolak barang yang jatahnya habis di setiap status, tetapi mengizinkan barang lain', function () {
+    $this->laptop->update(['max_per_request' => 1]);
     $pertama = ($this->ajukan)($this->laptop);
-    $pesan = "Kamu masih meminjam Laptop ACER ({$pertama->transaction_number}). Kembalikan dulu sebelum meminjam lagi.";
+    $pesan = "Maksimal 1 unit Laptop ACER per siswa. Kamu sudah mengajukan atau meminjam 1 unit ({$pertama->transaction_number}), jadi kembalikan dulu sebelum meminjam lagi.";
 
     // Diajukan, disetujui, lalu dipinjam: semuanya dihitung memegang.
     expect(fn () => ($this->ajukan)($this->laptop))->toThrow(WorkflowException::class, $pesan);
@@ -69,6 +69,7 @@ it('menolak barang yang masih dipegang tetapi mengizinkan barang lain', function
 });
 
 it('mengizinkan lagi setelah ditolak atau setelah diterima kembali', function () {
+    $this->laptop->update(['max_per_request' => 1]);
     $this->flow->reject(($this->ajukan)($this->laptop), $this->toolman, 'Dipakai ujian');
 
     $kedua = ($this->serahkan)(($this->ajukan)($this->laptop));
@@ -79,14 +80,15 @@ it('mengizinkan lagi setelah ditolak atau setelah diterima kembali', function ()
     expect(($this->ajukan)($this->laptop)->status)->toBe(BorrowingStatus::PendingApproval);
 });
 
-it('menolak jumlah lebih dari satu tanpa mengubah data', function () {
+it('menolak jumlah melebihi batas tanpa mengubah data', function () {
     $log = AuditLog::count();
 
-    expect(fn () => ($this->ajukan)($this->laptop, null, 2))->toThrow(WorkflowException::class, 'Maksimal 1 Laptop ACER');
+    expect(fn () => ($this->ajukan)($this->laptop, null, 6))->toThrow(WorkflowException::class, 'Maksimal 5 unit Laptop ACER per siswa. Kamu mengajukan 6 unit.');
     expect(Borrowing::count())->toBe(0)->and(BorrowingItem::count())->toBe(0)->and(AuditLog::count())->toBe($log);
 });
 
 it('tidak mengubah data bila salah satu barang di keranjang ditolak', function () {
+    $this->laptop->update(['max_per_request' => 1]);
     ($this->ajukan)($this->laptop);
     $log = AuditLog::count();
 
@@ -95,38 +97,31 @@ it('tidak mengubah data bila salah satu barang di keranjang ditolak', function (
     expect(Borrowing::count())->toBe(1)->and(BorrowingItem::count())->toBe(1)->and(AuditLog::count())->toBe($log);
 });
 
-it('menolak permintaan kedua yang lolos dari pemeriksaan lewat indeks unik', function () {
-    // Meniru permintaan lain yang menyimpan barang yang sama tepat sesudah pemeriksaan di kode.
-    $sudah = false;
-    BorrowingItem::creating(function (BorrowingItem $item) use (&$sudah): void {
-        if ($sudah) {
-            return;
-        }
+it('membaca barang yang dipegang sesudah baris siswa dikunci, jadi dua pengajuan bersamaan bergantian', function () {
+    // Indeks unik tidak lagi menjaga dua klik bersamaan. Urutan ini satu-satunya penjaganya.
+    DB::enableQueryLog();
+    ($this->ajukan)($this->laptop);
+    $kueri = collect(DB::getQueryLog())->pluck('query');
 
-        $sudah = true;
-        DB::table('borrowing_items')->insert([
-            'borrowing_id' => $item->borrowing_id, 'borrower_id' => $this->student->id, 'catalog_item_id' => $item->catalog_item_id,
-            'tracking_mode_snapshot' => 'individual', 'item_status' => 'requested',
-        ]);
-    });
+    $kunci = $kueri->search(fn (string $sql): bool => str_contains($sql, 'from "users"') && str_contains($sql, 'for update'));
+    $pegang = $kueri->search(fn (string $sql): bool => str_contains($sql, '"borrowing_items"."borrower_id"') && str_contains($sql, '"borrowing_items"."item_status" in'));
 
-    expect(fn () => ($this->ajukan)($this->laptop))->toThrow(WorkflowException::class, 'Maksimal 1 unit per barang');
-    expect(Borrowing::count())->toBe(0)->and(BorrowingItem::count())->toBe(0);
+    expect($kunci)->toBeInt()->and($pegang)->toBeInt()->toBeGreaterThan($kunci);
 });
 
-it('menegakkan satu unit per barang dan peminjam yang benar di database', function () {
+it('mengizinkan beberapa unit sejenis, tetapi tetap satu baris per unit dengan peminjam yang benar di database', function () {
     $pertama = ($this->ajukan)($this->laptop);
     $kedua = ($this->ajukan)($this->router);
     expect($pertama->items->first()->fresh()->borrower_id)->toBe($this->student->id);
 
-    $sisip = fn (int $peminjam, string $status = 'requested') => DB::transaction(fn () => DB::table('borrowing_items')->insert([
+    $sisip = fn (int $peminjam, int $jumlah = 1) => DB::transaction(fn () => DB::table('borrowing_items')->insert([
         'borrowing_id' => $kedua->id, 'borrower_id' => $peminjam, 'catalog_item_id' => $this->laptop->id,
-        'tracking_mode_snapshot' => 'individual', 'item_status' => $status,
+        'tracking_mode_snapshot' => 'individual', 'item_status' => 'requested', 'quantity_requested' => $jumlah,
     ]));
 
-    expect(fn () => $sisip($this->student->id))->toThrow(UniqueConstraintViolationException::class);
+    $sisip($this->student->id);
+    expect(fn () => $sisip($this->student->id, 2))->toThrow(QueryException::class, 'borrowing_items_individual_quantity_check');
     expect(fn () => $sisip($this->other->id))->toThrow(QueryException::class, 'borrowing_items_borrower_foreign');
-    $sisip($this->student->id, 'rejected');
 });
 
 it('mengisi peminjam data lama, dan berhenti tanpa mengubah data bila data lama melanggar', function () {
@@ -149,20 +144,25 @@ it('mengisi peminjam data lama, dan berhenti tanpa mengubah data bila data lama 
         ->and(DB::getSchemaBuilder()->hasColumn('borrowing_items', 'borrower_id'))->toBeFalse();
 });
 
-it('mengganti tombol menjadi Sudah kamu pinjam dan menolak masuk keranjang', function () {
+it('menampilkan jumlah dan nomor transaksi yang dipegang, dan tetap bisa dipinjam selama jatahnya ada', function () {
+    $this->laptop->update(['max_per_request' => 2]);
     $pertama = ($this->ajukan)($this->laptop);
 
     ($this->katalog)()
-        ->assertSee('Sudah kamu pinjam')->assertSee($pertama->transaction_number)
-        ->call('tambah', $this->laptop->id)->assertSet('keranjang', [])
-        ->call('tambah', $this->router->id)->call('tambah', $this->router->id)
-        ->assertSet('keranjang', [$this->router->id => 1])
-        ->call('hapus', $this->router->id)->assertSet('keranjang', []);
+        ->assertSee('Kamu ajukan atau pinjam: 1 unit')->assertSee($pertama->transaction_number)
+        // Jatah 2, sudah memegang 1: hanya bisa menambah 1.
+        ->call('tambah', $this->laptop->id)->call('tambah', $this->laptop->id)->assertSet('keranjang', [$this->laptop->id => 1])
+        ->call('hapus', $this->laptop->id)->assertSet('keranjang', []);
 
-    ($this->katalog)($this->other)->assertDontSee('Sudah kamu pinjam')->assertDontSee($pertama->transaction_number);
+    ($this->ajukan)($this->laptop);
+    ($this->katalog)()->assertSee('Jatahmu untuk barang ini sudah penuh')
+        ->call('tambah', $this->laptop->id)->assertSet('keranjang', []);
+
+    ($this->katalog)($this->other)->assertDontSee('Kamu ajukan atau pinjam')->assertDontSee($pertama->transaction_number);
 });
 
 it('menolak keranjang yang dimanipulasi atau sudah basi', function () {
+    $this->laptop->update(['max_per_request' => 1]);
     // Keranjang dikunci: browser tidak bisa mengisinya langsung.
     expect(fn () => ($this->katalog)()->set('keranjang', [$this->laptop->id => 2]))->toThrow(CannotUpdateLockedPropertyException::class);
     expect(Borrowing::count())->toBe(0);
@@ -237,7 +237,8 @@ it('meminta konfirmasi Ajukan tetap di layar setelah batas', function () {
     $page->callAction('ajukan', ($this->besok)())->assertHasFormErrors(['konfirmasi_batas']);
     expect(Borrowing::count())->toBe(0);
 
-    ($this->katalog)()->call('tambah', $this->laptop->id)
+    // Keranjangnya masih tersimpan di sesi.
+    ($this->katalog)()->assertSet('keranjang', [$this->laptop->id => 1])
         ->callAction('ajukan', [...($this->besok)(), 'konfirmasi_batas' => true])->assertHasNoFormErrors();
     expect(BorrowingItem::sole()->after_cutoff)->toBeTrue();
 });

@@ -19,7 +19,7 @@ class PengajuanDitolak extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return "{$this->pinjaman->itemSummary()} ditolak: ".self::potong($this->pinjaman->rejection_reason);
+        return "{$this->pinjaman->studentSummary()} ditolak: ".self::potong($this->pinjaman->rejection_reason);
     }
 
     public function tautan(): string

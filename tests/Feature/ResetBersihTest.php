@@ -44,10 +44,15 @@ beforeEach(function () {
     $this->siswa = User::firstWhere('username', 'siswa');
 
     // Transaksi contoh dari demo-reset sudah mengisi pemeriksaan, sanksi, tambah waktu, dan tindak lanjut.
+    DB::table('borrowing_components')->insert([
+        'borrowing_item_id' => DB::table('borrowing_items')->min('id'), 'component_name_snapshot' => 'Adaptor', 'required_quantity' => 1, 'issued_quantity' => 1,
+    ]);
     $unit = Asset::firstWhere('inventory_number', 'DEMO-007');
     DB::table('follow_up_messages')->insert([
         'follow_up_id' => DB::table('follow_ups')->value('id'), 'sender_id' => $this->kaprog->id, 'body' => 'tes', 'created_at' => now(),
     ]);
+    DB::table('follow_up_photos')->insert(['follow_up_id' => DB::table('follow_ups')->value('id'), 'path' => 'kerusakan/tes.jpg']);
+    Storage::disk('local')->put('kerusakan/tes.jpg', 'x');
     DB::table('photos')->insert(['disk' => 'public', 'path' => 'photos/tes.jpg', 'catalog_item_id' => $unit->catalog_item_id, 'uploaded_by' => $this->toolman->id]);
     DB::table('catalog_items')->where('id', $unit->catalog_item_id)->update(['photo_id' => DB::table('photos')->value('id')]);
     DB::table('sessions')->insert(['id' => 'sesi-tes', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => 0]);
@@ -131,6 +136,8 @@ it('mempertahankan aset dan katalog dengan --simpan-aset', function () {
     // Fotonya tetap, pengunggah yang dihapus dialihkan ke Admin.
     expect(DB::table('photos')->sole()->uploaded_by)->toBe($this->admin->id)->and(User::pluck('username')->all())->toBe(['admin']);
     Storage::disk('public')->assertExists('photos/tes.jpg');
+    // Foto kerusakan ikut kasusnya, bukan ikut aset.
+    Storage::disk('local')->assertMissing('kerusakan/tes.jpg');
 });
 
 it('memperingatkan unit yang masih dipinjam bila aset dipertahankan', function () {
@@ -236,16 +243,17 @@ it('menghapus berkas milik data yang dihapus dan mempertahankan milik Admin', fu
 
     Storage::disk('local')->assertMissing($this->siswa->avatar_path);
     Storage::disk('public')->assertMissing('photos/tes.jpg');
+    Storage::disk('local')->assertMissing('kerusakan/tes.jpg');
     Storage::disk('local')->assertExists($this->admin->avatar_path);
 });
 
 it('tidak membatalkan hasil bila berkas gagal dihapus', function (bool $melempar) {
     $disk = Mockery::mock(Filesystem::class);
-    $hapus = $disk->shouldReceive('delete')->once();
+    $hapus = $disk->shouldReceive('delete')->twice();
     $melempar ? $hapus->andThrow(new RuntimeException('disk mati')) : $hapus->andReturnFalse();
     Storage::set('local', $disk);
 
-    ($this->yakin)()->expectsOutputToContain('1 berkas unggahan gagal dihapus')->assertSuccessful();
+    ($this->yakin)()->expectsOutputToContain('2 berkas unggahan gagal dihapus')->assertSuccessful();
 
     expect(User::pluck('username')->all())->toBe(['admin'])->and(DB::table('borrowings')->count())->toBe(0);
 })->with(['melempar galat' => [true], 'mengembalikan false' => [false]]);

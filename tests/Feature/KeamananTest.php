@@ -142,13 +142,17 @@ it('mengunci keranjang dari browser', function (string $properti) {
     expect(fn () => Livewire::test(Katalog::class)->set($properti, [1 => 1]))->toThrow(CannotUpdateLockedPropertyException::class);
 })->with(['keranjang', 'keranjangMinta']);
 
-it('membaca keranjang hanya dari id angka, satu unit per barang', function () {
-    expect(Keranjang::bersihkan(['abc' => 1, '5' => 9, 7 => 'x', '-3' => 1, '1e3' => 1, '99999999999999999999' => 1, '' => 1]))
-        ->toBe([5 => 1, 7 => 1])
-        ->and(Keranjang::bersihkan(array_fill_keys(range(1, 30), 1)))->toHaveCount(Keranjang::MAKS_BARANG);
+it('membaca keranjang hanya dari id angka dengan jumlah bulat mulai dari 1', function () {
+    expect(Keranjang::bersihkan(['abc' => 1, '5' => 9, 7 => 'x', 8 => 0, 9 => -2, 10 => 1.5, 11 => '2', '-3' => 1, '1e3' => 1, '99999999999999999999' => 1, '' => 1]))
+        ->toBe([5 => 9])
+        // Isi sesi sebelum P41 selalu berjumlah 1.
+        ->and(Keranjang::bersihkan([5 => 1, 7 => 1]))->toBe([5 => 1, 7 => 1])
+        ->and(Keranjang::bersihkan(array_fill_keys(range(1, 30), 1)))->toHaveCount(Keranjang::MAKS_BARANG)
+        ->and(array_sum(Keranjang::bersihkan([1 => 15, 2 => 15])))->toBe(Keranjang::MAKS_BARANG)
+        ->and(Keranjang::bersihkan([1 => PHP_INT_MAX]))->toBe([1 => Keranjang::MAKS_BARANG]);
 });
 
-it('menolak barang ke-21 di keranjang', function () {
+it('menolak unit ke-21 di keranjang', function () {
     Filament::setCurrentPanel('student');
     $this->actingAs(User::factory()->create());
     $barang = Asset::factory()->count(Keranjang::MAKS_BARANG + 1)->create()->pluck('catalog_item_id');

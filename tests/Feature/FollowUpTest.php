@@ -322,6 +322,8 @@ it('menghitung kasus terbuka di Ringkasan Kaprog', function () {
 it('membuatkan kasus untuk item rusak lama saat migrasi', function () {
     $kasus = ($this->rusak)();
     $migrasi = require database_path('migrations/2026_12_01_000006_create_follow_ups_tables.php');
+    // Urutan turun yang sebenarnya: tabel yang merujuk kasus lebih dulu.
+    (require database_path('migrations/2026_12_26_000003_create_follow_up_photos_table.php'))->down();
     $migrasi->down();
     $migrasi->up();
 

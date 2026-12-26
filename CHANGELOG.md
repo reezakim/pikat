@@ -1,5 +1,46 @@
 # Catatan rilis PIKAT
 
+## Belum dirilis
+
+- **Laporan kerusakan bisa disertai foto**, paling banyak 3, dari jendela Kelengkapan dan Periksa. Hanya petugas yang bisa membukanya, di menu Tindak lanjut. Lokasi di dalam foto dibuang, dan foto tidak bisa diganti setelah laporan terkirim.
+- Migrasi `2026_12_26_000003` menambah tabel `follow_up_photos`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada foto.
+- **Kelengkapan rusak bisa langsung dilaporkan ke Kaprog** dari jendela Kelengkapan, dengan dugaan penyebab dan keterangan siswa. Unitnya sekaligus tercatat rusak, jadi kerusakan tidak ditulis dua kali, dan siswa tidak tertahan lagi karena itu.
+- **Saat aset dicatat layak lagi**, petugas menyatakan apakah kelengkapan yang rusak sudah ada penggantinya. Serahkan berikutnya mengikuti jawabannya.
+- Migrasi `2026_12_26_000002` menambah kolom di `follow_ups` dan `borrowing_components`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada laporan kelengkapan rusak.
+- **Pinjaman saya langsung menjawab "aku harus apa".** Tiap pinjaman punya satu kotak status, bilah kemajuan, dan satu lencana per unit. Rincian lain ada di "Lihat rincian". Pinjaman yang sudah berakhir menjadi satu baris yang bisa dibuka.
+- **Kotak "Bawa ini ke Toolman"** di Pinjaman saya dan Katalog menyebut tiap kelengkapan yang belum kembali, barangnya, dan nomor unitnya. Penahanan karena terlambat dan sanksi memakai susunan yang sama.
+- **Unit yang diserahkan tanpa adaptor** tampil dengan lencana "Tanpa adaptor", sebelumnya tidak disebut di daftar kelengkapan.
+- Pesan penolakan dan notifikasi kelengkapan lebih pendek dan diawali perintahnya.
+- **Kelengkapan alat ikut dipertanggungjawabkan.** Adaptor, kabel, dan lainnya diatur per jenis di menu Katalog atau lewat `izin_siswa.csv`, dicatat saat diserahkan, dan dicek satu per satu saat kembali.
+- **Unit yang kelengkapannya kurang tidak dipinjamkan lagi** sampai Toolman menekan Kelengkapan: Terima susulan, atau Tutup tanpa kelengkapan dengan alasan. Unit lain di transaksi yang sama tetap bisa diperiksa.
+- **Siswa yang kelengkapannya belum selesai belum bisa mengajukan lagi**, dan mendapat notifikasi. Dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`. Menunggu pengesahan sekolah.
+- **Catatan kondisi saat barang diterima** tampil di jendela Periksa.
+- **Jenis baru dibuka untuk siswa setelah kelengkapannya diisi** atau dinyatakan "Tanpa kelengkapan". Menu Katalog mendapat filter "Kelengkapan belum diisi".
+- Migrasi `2026_12_26_000001` menambah tabel `borrowing_components` dan kolom `catalog_items.kelengkapan`. Pinjaman yang sudah berjalan selesai seperti biasa. Jalankan lagi `pikat:izin-siswa` sesudahnya supaya kelengkapannya terisi. Migrasi turun menghapus semua catatan kelengkapan.
+- **Meja Toolman lebih pendek.** Antrean kosong menjadi satu baris "Kosong: ..." dan muncul lagi sendiri saat ada isinya. "Perlu verifikasi" pindah ke paling bawah, dan unit yang ditunggu siswa tampil lebih dulu.
+- **Pencarian di Meja Toolman per kata**, jadi "Switch DGS-1100-08" dan "Budi switch" ditemukan.
+- **Tabel Pengajuan, Katalog, Aset, Stok, dan Tindak Lanjut** tidak perlu digulir ke samping. Kolom yang mengulang kolom lain disembunyikan dan bisa ditampilkan lewat pemilih kolom.
+- **Rincian Pengajuan** menjadi satu tabel ringkas per kelompok barang.
+- **Jendela Tinjau per kelompok.** Tiap kelompok menjadi satu bagian lipat dengan hitungan "Dipilih 3 dari 5 yang diminta". Unit yang tidak bisa dipinjamkan dipisah dan dikelompokkan menurut alasannya. Tombol "Pilihkan 5 unit" mencentang unit pertama yang tersedia.
+- **Tidak ada barang yang terlewat saat menyetujui.** Kelompok yang belum dipilih ditolak, kecuali "Tidak diberikan" dicentang.
+- **Baris antrean Meja Toolman** seragam di semua antrean dan mengikuti lebar kotaknya, jadi tombolnya tidak terpotong.
+- **Nama dan nomor ringkas** di Meja, Pengajuan, jendela aksi, notifikasi, dan Pinjaman saya: "Switch DGS-1100-08 D-Link", "PIKAT-PERA-063–065, 070". Menu Katalog dan Aset tetap memakai nama lengkap.
+- **Menunggu pemeriksaan satu baris per transaksi**, dengan Periksa sekaligus sebagai tombol utama. Unit rusak diperiksa sendiri lewat Periksa. Angka di judul tetap jumlah unit.
+- **Serahkan, Terima kembali, dan Periksa** menyebut tiap unit sekali, dan tombol utamanya selalu terlihat di bawah.
+- **Pinjam lebih dari satu unit.** Siswa memilih kelompok barang dan jumlahnya di Katalog. Merek dan model tampil sebagai rincian, tidak dipilih.
+- **Satu kartu per kelompok.** Kelompok diisi dari `izin_siswa.csv` atau di menu Katalog. Jalankan lagi `pikat:izin-siswa` setelah memasang versi ini supaya kelompoknya terisi.
+- **Batas unit per siswa**, bawaan 5 per kelompok, dihitung dari semua pinjaman yang berjalan. Diatur di menu Katalog atau lewat `PIKAT_MAKS_UNIT_PER_JENIS`.
+- **Persetujuan sebagian.** Toolman mencentang unit dari satu daftar per kelompok dan boleh memberi kurang dari yang diminta. Siswa melihat "diminta 5, disetujui 3".
+- **Periksa sekaligus** untuk beberapa unit layak dari satu transaksi.
+- Migrasi `2026_12_25_000001` menghapus aturan satu unit per barang di database. Migrasi turun berhenti bila ada siswa yang memegang dua unit sejenis.
+- **Jenis barang baru tertutup untuk siswa** sampai dibuka. Berlaku untuk impor aset, impor stok, menu Katalog, dan menu Stok. Jenis yang sudah ada tidak berubah.
+- **`pikat:izin-siswa`** membuka jenis yang ada di CSV dan menutup semua jenis lain. Menu Katalog mendapat kolom dan filter "Boleh siswa" serta aksi massal Buka dan Tutup untuk siswa.
+- **`pikat:impor-aset --perbarui --status`** memindahkan unit antara Tersedia dan Terpasang tetap mengikuti CSV.
+- **Gabungkan jenis bahan** di menu Stok, misal 2 rol x 305 menjadi 610 meter. Jenis lama diarsipkan dan riwayatnya tetap.
+- **Tambah stok per kemasan**: jumlah kemasan kali isinya dihitung otomatis dan dicatat di catatan.
+- Data demo kabel UTP memakai meter dan konektor RJ45 memakai pcs.
+- Langkah untuk server sekolah: `docs/IMPOR-ASET.md` bagian 6.
+
 ## v2-prod-2
 
 Semua perubahan sejak `v2-prod-1` (versi production pertama, 30 November 2026).

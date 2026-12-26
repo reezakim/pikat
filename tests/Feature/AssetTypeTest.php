@@ -156,7 +156,10 @@ it('menandai perlu verifikasi hanya bila pabrikan dan model kosong pada tipe tek
     expect($hasil['kode'])->toBe(0)
         ->and(Asset::sole()->needs_verification)->toBe($harapan)
         ->and(Asset::query()->allocatable()->count())->toBe($harapan ? 0 : 1)
-        ->and(CatalogItem::query()->listed()->whereNotNull('type_id')->count())->toBe($harapan ? 0 : 1);
+        ->and(CatalogItem::whereNotNull('type_id')->sole()->is_borrowable)->toBeFalse();
+
+    CatalogItem::query()->update(['is_borrowable' => true]);
+    expect(CatalogItem::query()->listed()->whereNotNull('type_id')->count())->toBe($harapan ? 0 : 1);
 })->with([
     'lengkap' => [[], false],
     'tanpa pabrikan' => [['manufacturer' => ''], false],
@@ -402,8 +405,24 @@ it('mewariskan larangan pinjam dan batas jam ke jenis baru', function () {
         ->and(CatalogItem::query()->listed()->whereKey($baru->id)->exists())->toBeFalse();
 });
 
+it('mewariskan kelengkapan hanya bila semua jenis lama sama', function (?array $satu, ?array $dua, ?array $hasil) {
+    $this->jenisLama->update(['kelengkapan' => $satu]);
+    ($this->lama)(1);
+    ($this->lama)(2, [], CatalogItem::factory()->create(['kelengkapan' => $dua]));
+
+    ($this->perbarui)([[], ['unit_ke' => '2']]);
+
+    expect(CatalogItem::whereNotNull('type_id')->sole()->kelengkapan)->toBe($hasil);
+})->with([
+    'sama' => [[['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 1]]],
+    'berbeda' => [[['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 2]], null],
+    'satu belum diisi' => [[], null, null],
+    'sama-sama tanpa kelengkapan' => [[], [], []],
+]);
+
 it('tidak memindahkan unit tersembunyi ke jenis yang boleh dipinjam', function () {
     ($this->jalankan)([['source_reference' => 'REF-BARU']]);
+    CatalogItem::whereNotNull('type_id')->update(['is_borrowable' => true]);
     $this->jenisLama->update(['is_borrowable' => false]);
     $aset = ($this->lama)(1);
 
@@ -453,3 +472,71 @@ it('migrasi aman pada data lama dan pabrikan ganda', function () {
     expect($hasil['kode'])->toBe(0)->and($hasil['keluaran'])->toContain('Pabrikan ganda di data master: Tp-Link sama dengan TP-Link')
         ->and(CatalogItem::whereNotNull('type_id')->sole()->manufacturer->name)->toBe('TP-Link');
 });
+
+it('membuat jenis hasil impor dalam keadaan tertutup untuk siswa', function () {
+    expect(($this->jalankan)([[]])['kode'])->toBe(0);
+
+    $jenis = CatalogItem::whereNotNull('type_id')->sole();
+    expect($jenis->is_borrowable)->toBeFalse()->and(CatalogItem::query()->listed()->whereKey($jenis->id)->exists())->toBeFalse();
+});
+
+it('tidak memindahkan status tanpa --status, dan menolak --status tanpa --perbarui', function () {
+    ($this->jalankan)([[], ['unit_ke' => '2', 'operational_status' => 'permanent_placement']]);
+    $isi = ($this->isi)();
+    $tukar = [['operational_status' => 'permanent_placement'], ['unit_ke' => '2']];
+
+    expect(($this->perbarui)($tukar)['keluaran'])->toContain('0 diperbarui, 2 sudah sesuai')->not->toContain('Status menjadi')
+        ->and(($this->jalankan)($tukar, ['--status' => true]))->kode->toBe(1)->keluaran->toContain('hanya dipakai bersama --perbarui')
+        ->and(($this->isi)())->toBe($isi);
+});
+
+it('memindahkan status dua arah dengan --status dan mencatatnya di audit', function () {
+    ($this->jalankan)([['perlu_verifikasi' => 'ya'], ['unit_ke' => '2', 'operational_status' => 'permanent_placement'], ['unit_ke' => '3']]);
+    $isi = ($this->isi)();
+    $baris = [['operational_status' => 'permanent_placement'], ['unit_ke' => '2'], ['unit_ke' => '3']];
+
+    $coba = ($this->perbarui)($baris, ['--status' => true, '--dry-run' => true]);
+    expect($coba['keluaran'])->toContain('Status menjadi Terpasang tetap, tidak dipinjamkan (permanent_placement) | Access Point: 1')
+        ->toContain('(ready) | Access Point: 1')->toContain('(ready) | jumlah: 1')->toContain('Tidak ada yang ditulis')
+        ->and(($this->isi)())->toBe($isi);
+
+    $hasil = ($this->perbarui)($baris, ['--status' => true]);
+    $unit = Asset::orderBy('source_unit')->get();
+    expect($hasil['kode'])->toBe(0)->and($hasil['keluaran'])->toContain('2 diperbarui, 1 sudah sesuai')
+        ->and($unit->pluck('operational_status')->all())->toBe([OperationalStatus::PermanentPlacement, OperationalStatus::Ready, OperationalStatus::Ready])
+        // Tanda verifikasi tidak pernah dilepas.
+        ->and($unit[0]->needs_verification)->toBeTrue()
+        ->and(AuditLog::where('action', 'asset.import_updated')->sole()->after_data['status_changed'])->toEqual(['permanent_placement' => 1, 'ready' => 1]);
+
+    expect(($this->perbarui)($baris, ['--status' => true])['keluaran'])->toContain('0 diperbarui, 3 sudah sesuai');
+});
+
+it('tidak mengubah status unit yang dipinjam, rusak, disentuh petugas, atau berstatus lain', function (string $keadaan, string $alasan) {
+    ($this->jalankan)([[]]);
+    $aset = Asset::sole();
+    $aset->catalogItem->update(['is_borrowable' => true]);
+    $toolman = User::factory()->role(RoleName::Toolman)->create();
+
+    if ($keadaan === 'dipinjam') {
+        $flow = app(BorrowingWorkflow::class);
+        $pinjam = $flow->request(User::factory()->create(), 'x', now()->addDay(), [$aset->catalog_item_id => 1]);
+        $flow->approve($pinjam, $toolman, [$pinjam->items()->sole()->id => $aset->id], now()->addDay());
+    }
+    match ($keadaan) {
+        'dipinjam' => null,
+        'rusak' => $aset->forceFill(['condition_status' => ConditionStatus::Damaged])->save(),
+        'disentuh' => app(AssetRegistry::class)->update($aset, ['notes' => 'dikoreksi'], $toolman),
+        'perbaikan' => $aset->forceFill(['operational_status' => OperationalStatus::Maintenance])->save(),
+    };
+    $sebelum = DB::table('assets')->find($aset->id);
+
+    $hasil = ($this->perbarui)([['operational_status' => 'permanent_placement']], ['--status' => true, '--yakin' => true]);
+
+    expect($hasil['kode'])->toBe(0)->and($hasil['keluaran'])->toContain('0 diperbarui')->toContain("status tidak diubah, {$alasan}")
+        ->and(DB::table('assets')->find($aset->id))->toEqual($sebelum);
+})->with([
+    'dipinjam' => ['dipinjam', 'unitnya sedang dialokasikan'],
+    'rusak' => ['rusak', 'kondisinya rusak'],
+    'disentuh' => ['disentuh', 'pernah diubah atau diverifikasi petugas'],
+    'perbaikan' => ['perbaikan', 'statusnya sekarang'],
+]);

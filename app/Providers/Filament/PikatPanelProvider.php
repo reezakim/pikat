@@ -47,8 +47,13 @@ abstract class PikatPanelProvider extends PanelProvider
             ->defaultAvatarProvider(AvatarInisial::class)
             ->brandName('PIKAT')
             ->brandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek')->render()))
+            // Belum terlihat selama darkMode(false). Disiapkan supaya logonya benar bila mode gelap dinyalakan.
+            ->darkModeBrandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek', ['gelap' => true])->render()))
             ->brandLogoHeight('2.5rem')
-            ->favicon(fn (): string => asset('brand/favicon-64.png'))
+            ->favicon(fn (): string => asset('brand/favicon.ico'))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): View => view('filament.partials.ikon-situs'))
+            // Di layar lebar menu samping bisa diciutkan menjadi ikon; logonya ikut menjadi ikon.
+            ->sidebarCollapsibleOnDesktop()
             ->font('Plus Jakarta Sans', provider: LocalFontProvider::class)
             ->colors([
                 // Biru turunan logo (DESIGN.md bagian 2). 600 = primer, 700 = hover.

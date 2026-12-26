@@ -29,7 +29,7 @@ beforeEach(function () {
     $this->ask = fn (int $quantity = 1, ?User $student = null) => $this->flow
         ->request($student ?? $this->student, 'Praktik jaringan', $this->due, [$this->laptop->id => $quantity]);
 
-    // Dua barang berbeda, karena satu barang paling banyak satu unit per siswa.
+    // Dua barang berbeda dalam satu pengajuan.
     $this->askTwo = fn () => $this->flow
         ->request($this->student, 'Praktik jaringan', $this->due, [$this->laptop->id => 1, $this->router->id => 1]);
 
@@ -95,12 +95,12 @@ it('menolak unit yang sama dipilih dua kali dalam satu transaksi', function () {
     ($this->approveWith)(($this->askTwo)(), $this->units[0], $this->units[0]);
 })->throws(WorkflowException::class, 'dua kali');
 
-it('menolak unit dari barang lain dan alokasi yang tidak lengkap', function () {
+it('menolak unit dari barang lain dan persetujuan tanpa unit', function () {
     $borrowing = ($this->askTwo)();
 
     expect(fn () => ($this->approveWith)($borrowing, $this->units[0], Asset::factory()->create()))->toThrow(WorkflowException::class, 'tidak sesuai');
-    expect(fn () => $this->flow->approve($borrowing, $this->toolman, [$borrowing->items[0]->id => $this->units[0]->id], $this->due))
-        ->toThrow(WorkflowException::class, 'setiap barang');
+    expect(fn () => $this->flow->approve($borrowing, $this->toolman, [], $this->due))->toThrow(WorkflowException::class, 'gunakan Tolak');
+    expect($borrowing->fresh()->status)->toBe(BorrowingStatus::PendingApproval);
 });
 
 it('menolak alokasi aset yang tidak layak', function (array $state, string $message) {

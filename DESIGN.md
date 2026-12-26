@@ -83,9 +83,9 @@ Setiap komponen punya keadaan: normal, hover, fokus (`focus-visible` jelas), non
 2. **Tombol.** Satu tombol utama per layar (primer solid). Sekunder: garis tepi. Berbahaya (Tolak, Batalkan): merah, selalu lewat modal konfirmasi dengan alasan wajib. Label berupa kata kerja: "Setujui", "Serahkan", "Terima kembali", "Selesai periksa".
 3. **Pencarian.** Kolom besar di Meja Toolman dan katalog. Mencari nama, kelas, nomor inventaris.
 4. **Antrean (Meja Toolman).** Empat tabel ringkas dengan jumlah di judul, tombol aksi di baris. Daftar kosong menjelaskan apa yang bisa dilakukan.
-5. **Pemilih unit.** Daftar unit layak. Unit tidak layak tampil abu-abu dengan alasannya ("Rusak berat", "Terpasang tetap"), tidak bisa dipilih.
+5. **Pemilih unit.** Daftar unit layak. Unit tidak layak ada di daftar tertutup "Tidak bisa dipinjamkan (N)", dikelompokkan menurut alasannya ("Rusak berat", "Terpasang tetap"), tidak bisa dipilih.
 6. **Ubin angka (Kaprog).** Angka 32px + label. Tanpa grafik mini, tanpa persentase tren, tanpa angka karangan.
-7. **Lini masa (siswa).** Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai. Langkah aktif ditandai ikon dan teks.
+7. **Bilah kemajuan (siswa).** Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai. Satu potongan per langkah, dengan nama langkah aktif dan "Langkah 4 dari 5".
 8. **Keadaan kosong dan galat.** Kalimat biasa yang menyebut penyebab dan langkah berikutnya.
 9. **Modal.** Menutup dengan `Esc` dan tombol Batal. Fokus kembali ke pemicu.
 10. **Formulir.** Label di atas input, teks bantu di bawah, tanda wajib jelas, galat di dekat kolomnya.
@@ -111,18 +111,18 @@ Kontrol yang belum berfungsi disembunyikan atau berlabel "Segera hadir". Tidak a
 
 ## 8. Penerapan di Filament
 
-- Warna primer dan palet lewat konfigurasi warna panel. Font lokal lewat penyedia font panel. Logo sekolah di brand panel. Cek dokumentasi versi yang terpasang (jangan menebak API).
+- Warna primer dan palet lewat konfigurasi warna panel. Font lokal lewat penyedia font panel. Logo PIKAT di brand panel. Cek dokumentasi versi yang terpasang (jangan menebak API).
 - Peta label, warna, dan ikon enum lewat kontrak label/warna/ikon bawaan Filament agar konsisten di tabel, filter, dan form.
 - Panel `student` memakai palet yang sama. Hanya menu yang berbeda.
 - Jangan menulis CSS kustom besar. Jika perlu, simpan di satu berkas tema dan catat alasannya di `docs/DECISIONS.md`.
 
 ## 9. Logo dan merek
 
-Berkas ada di `docs/brand/`: `logo-smkn1katapang.png` (253 x 254 px), `logo-tjkt.png` (421 x 512 px, versi diperkecil dari aslinya), `favicon-64.png` (64 x 64 px, dari logo sekolah).
+Berkas yang dipakai aplikasi ada di `public/brand/`: `pikat-logo.svg` (ikon dan tulisan), `pikat-ikon.svg` (ikon colokan RJ45 berbentuk P), varian `-putih` keduanya untuk latar gelap, `favicon.ico`, `favicon-32.png`, `favicon-16.png`, `apple-touch-icon.png`, `logo-smkn1katapang.png` (253 x 254 px), dan `logo-tjkt.png` (421 x 512 px). `docs/brand/` menyimpan logo sekolah dan TJKT semula.
 
-- **Tempat:** logo sekolah di kepala sidebar dan halaman login (merek utama). Logo TJKT di halaman login sebagai logo jurusan dan di kaki sidebar. Favicon dari logo sekolah.
-- **Jangan diubah:** tidak diwarnai ulang, tidak diberi bayangan atau efek, tidak diregangkan. Latar di belakangnya terang.
-- **Ukuran:** logo sekolah hanya 253 px lebar. Tampilkan paling besar sekitar 120 px lebar (agar tajam di layar 2x). Di sidebar tinggi 40 px. Jangan diperbesar di atas itu. Jika butuh ukuran besar, minta berkas asli dari sekolah.
+- **Tempat:** logo PIKAT di kepala panel, di atas form login, dan di halaman galat. Saat menu samping diciutkan hanya ikonnya. Logo sekolah dan TJKT di kaki halaman login, logo TJKT di kaki sidebar. Favicon dari ikon PIKAT.
+- **Jangan diubah:** tidak diwarnai ulang, tidak diberi bayangan atau efek, tidak diregangkan. Latar di belakangnya terang, kecuali varian putih.
+- **Ukuran:** logo PIKAT 40 px tinggi di kepala panel, 56 px di halaman login dan galat. Logo sekolah hanya 253 px lebar, jadi tampilkan paling besar sekitar 120 px lebar (agar tajam di layar 2x); di kaki login 40 px.
 - **Merah dan kuning logo tidak menjadi warna merek aplikasi.** Merah logo bisa tertukar dengan status "Bermasalah", jadi merah hanya dipakai untuk status. Kuning/emas logo diwakili oleh amber untuk "Perlu tindakan". Biru adalah satu-satunya warna merek.
 
 ## 10. Keputusan terbuka (milik pemilik)

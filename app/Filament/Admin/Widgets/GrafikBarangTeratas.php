@@ -3,7 +3,9 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Models\BorrowingItem;
+use App\Models\CatalogItem;
 use App\Support\Grafik;
+use App\Support\Ringkas;
 
 class GrafikBarangTeratas extends GrafikKaprog
 {
@@ -22,12 +24,13 @@ class GrafikBarangTeratas extends GrafikKaprog
             ->join('catalog_items', 'catalog_items.id', '=', 'borrowing_items.catalog_item_id')
             ->whereNotNull('borrowings.approved_at')
             ->where('borrowing_items.borrowing_type', BorrowingItem::TYPE_LOAN)
-            ->groupBy('catalog_items.id', 'catalog_items.name')
-            ->selectRaw('catalog_items.name AS nama, count(*) AS jumlah')
-            ->orderByDesc('jumlah')->orderBy('nama')->limit(5)->get();
+            ->groupBy('catalog_items.id')
+            ->selectRaw('catalog_items.*, count(*) AS jumlah')
+            ->orderByDesc('jumlah')->orderBy('catalog_items.name')->limit(5)->get();
+        $nama = Ringkas::daftarNama(CatalogItem::hydrate($barang->all()));
 
         return $barang->isEmpty() ? [] : [
-            'labels' => $barang->map(fn ($baris) => Grafik::label($baris->nama, $baris->jumlah))->all(),
+            'labels' => $barang->map(fn ($baris) => Grafik::label($nama[$baris->id], $baris->jumlah))->all(),
             'datasets' => [[
                 'label' => 'Kali dipinjam',
                 'data' => $barang->map(fn ($baris) => (int) $baris->jumlah)->all(),

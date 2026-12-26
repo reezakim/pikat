@@ -22,7 +22,7 @@ class TambahWaktuDitolak extends PemberitahuanPikat
     {
         $pinjaman = $this->tambahWaktu->borrowing;
 
-        return __('peminjaman.waktu_kembali')." {$pinjaman->itemSummary()} tetap ".Waktu::tampil($pinjaman->approved_due_at)
+        return __('peminjaman.waktu_kembali')." {$pinjaman->studentSummary()} tetap ".Waktu::tampil($pinjaman->approved_due_at)
             .': '.self::potong($this->tambahWaktu->decision_note);
     }
 

@@ -7,12 +7,15 @@ use App\Enums\BorrowingStatus;
 use App\Enums\BorrowingType;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
+use App\Support\KataCari;
+use App\Support\Ringkas;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Borrowing extends Model
 {
@@ -101,17 +104,119 @@ class Borrowing extends Model
         }]);
     }
 
-    /** Ringkasan barang, misal "2 x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
-    public function itemSummary(): string
+    /**
+     * Unit yang masih berlaku: semua selama belum ada keputusan, lalu hanya yang disetujui.
+     *
+     * @return Collection<int, BorrowingItem>
+     */
+    public function grantedItems(): Collection
+    {
+        $undecided = in_array($this->status, [BorrowingStatus::PendingApproval, BorrowingStatus::Rejected, BorrowingStatus::Cancelled], true);
+
+        return $undecided ? $this->items : $this->items->reject(fn (BorrowingItem $item): bool => $item->item_status === BorrowingItemStatus::Rejected);
+    }
+
+    /**
+     * Catatan kelengkapan tiap unit beserta hasilnya, termasuk yang tidak ikut diserahkan. Unit dengan isi yang sama digabung.
+     *
+     * @return array<string, string> [nomor unit yang diringkas => kelengkapan]
+     */
+    public function componentLines(): array
+    {
+        return $this->items->toBase()->filter(fn (BorrowingItem $item): bool => $item->components->isNotEmpty())
+            ->groupBy(fn (BorrowingItem $item): string => $item->components->map->detail()->implode(', '))
+            ->mapWithKeys(fn (Collection $same, string $text): array => [Ringkas::nomor($same->pluck('asset.inventory_number')) => $text])->all();
+    }
+
+    /** Pinjaman yang disetujui sebagian, misal ["Tablet: diminta 5, disetujui 3"]. */
+    public function shortages(): array
     {
         if ($this->isRequest()) {
-            return $this->items->map(fn (BorrowingItem $item): string => "{$item->quantityLabel()} {$item->catalogItem->name}")->implode(', ');
+            return [];
         }
 
-        return $this->items
-            ->groupBy('catalog_item_id')
-            ->map(fn ($items) => ($items->count() > 1 ? $items->count().' x ' : '').$items->first()->catalogItem->name)
-            ->implode(', ');
+        $granted = $this->grantedItems()->countBy(fn (BorrowingItem $item): string => $item->groupKey());
+
+        return $this->items->groupBy(fn (BorrowingItem $item): string => $item->groupKey())
+            ->filter(fn (Collection $items, string $key): bool => $items->count() > ($granted[$key] ?? 0))
+            ->map(fn (Collection $items, string $key): string => "{$items->first()->studentName()}: diminta {$items->count()}, disetujui ".($granted[$key] ?? 0))
+            ->values()->all();
+    }
+
+    /** Ringkasan untuk petugas, misal "2x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
+    public function itemSummary(): string
+    {
+        return self::summary($this->itemLines());
+    }
+
+    /** Ringkasan untuk siswa, memakai nama kelompok. */
+    public function studentSummary(): string
+    {
+        return self::summary($this->itemLines(forStudent: true));
+    }
+
+    /** Judul kartu Pinjaman saya: "2x LAN Tester, 3x Switch". Yang tidak disetujui disebut di shortages(). */
+    public function studentTitle(): string
+    {
+        $lines = $this->itemLines(forStudent: true);
+        $given = array_filter($lines, fn (array $line): bool => $line['unit'] !== 0);
+
+        return implode(', ', array_map(fn (array $line): string => "{$line['jumlah']} {$line['nama']}", $given ?: $lines));
+    }
+
+    /**
+     * Satu baris per nama barang beserta unitnya. Untuk petugas, unit satu kelompok dipecah per jenis setelah disetujui.
+     *
+     * @return list<array{unit: ?int, jumlah: string, nama: string, items: Collection<int, BorrowingItem>, kurang: ?string}> unit null untuk alur Minta
+     */
+    public function itemLines(bool $forStudent = false): array
+    {
+        if ($this->isRequest()) {
+            return $this->items->map(fn (BorrowingItem $item): array => [
+                'unit' => null, 'jumlah' => $item->quantityLabel(), 'nama' => $item->studentName(), 'items' => collect([$item]), 'kurang' => null,
+            ])->values()->all();
+        }
+
+        $names = $this->itemNames($forStudent);
+        $granted = $this->grantedItems();
+        $lines = [];
+
+        foreach ($this->items->toBase()->groupBy(fn (BorrowingItem $item): string => $item->groupKey()) as $items) {
+            $given = $items->whereIn('id', $granted->pluck('id'));
+
+            foreach (($given->isEmpty() ? $items->take(1) : $given)->groupBy(fn (BorrowingItem $item): string => $names[$item->id]) as $name => $same) {
+                $count = $given->isEmpty() ? 0 : $same->count();
+                $lines[] = ['unit' => $count, 'jumlah' => "{$count}x", 'nama' => (string) $name, 'items' => $same, 'kurang' => null];
+            }
+
+            if ($given->count() < $items->count()) {
+                $lines[array_key_last($lines)]['kurang'] = "diminta {$items->count()}, disetujui {$given->count()}";
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Nama tiap barang di transaksi ini. Dua jenis yang namanya kembar diberi spesifikasinya.
+     *
+     * @return array<int, string> [borrowing_item_id => nama]
+     */
+    public function itemNames(bool $forStudent = false): array
+    {
+        $byGroup = fn (BorrowingItem $item): bool => $item->kelompok_snapshot !== null && ($forStudent || $item->asset_id === null);
+        $names = Ringkas::daftarNama($this->items->reject($byGroup)->pluck('catalogItem'));
+
+        return $this->items->mapWithKeys(fn (BorrowingItem $item): array => [
+            $item->id => $byGroup($item) ? $item->kelompok_snapshot : $names[$item->catalog_item_id],
+        ])->all();
+    }
+
+    /** @param  list<array{unit: ?int, jumlah: string, nama: string, items: Collection<int, BorrowingItem>, kurang: ?string}>  $lines */
+    private static function summary(array $lines): string
+    {
+        return implode(', ', array_map(fn (array $line): string => ($line['unit'] === null || $line['unit'] > 1 ? "{$line['jumlah']} " : '')
+            .$line['nama'].($line['kurang'] === null ? '' : " ({$line['kurang']})"), $lines));
     }
 
     /**
@@ -184,25 +289,23 @@ class Borrowing extends Model
         $query->whereHas('items.returnInspection', fn (Builder $inspection) => $inspection->where('overall_result', InspectionResult::Damaged));
     }
 
+    /** Tiap kata harus cocok di transaksi ini: nomornya, siswanya, atau barangnya. "Budi switch" menemukan switch yang dipinjam Budi. */
     #[Scope]
     protected function search(Builder $query, ?string $term): void
     {
-        $term = trim((string) $term);
+        foreach (KataCari::pisah($term) as $kata) {
+            $like = KataCari::pola($kata);
 
-        if ($term === '') {
-            return;
+            $query->where(fn (Builder $query) => $query
+                ->where('transaction_number', 'ilike', $like)
+                ->orWhereHas('user', fn (Builder $user) => $user->where(fn (Builder $user) => $user
+                    ->where('name', 'ilike', $like)
+                    ->orWhere('class_name', 'ilike', $like)
+                    ->orWhere('student_number', 'ilike', $like)))
+                ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
+                    ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->matching($kata))
+                    ->orWhere('kelompok_snapshot', 'ilike', $like)
+                    ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
         }
-
-        $like = '%'.addcslashes($term, '%_\\').'%';
-
-        $query->where(fn (Builder $query) => $query
-            ->where('transaction_number', 'ilike', $like)
-            ->orWhereHas('user', fn (Builder $user) => $user->where(fn (Builder $user) => $user
-                ->where('name', 'ilike', $like)
-                ->orWhere('class_name', 'ilike', $like)
-                ->orWhere('student_number', 'ilike', $like)))
-            ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
-                ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->where('name', 'ilike', $like))
-                ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
     }
 }

@@ -76,7 +76,17 @@ enum BorrowingItemStatus: string implements HasColor, HasIcon, HasLabel
     }
 
     /**
-     * Status yang berarti siswa memegang barang ini. Harus sama dengan borrowing_items_one_per_borrower_unique.
+     * Unit sudah diterima Toolman dan belum selesai diperiksa.
+     *
+     * @return array<self>
+     */
+    public static function awaitingInspection(): array
+    {
+        return [self::ReturnReceived, self::InspectionPending];
+    }
+
+    /**
+     * Status yang berarti siswa memegang barang ini, jadi ikut dihitung dalam batas unit per siswa.
      *
      * @return array<int, string>
      */

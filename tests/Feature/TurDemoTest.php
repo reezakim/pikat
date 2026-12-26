@@ -4,6 +4,7 @@ use App\Enums\ConditionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
+use App\Filament\Admin\Widgets\AntreanPemeriksaan;
 use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Student\Pages\Katalog;
 use App\Filament\Student\Pages\Pesan;
@@ -21,8 +22,10 @@ use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
 use App\Services\DemoStockSource;
 use App\Services\FollowUps;
+use App\Services\LoanGroups;
 use App\Services\RuangDemo;
 use App\Services\TurRuang;
+use App\Support\KartuPinjam;
 use App\Support\Survei\EksporSurvei;
 use Filament\Actions\View\ActionsRenderHook;
 use Filament\Facades\Filament;
@@ -313,14 +316,36 @@ describe('di ruang demo', function () {
         expect($jendela($milikTur))->toBe(['data-tour' => 'jendela-tinjau'])->and($jendela($lain))->toBe([]);
     });
 
+    it('menandai Periksa milik tur satu kali, juga bila unitnya lebih dari satu', function () {
+        $a = ($this->ruang)();
+        ($this->kirim)($a->siswa, 'mulai');
+        ($this->sebagai)($a->siswa);
+        $alur = app(BorrowingWorkflow::class);
+        $kartu = app(LoanGroups::class)->cards()->first(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 1 && $kartu->batas > 1);
+        $pinjaman = $alur->request($a->siswa, 'Praktik', now()->addDay(), [$kartu->id() => 2]);
+        $unit = Asset::query()->allocatable()->whereIn('catalog_item_id', $kartu->jenis->modelKeys())->take(2)->pluck('id');
+        ($this->sebagai)($a->toolman);
+        $alur->approve($pinjaman, $a->toolman, $pinjaman->items()->pluck('id')->combine($unit)->all(), now()->addDay());
+        $alur->checkout($pinjaman, $a->toolman);
+        $alur->receive($pinjaman, $a->toolman, $pinjaman->items()->pluck('id')->all());
+
+        Filament::setCurrentPanel('admin');
+        $layar = Livewire::test(AntreanPemeriksaan::class);
+        expect(substr_count($layar->html(), 'data-tour="aksi-periksa"'))->toBe(1)
+            ->and($layar->mountTableAction('periksa', $pinjaman)->instance()->getMountedAction()->getExtraModalWindowAttributes())->toBe(['data-tour' => 'jendela-periksa']);
+    });
+
     it('menyebut barang yang sedang tersedia sebagai contoh', function () {
         $a = ($this->ruang)();
         ($this->sebagai)($a->siswa);
         $teks = fn (): string => collect(TurDemo::data('siswa', ($this->status)($a), null)['langkah'])->firstWhere('id', 'cari-pinjam')['teks'];
-        $contoh = CatalogItem::query()->listed()->withAvailableCount()->get()->where('available_count', '>', 0);
+        $contoh = app(LoanGroups::class)->cards()->filter(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 0)
+            ->first(fn (KartuPinjam $kartu): bool => str_contains($teks(), 'misalnya '.e($kartu->nama).'.'));
 
-        expect($contoh->contains(fn (CatalogItem $item): bool => str_contains($teks(), e($item->name))))->toBeTrue()
-            ->and($teks())->not->toContain('{barang}');
+        expect($contoh)->not->toBeNull()->and($teks())->not->toContain('{barang}');
+        // Nama itu diketik siswa di kotak cari, jadi harus ditemukan.
+        Filament::setCurrentPanel('student');
+        expect(Livewire::test(Katalog::class)->set('cari', $contoh->nama)->viewData('barang')->pluck('nama')->all())->toContain($contoh->nama);
 
         // Semua unit dipakai ruang lain: tur mengatakannya, bukan menyebut barang yang tidak bisa dipinjam.
         Asset::query()->update(['operational_status' => OperationalStatus::Borrowed]);

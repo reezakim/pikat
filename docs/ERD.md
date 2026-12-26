@@ -45,6 +45,7 @@ erDiagram
     BORROWINGS ||--o{ APPROVALS : reviewed
     BORROWINGS ||--o{ EXTENSIONS : extension_requests
     BORROWING_ITEMS ||--o{ BORROWING_COMPONENTS : checklist
+    USERS o|--o{ BORROWING_COMPONENTS : resolves
     BORROWING_ITEMS ||--o{ INSPECTIONS : inspected
     INSPECTIONS ||--o{ INSPECTION_ITEMS : details
     BORROWING_COMPONENTS o|--o{ INSPECTION_ITEMS : verified
@@ -118,6 +119,9 @@ Akun siswa dibuat manual. Jangan membuat public registration route untuk siswa p
 - `tracking_mode`: `individual` atau `quantity`
 - `unit` nullable; wajib untuk quantity
 - `is_borrowable`
+- `kelengkapan` jsonb nullable: null = belum diisi, `[]` = tanpa kelengkapan, selain itu daftar `{nama, jumlah}` per unit
+- `kelompok_siswa` nullable. Jenis terbuka dengan nama kelompok yang sama tampil sebagai satu kartu di katalog siswa
+- `max_per_request` nullable: batas per permintaan untuk bahan, batas unit per siswa untuk barang pinjaman
 - `is_consumable`
 - `is_returnable`
 - `is_active`
@@ -213,28 +217,47 @@ Beberapa transaksi aktif per siswa diperbolehkan.
 - `quantity_returned` default 0
 - `quantity_consumed` default 0
 - `unit_snapshot`
+- `kelompok_snapshot` nullable, nama kelompok saat diajukan
 - `item_status`: `requested`, `approved`, `issued`, `return_received`, `inspection_pending`, `completed`, `follow_up`, `rejected`, `cancelled`
 - timestamps
 
 Constraint aplikasi/database:
-- Individual: quantity per baris = 1. `asset_id` boleh kosong saat `requested` (siswa meminta item katalog, bukan unit tertentu); Toolman mengalokasikan unit saat approval. `asset_id` wajib terisi mulai `approved`.
+- Individual: quantity per baris = 1. `asset_id` boleh kosong saat `requested` (siswa meminta item katalog, bukan unit tertentu); Toolman mengalokasikan unit saat approval. `asset_id` wajib terisi mulai `approved`. Siswa yang meminta 5 unit mendapat 5 baris. Baris yang tidak diberikan menjadi `rejected` tanpa `asset_id`. `catalog_item_id` mengikuti unit yang dipilih, selama masih satu kelompok.
 - Quantity: `asset_id` null.
 - `quantity_returned + quantity_consumed` tidak boleh melebihi `quantity_issued`.
 - Satu asset tidak boleh memiliki lebih dari satu allocation/checkout aktif. Terapkan dengan partial unique index pada `borrowing_items(asset_id)` untuk baris dengan `asset_id` tidak null dan `item_status` in (`approved`, `issued`, `return_received`, `inspection_pending`), ditambah row lock saat alokasi.
+- Batas unit per siswa dijaga aplikasi setelah baris `users` dikunci. Index unik satu unit per barang per siswa dihapus oleh migrasi `2026_12_25_000001`.
 
 ### `borrowing_components`
 - `id`
 - `borrowing_item_id` FK
-- `component_catalog_item_id` nullable FK
-- `component_asset_id` nullable FK
-- `component_name_snapshot`
-- `required_quantity`
-- `issued_quantity`
-- `returned_quantity`
-- `verification_status`: `pending`, `matched`, `pending_verification`, `missing_confirmed`, `damaged`
-- `notes` nullable
+- `component_name_snapshot`, unik per item
+- `required_quantity`: jumlah menurut Katalog, atau jumlah yang diserahkan bila ditambahkan untuk transaksi itu
+- `issued_quantity`: yang benar-benar diserahkan. 0 berarti tidak ikut
+- `returned_quantity`: yang kembali dalam keadaan baik. CHECK 0 <= returned <= issued
+- `verification_status`: `pending`, `matched`, `pending_verification`, `missing_confirmed`, `damaged`, `damaged_confirmed` (rusak, sudah dilaporkan ke Kaprog)
+- `notes` nullable: catatan kerusakan dan alasan ditutup
+- `resolved_by` nullable FK users, `resolved_at` nullable: penyelesaian yang kurang. Wajib untuk `missing_confirmed` dan `damaged_confirmed`
+- `replaced_at` nullable: penggantinya sudah ada saat asetnya layak lagi. Hanya untuk `damaged_confirmed`
+- timestamps
 
-Snapshot menjaga histori checklist tetap stabil.
+Snapshot menjaga histori checklist tetap stabil. `component_catalog_item_id` dan `component_asset_id` belum dibuat. Pinjaman yang diserahkan sebelum tabel ini ada tidak punya baris di sini.
+
+### `follow_ups`
+Kasus kerusakan, paling banyak satu per `borrowing_item_id` (unik). Kolom untuk laporan kelengkapan rusak:
+- `suspected_cause` nullable: `usage`, `worn_out`, `unclear`. Kosong untuk kasus dari pemeriksaan biasa
+- `student_statement` nullable: keterangan siswa yang ditulis Toolman
+
+Keduanya hanya untuk petugas. Migrasi turun `2026_12_26_000002` berhenti bila sudah ada kelengkapan `damaged_confirmed`.
+
+### `follow_up_photos`
+Foto kerusakan per kasus, paling banyak 3 (diperiksa layanan `FollowUps`).
+- `id`
+- `follow_up_id`
+- `path` unik, di disk privat `local`, folder `kerusakan/`
+- `created_at`
+
+Tidak ada kolom pengunggah: pelakunya sama dengan `inspections.inspected_by` dan audit `followup.opened`. Berkasnya hanya keluar lewat `/media/kerusakan/{id}`. Migrasi turun `2026_12_26_000003` berhenti bila sudah ada foto.
 
 ### `approvals`
 - `id`

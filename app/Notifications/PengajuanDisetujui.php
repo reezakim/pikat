@@ -20,7 +20,7 @@ class PengajuanDisetujui extends PemberitahuanPikat
 
     public function isi(): string
     {
-        $barang = $this->pinjaman->itemSummary();
+        $barang = $this->pinjaman->studentSummary();
 
         return $this->pinjaman->isRequest()
             ? "{$barang} siap diambil di lab."

@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Http\Request;
 use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
@@ -31,6 +32,9 @@ abstract class TestCase extends BaseTestCase
         putenv("PIKAT_PENGENALAN={$pengenalan}");
 
         $app = parent::createApplication();
+
+        // Host tepercaya disimpan statis oleh PeriksaHost, jadi tes yang mengganti APP_ENV akan membocorkannya ke tes berikutnya.
+        Request::setTrustedHosts([]);
 
         $database = $app['config']->get('database.connections.pgsql.database');
 

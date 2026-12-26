@@ -81,10 +81,7 @@ class ExtensionActions
                 'diminta' => Waktu::tampil($record->requested_due_at),
                 'alasan' => $record->reason,
             ]))
-            ->modalContent(fn (DueExtension $record) => view('filament.partials.ringkasan', [
-                'borrowing' => $record->borrowing,
-                'items' => $record->borrowing->items,
-            ]))
+            ->modalContent(fn (DueExtension $record) => view('filament.partials.ringkasan', ['borrowing' => $record->borrowing]))
             ->after(fn (Component $livewire) => $livewire->dispatch(BorrowingActions::REFRESH_EVENT));
     }
 }

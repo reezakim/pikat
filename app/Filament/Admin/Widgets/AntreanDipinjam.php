@@ -8,6 +8,11 @@ use Filament\Actions\Action;
 
 class AntreanDipinjam extends AntreanPeminjaman
 {
+    protected function sebutan(): string
+    {
+        return 'Dipinjam';
+    }
+
     protected function status(): BorrowingStatus
     {
         return BorrowingStatus::Active;

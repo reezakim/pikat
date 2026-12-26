@@ -23,15 +23,21 @@ class CatalogItem extends Model
 
     public const MAX_PER_REQUEST = 30000;
 
+    /** Pengisi nama turunan bila datanya kosong. */
+    public const TANPA_MODEL = 'Tanpa model';
+
+    public const TANPA_PABRIKAN = 'Tanpa pabrikan';
+
     protected $fillable = [
         'category_id', 'type_id', 'manufacturer_id', 'model', 'name', 'specification', 'tracking_mode', 'unit',
         'is_borrowable', 'is_consumable', 'is_returnable', 'is_active', 'borrow_cutoff_time',
-        'max_per_request', 'low_stock_threshold',
+        'max_per_request', 'low_stock_threshold', 'kelompok_siswa', 'kelengkapan',
     ];
 
     protected $attributes = [
         'tracking_mode' => 'individual',
-        'is_borrowable' => true,
+        // "Boleh untuk siswa". Tertutup sampai dibuka lewat Katalog atau pikat:izin-siswa.
+        'is_borrowable' => false,
         'is_consumable' => false,
         'is_returnable' => true,
         'is_active' => true,
@@ -43,6 +49,8 @@ class CatalogItem extends Model
     protected static function booted(): void
     {
         static::saving(function (CatalogItem $item): void {
+            $item->kelompok_siswa = CsvBerkas::rapikan((string) $item->kelompok_siswa) ?: null;
+
             if ($item->isDirty(self::KIND_FIELDS)) {
                 $item->derive();
             }
@@ -53,8 +61,8 @@ class CatalogItem extends Model
     {
         return implode(' - ', [
             $type,
-            filled($model) ? $model : 'Tanpa model',
-            filled($manufacturer) ? $manufacturer : 'Tanpa pabrikan',
+            filled($model) ? $model : self::TANPA_MODEL,
+            filled($manufacturer) ? $manufacturer : self::TANPA_PABRIKAN,
         ]);
     }
 
@@ -104,6 +112,12 @@ class CatalogItem extends Model
         }
     }
 
+    /** Kunci kartu di katalog siswa: kelompoknya, atau jenis itu sendiri bila tanpa kelompok. */
+    public static function groupKey(?string $group, int $id): string
+    {
+        return blank($group) ? "jenis:{$id}" : 'kelompok:'.Kunci::dari($group);
+    }
+
     /** Tipe teknis tanpa pabrikan dan tanpa model tidak bisa dikenali, jadi unitnya diperiksa Toolman dulu. */
     public function requiresVerification(): bool
     {
@@ -120,6 +134,8 @@ class CatalogItem extends Model
             'is_active' => 'boolean',
             'max_per_request' => 'integer',
             'low_stock_threshold' => 'integer',
+            // Lihat App\Support\Kelengkapan. null = belum diisi, [] = tanpa kelengkapan.
+            'kelengkapan' => 'array',
         ];
     }
 
@@ -146,6 +162,14 @@ class CatalogItem extends Model
     public function borrowingItems(): HasMany
     {
         return $this->hasMany(BorrowingItem::class);
+    }
+
+    /** Nama dengan pembedanya. Nama jenis bertipe sudah memuat model dan pabrikan. */
+    public function fullName(): string
+    {
+        $details = array_filter([$this->type_id === null ? $this->manufacturer?->name : null, $this->specification], filled(...));
+
+        return $this->name.($details === [] ? '' : ' ('.implode(', ', $details).')');
     }
 
     /** Hanya untuk barang habis pakai. */
@@ -190,14 +214,28 @@ class CatalogItem extends Model
         return $this->belongsTo(Photo::class, 'photo_id');
     }
 
-    /** Barang di tab Pinjam. */
+    /** Jenis pinjaman yang dibuka untuk siswa, termasuk yang semua unitnya belum diverifikasi. */
     #[Scope]
-    protected function listed(Builder $query): void
+    protected function openForLoan(Builder $query): void
     {
         $query->where('is_active', true)
             ->where('is_borrowable', true)
             ->where('is_consumable', false)
-            ->where('tracking_mode', TrackingMode::Individual)
+            ->where('tracking_mode', TrackingMode::Individual);
+    }
+
+    /** Jenis pinjaman yang kelengkapannya belum diisi dan belum dinyatakan tanpa kelengkapan. */
+    #[Scope]
+    protected function withoutKelengkapan(Builder $query): void
+    {
+        $query->whereNull('kelengkapan')->where('is_consumable', false);
+    }
+
+    /** Barang di tab Pinjam. */
+    #[Scope]
+    protected function listed(Builder $query): void
+    {
+        $query->openForLoan()
             // Jenis yang semua unitnya tersembunyi ikut tersembunyi. Jenis yang belum punya unit tetap tampil.
             ->where(fn (Builder $query) => $query
                 ->whereDoesntHave('assets', fn (Builder $assets) => $assets->where('assets.is_active', true))
@@ -215,7 +253,7 @@ class CatalogItem extends Model
             ->whereHas('stockBalance');
     }
 
-    /** Pencarian: nama (memuat tipe, model, dan pabrikan bila bertipe), model, spesifikasi, atau pabrikan. */
+    /** Pencarian: nama (memuat tipe, model, dan pabrikan bila bertipe), model, spesifikasi, kelompok, atau pabrikan. */
     #[Scope]
     protected function matching(Builder $query, string $search): void
     {
@@ -225,6 +263,7 @@ class CatalogItem extends Model
             ->where('catalog_items.name', 'ilike', $like)
             ->orWhere('catalog_items.model', 'ilike', $like)
             ->orWhere('catalog_items.specification', 'ilike', $like)
+            ->orWhere('catalog_items.kelompok_siswa', 'ilike', $like)
             ->orWhereHas('manufacturer', fn (Builder $manufacturer) => $manufacturer->where('manufacturers.name', 'ilike', $like)));
     }
 

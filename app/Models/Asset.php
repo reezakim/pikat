@@ -99,6 +99,17 @@ class Asset extends Model
             ->where('operational_status', '!=', OperationalStatus::PermanentPlacement);
     }
 
+    /** Unit yang langsung bisa dipinjam siswa begitu tandanya "Perlu verifikasi" dilepas. */
+    #[Scope]
+    protected function openOnceVerified(Builder $query): void
+    {
+        $query->where('assets.is_active', true)
+            ->where('needs_verification', true)
+            ->where('operational_status', OperationalStatus::Ready)
+            ->whereIn('condition_status', [ConditionStatus::Good, ConditionStatus::Fair])
+            ->whereHas('catalogItem', fn (Builder $item) => $item->openForLoan());
+    }
+
     public function hasActiveAllocation(): bool
     {
         return $this->relationLoaded('activeAllocations')
@@ -118,34 +129,52 @@ class Asset extends Model
     /** Alasan unit tidak bisa dialokasikan, atau null bila layak. */
     public function allocationBlockReason(): ?string
     {
-        return $this->eligibilityBlockReason()
-            ?? ($this->hasActiveAllocation() ? 'Unit ini baru saja dialokasikan ke pengajuan lain. Pilih unit lain.' : null);
+        return $this->allocationBlock()[1] ?? null;
+    }
+
+    /** Alasan yang sama dalam bentuk pendek, untuk mengelompokkan unit di daftar. */
+    public function allocationBlockLabel(): ?string
+    {
+        return $this->allocationBlock()[0] ?? null;
     }
 
     /** Kelayakan fisik dan operasional saja, tanpa melihat alokasi. */
     public function eligibilityBlockReason(): ?string
     {
+        return $this->eligibilityBlock()[1] ?? null;
+    }
+
+    /** @return array{string, string}|null [label pendek, kalimat alasan] */
+    private function allocationBlock(): ?array
+    {
+        return $this->eligibilityBlock()
+            ?? ($this->hasActiveAllocation() ? ['Dialokasikan ke pengajuan lain', 'Unit ini baru saja dialokasikan ke pengajuan lain. Pilih unit lain.'] : null);
+    }
+
+    /** @return array{string, string}|null [label pendek, kalimat alasan] */
+    private function eligibilityBlock(): ?array
+    {
         if (! $this->is_active) {
-            return 'Unit ini sudah diarsipkan.';
+            return ['Diarsipkan', 'Unit ini sudah diarsipkan.'];
         }
 
         // Mengalahkan status operasional apa pun.
         if ($this->needs_verification) {
-            return 'Unit ini perlu diverifikasi Toolman dulu sebelum bisa dipinjam.';
+            return [self::MARK_VERIFY, 'Unit ini perlu diverifikasi Toolman dulu sebelum bisa dipinjam.'];
         }
 
         if ($this->operational_status === OperationalStatus::PermanentPlacement) {
-            return "Unit ini terpasang tetap di {$this->location->name}.";
+            return ['Terpasang tetap', "Unit ini terpasang tetap di {$this->location->name}."];
         }
 
         if (! $this->condition_status->isBorrowable()) {
             return $this->condition_status === ConditionStatus::Damaged
-                ? 'Unit ini tidak bisa dipinjam: kondisinya rusak berat.'
-                : 'Unit ini tidak bisa dipinjam: kondisinya belum diperiksa.';
+                ? ['Rusak berat', 'Unit ini tidak bisa dipinjam: kondisinya rusak berat.']
+                : ['Kondisi belum diperiksa', 'Unit ini tidak bisa dipinjam: kondisinya belum diperiksa.'];
         }
 
         if ($this->operational_status !== OperationalStatus::Ready) {
-            return 'Unit ini tidak bisa dipinjam: '.mb_strtolower($this->operational_status->getLabel()).'.';
+            return [$this->operational_status->getLabel(), 'Unit ini tidak bisa dipinjam: '.mb_strtolower($this->operational_status->getLabel()).'.'];
         }
 
         return null;

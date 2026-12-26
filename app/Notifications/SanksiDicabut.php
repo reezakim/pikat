@@ -22,7 +22,7 @@ class SanksiDicabut extends PemberitahuanPikat
 
     public function isi(): string
     {
-        $penyebab = $this->sanksi->map(fn (BorrowingSanction $sanksi): string => $sanksi->cause())->implode(', ');
+        $penyebab = $this->sanksi->map(fn (BorrowingSanction $sanksi): string => $sanksi->studentCause())->implode(', ');
 
         return "Sanksi karena terlambat mengembalikan {$penyebab} sudah dicabut, jadi kamu bisa meminjam lagi.";
     }

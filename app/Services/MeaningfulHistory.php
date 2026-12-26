@@ -30,6 +30,7 @@ class MeaningfulHistory
         'punya peminjaman atau permintaan' => [
             'borrowings' => ['user_id', 'approved_by'],
             'borrowing_items' => ['borrower_id'],
+            'borrowing_components' => ['resolved_by'],
             'approvals' => ['reviewer_id'],
             'inspections' => ['received_by', 'inspected_by'],
         ],

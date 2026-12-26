@@ -25,7 +25,7 @@ class BarangTerlambat extends PemberitahuanPikat
     {
         $barang = $this->pinjaman->items
             ->filter(fn (BorrowingItem $item): bool => $item->item_status === BorrowingItemStatus::Issued)
-            ->map(fn (BorrowingItem $item): string => $item->catalogItem->name)->unique()->implode(', ');
+            ->map(fn (BorrowingItem $item): string => $item->staffName())->unique()->implode(', ');
 
         return "{$barang} yang dipinjam ".self::siswa($this->pinjaman->user).' belum kembali. '
             .__('peminjaman.waktu_kembali').': '.Waktu::tampil($this->pinjaman->approved_due_at).'.';

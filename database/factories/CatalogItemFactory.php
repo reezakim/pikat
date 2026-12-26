@@ -12,6 +12,7 @@ class CatalogItemFactory extends Factory
         return [
             'category_id' => Category::factory(),
             'name' => fake()->unique()->words(2, true),
+            'is_borrowable' => true,
         ];
     }
 }

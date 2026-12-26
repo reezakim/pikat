@@ -298,7 +298,7 @@ it('memakai istilah waktu kembali dan terlambat di layar siswa dan Toolman', fun
     $this->actingAs($this->student);
     Livewire::test(PinjamanSaya::class)
         ->assertSee(['Waktu kembali', 'Sel, 1 Des 2026 11.00 WIB'])
-        ->assertDontSee(['Tenggat', 'Terlambat. Segera kembalikan ke Toolman.']);
+        ->assertDontSee(['Tenggat', 'Terlambat. Kembalikan sekarang']);
 
     ($this->minta)('13:00');
     Filament::setCurrentPanel('admin');
@@ -312,5 +312,5 @@ it('memakai istilah waktu kembali dan terlambat di layar siswa dan Toolman', fun
 
     Filament::setCurrentPanel('student');
     $this->actingAs($this->student);
-    Livewire::test(PinjamanSaya::class)->assertSee('Terlambat. Segera kembalikan ke Toolman.')->assertDontSee('Tenggat');
+    Livewire::test(PinjamanSaya::class)->assertSee('Terlambat. Kembalikan sekarang')->assertDontSee('Tenggat');
 });

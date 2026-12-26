@@ -8,6 +8,11 @@ use Filament\Actions\Action;
 
 class AntreanSiapDiambil extends AntreanPeminjaman
 {
+    protected function sebutan(): string
+    {
+        return 'Siap diambil';
+    }
+
     protected function status(): BorrowingStatus
     {
         return BorrowingStatus::Approved;

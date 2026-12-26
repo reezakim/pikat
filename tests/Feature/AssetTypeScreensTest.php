@@ -27,7 +27,7 @@ beforeEach(function () {
     $this->ezviz = Manufacturer::create(['name' => 'Ezviz']);
 
     $buat = fn (array $jenis, array $aset = []): Asset => Asset::factory()->create([
-        'catalog_item_id' => CatalogItem::create($jenis)->id, ...$aset,
+        'catalog_item_id' => CatalogItem::create([...$jenis, 'is_borrowable' => true])->id, ...$aset,
     ]);
     $this->a = $buat(['type_id' => $this->ap->id, 'manufacturer_id' => $this->tplink->id, 'model' => 'EAP110', 'specification' => 'Indoor 350 Mbps'], ['serial_number' => 'SN-778']);
     $this->b = $buat(['type_id' => $this->ap->id, 'manufacturer_id' => $this->tplink->id, 'model' => 'EAP225', 'specification' => str_repeat('Panjang ', 20)]);
@@ -102,9 +102,9 @@ it('mencari nomor inventaris di menu Aset', function () {
     expect(($this->tampil)(Livewire::test(ManageAssets::class)->searchTable($this->c->inventory_number)))->toBe(($this->id)('c'));
 });
 
-it('menyaring dan mengelompokkan katalog siswa per tipe', function () {
+it('menyaring dan mengurutkan katalog siswa per nama', function () {
     $halaman = ($this->siswa)()
-        ->assertSeeInOrder(['Access Point', 'EAP110', 'EAP225', 'IP Cam', 'C6N', 'Lainnya', 'Barang lama'])
+        ->assertSeeInOrder(['Model: EAP110', 'Model: EAP225', 'Barang lama', 'Model: C6N'])
         ->assertSee(['Pabrikan: TP-Link', 'Model: EAP110']);
 
     $halaman->set('kategori', (string) $this->jaringan->id)->assertSee('Model: EAP110')->assertDontSee('Model: C6N')->assertDontSee('Barang lama');
@@ -130,6 +130,10 @@ it('menyaring dan mengelompokkan katalog admin', function () {
         'Access Point - EAP110 - TP-Link', 'Access Point - EAP225 - TP-Link', 'IP Cam - C6N - Ezviz', 'Barang lama',
     ]);
     $halaman->assertSee('Belum bertipe');
+    // Kotak centang di kepala grup memilih semua jenis tipe itu, termasuk yang belum bertipe.
+    expect($halaman->instance()->getGroupedSelectableTableRecordKeys((string) $this->ap->id))
+        ->toEqualCanonicalizing([(string) $this->a->catalog_item_id, (string) $this->b->catalog_item_id])
+        ->and($halaman->instance()->getGroupedSelectableTableRecordKeys('0'))->toBe([(string) $this->d->catalog_item_id]);
 
     $halaman->filterTable('jenis', ['tipe' => (string) $this->cam->id])->assertCountTableRecords(1);
     $halaman->filterTable('jenis', ['kategori' => (string) $this->jaringan->id])->assertCountTableRecords(2);

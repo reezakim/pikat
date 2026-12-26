@@ -160,14 +160,14 @@ it('tetap polling antrean yang kosong, supaya pengajuan pertama muncul', functio
 it('menampilkan status terbaru di Pinjaman saya setelah diubah dari luar', function () {
     ($this->buat)(1);
     $pinjaman = Borrowing::sole();
-    $layar = ($this->buka)('Pinjaman saya')->assertSee('Menunggu persetujuan')->assertDontSee('Disetujui, siap diambil');
+    $layar = ($this->buka)('Pinjaman saya')->assertSee('Tunggu persetujuan Toolman')->assertDontSee('Ambil barangnya di Toolman');
 
     $unit = Asset::sole();
     $this->flow->approve($pinjaman, $this->toolman, [$pinjaman->items()->sole()->id => $unit->id], now()->addDays(2));
-    $layar->call('$refresh')->assertSee('Disetujui, siap diambil');
+    $layar->call('$refresh')->assertSee('Ambil barangnya di Toolman');
 
     $this->flow->checkout($pinjaman->fresh(), $this->toolman);
-    $layar->call('$refresh')->assertSee('Sedang dipinjam');
+    $layar->call('$refresh')->assertSee('Kembalikan ')->assertDontSee('Ambil barangnya di Toolman');
 });
 
 it('menampilkan ketersediaan terbaru di Katalog setelah unit dipinjam', function () {

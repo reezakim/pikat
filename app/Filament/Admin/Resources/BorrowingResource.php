@@ -5,7 +5,6 @@ namespace App\Filament\Admin\Resources;
 use App\Filament\Admin\Filters\BorrowingFilters;
 use App\Filament\Admin\Resources\BorrowingResource\Pages;
 use App\Models\Borrowing;
-use App\Models\BorrowingItem;
 use App\Models\DueExtension;
 use App\Support\Waktu;
 use BackedEnum;
@@ -15,6 +14,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -43,18 +43,20 @@ class BorrowingResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp.resolver', 'items.followUp.asset', 'approver', 'extensions']);
+        return parent::getEloquentQuery()->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components', 'items.followUp.resolver', 'items.followUp.asset', 'approver', 'extensions']);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->columns([
                 TextColumn::make('transaction_number')
                     ->label('Nomor')
                     ->extraAttributes(['class' => 'pikat-nomor'])
                     ->searchable(query: fn (Builder $query, string $search) => $query->search($search)),
-                TextColumn::make('type')->label('Jenis')->badge(),
+                // Sudah terbaca dari awalan nomornya: PJM atau PMT.
+                TextColumn::make('type')->label('Jenis')->badge()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('user.name')->label('Siswa')->description(fn (Borrowing $record) => $record->user->class_name),
                 TextColumn::make('barang')->label('Barang')->state(fn (Borrowing $record) => $record->itemSummary())->wrap(),
                 TextColumn::make('tenggat')->label(__('peminjaman.waktu_kembali'))->state(fn (Borrowing $record) => Waktu::tampil($record->dueAt()))->wrap(),
@@ -103,26 +105,7 @@ class BorrowingResource extends Resource
                     TextEntry::make('diberi')->label(__('peminjaman.waktu_kembali_baru'))->state(fn (DueExtension $record) => Waktu::tampil($record->granted_due_at)),
                     TextEntry::make('decision_note')->label('Alasan penolakan')->placeholder('-'),
                 ]),
-            RepeatableEntry::make('items')->label('Barang')->columnSpanFull()->columns(['sm' => 2])->schema([
-                TextEntry::make('catalogItem.name')->label('Barang'),
-                TextEntry::make('asset.inventory_number')->label('Unit')->placeholder('Belum dipilih')->extraAttributes(['class' => 'pikat-nomor'])
-                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
-                TextEntry::make('jumlah')->label('Jumlah')->state(fn (BorrowingItem $record): string => ucfirst($record->quantityDetail()))
-                    ->visible(fn (BorrowingItem $record): bool => $record->isRequest()),
-                TextEntry::make('item_status')->label('Status')->badge(),
-                TextEntry::make('batas')->label('Batas jam')->badge()->color('warning')->icon(Heroicon::Clock)
-                    ->state(fn (BorrowingItem $record): ?string => $record->cutoffLabel())
-                    ->visible(fn (BorrowingItem $record): bool => $record->after_cutoff),
-                TextEntry::make('diterima')->label('Diterima kembali')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->received_at))
-                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
-                TextEntry::make('diperiksa')->label('Selesai diperiksa')->state(fn (BorrowingItem $record) => Waktu::tampil($record->returnInspection?->completed_at))
-                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
-                TextEntry::make('returnInspection.notes')->label('Catatan pemeriksaan')->placeholder('-')
-                    ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
-                TextEntry::make('kerusakan')->label('Riwayat kerusakan')->columnSpanFull()
-                    ->state(fn (BorrowingItem $record): ?string => $record->followUp?->historyLine())
-                    ->visible(fn (BorrowingItem $record): bool => $record->followUp !== null),
-            ]),
+            Section::make('Barang')->columnSpanFull()->schema([View::make('filament.admin.rincian-barang')]),
         ]);
     }
 

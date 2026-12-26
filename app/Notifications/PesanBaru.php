@@ -10,7 +10,7 @@ class PesanBaru extends PemberitahuanPikat
 {
     public function __construct(public FollowUpMessage $pesan)
     {
-        $pesan->loadMissing(['sender.role', 'followUp.asset.catalogItem']);
+        $pesan->loadMissing(['sender.role', 'followUp.borrowingItem.catalogItem']);
     }
 
     public function judul(): string
@@ -20,7 +20,7 @@ class PesanBaru extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return "Tentang {$this->pesan->followUp->asset->catalogItem->name}: ".self::potong($this->pesan->body, 120);
+        return "Tentang {$this->pesan->followUp->borrowingItem->studentName()}: ".self::potong($this->pesan->body, 120);
     }
 
     public function tautan(): string

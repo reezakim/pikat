@@ -28,7 +28,6 @@ return [
     'bantuan_disetujui' => 'Awalnya sama dengan waktu kembali yang diminta siswa.',
     'bantuan_tambah_waktu_siswa' => 'Toolman yang memutuskan. Selama belum disetujui, waktu kembali lama tetap berlaku.',
     'bantuan_tolak_tambah_waktu' => 'Siswa akan membaca alasan ini. Waktu kembalinya tetap.',
-    'perhatian_terlambat' => 'Terlambat. Segera kembalikan ke Toolman.',
 
     // Notifikasi dan deskripsi modal
     'tambah_waktu_disetujui' => 'Waktu kembali transaksi sudah berubah.',
@@ -44,4 +43,5 @@ return [
     'galat_tambah_waktu_terlambat' => 'Sudah terlambat, jadi tambah waktu tidak bisa diajukan lagi.',
     'galat_tambah_waktu_ditolak' => 'Permintaan tambah waktu sebelumnya ditolak, jadi waktu kembali tetap.',
     'blokir_terlambat' => 'Kembalikan :barang dulu, sudah terlambat.',
+    'sampai_beres' => 'Belum bisa pinjam atau minta sampai ini beres.',
 ];

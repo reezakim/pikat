@@ -428,3 +428,103 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-19 | Keenam langkah tur ada di Katalog, jadi tur tidak perlu pindah halaman. "Pinjaman saya" menyorot menu samping; di HP yang menunya tertutup, sorotannya tombol pembuka menu dengan teks yang menyebut menu itu. Tahap antarhalaman (sambutan sudah, tur belum) disimpan di sessionStorage, bukan database; "sudah dilihat" satu request saat selesai atau dilewati | Tidak ada request tambahan untuk "Mulai PIKAT"; tur yang terputus mulai lagi di login berikutnya karena kolomnya masih kosong | tidak
 2026-12-19 | Menu profil siswa (menu pengguna) mendapat "Profil saya" dan "Lihat pengenalan lagi", hanya saat pengenalan menyala. Putar ulang memakai flag sesi, bukan kolom | Langkah 6 tur menyebut menu profil sebagai tempat ganti kata sandi; sebelumnya Profil saya hanya ada di menu samping | tidak
 2026-12-19 | Saklar `PIKAT_FITUR_DEMO`/`PIKAT_SURVEI` di environment tidak mengubah hasil suite: `tests/TestCase.php` mengatur gerbang per grup tes ("ruang-demo", "survei-aktif", "pengenalan-mati"), jadi satu run sudah menguji kedua keadaan | Pemeriksaan rilis v2-prod-2 | tidak
+2026-12-21 | Menu samping kedua panel bisa diciutkan di layar lebar (`sidebarCollapsibleOnDesktop`). Saat diciutkan, kepala panel hanya menampilkan ikon PIKAT | P38 meminta tampilan logo untuk menu samping yang diciutkan; sebelumnya menu itu tidak bisa diciutkan | ya: bila tidak diinginkan, hapus satu baris di PikatPanelProvider
+2026-12-21 | Logo putih dipasang lewat `darkModeBrandLogo`, tetapi mode gelap tetap mati (`darkMode(false)`) | DESIGN.md bagian 2 dan 10 menunda mode gelap; warna di pikat.css masih khusus terang | ya: kapan mode gelap dikerjakan
+2026-12-21 | Logo TJKT tetap di kaki halaman login, di samping logo sekolah | P38 tidak meminta logo TJKT dihapus | tidak
+
+**P40: izin siswa, kabel per meter, RJ45 per pcs**
+
+2026-12-25 | Diagnosis: dev hanya berisi data demo (0 aset hasil impor). Tab Pinjam 8 jenis (3 tanpa unit), tab Minta 6 bahan, tanpa permintaan yang belum selesai. Jenis baru terbuka karena bawaan `is_borrowable = true` di model dan formulir Katalog; impor aset, impor stok, dan formulir Stok ikut bawaan itu | Bahan langkah 0 P40 | tidak
+2026-12-25 | Bawaan `is_borrowable` menjadi false di model dan formulir, tanpa migrasi. Bawaan kolom di database tetap true | Semua pembuatan lewat model, dan jenis yang sudah ada tidak boleh berubah | tidak
+2026-12-25 | `pikat:izin-siswa` menutup semua jenis di luar berkas, termasuk yang dibuka manual dan yang diarsipkan. Jenis pinjaman tanpa unit aktif ditutup walau cocok dan dilaporkan, bukan dianggap galat | Bunyi tugas. Berkas menjadi satu-satunya sumber izin saat perintah dijalankan | tidak
+2026-12-25 | `kelompok`, `maks_unit`, dan `kelengkapan` hanya diperiksa bentuknya | Disimpan mulai P41 dan P42 | tidak
+2026-12-25 | `--status` hanya menahan unit yang SEDANG dialokasikan, bukan yang pernah dipinjam. Bila pemindahan jenis sebuah unit dilewati, statusnya juga tidak diubah | Bunyi tugas; satu baris tidak dikerjakan setengah | tidak
+2026-12-25 | Audit `asset.import_updated` hanya memuat jumlah perubahan status bila `--status` dipakai | Tanpa opsi itu hasilnya harus sama seperti sebelumnya | tidak
+2026-12-25 | Gabung stok: jenis asal mendapat koreksi negatif, tujuan mendapat penambahan, dan keduanya memakai catatan yang sama. Diaudit satu baris `stock.merged`. Ambang menipis dan batas per permintaan jenis asal tidak ikut pindah | Satuannya berbeda, jadi angkanya tidak berlaku lagi | ya: isi ambang dan batas untuk Kabel UTP dan Konektor RJ45
+2026-12-25 | Di menu Stok, Ubah, Gabungkan ke jenis lain, dan Riwayat dipindah ke menu titik tiga per baris. Tambah stok dan Koreksi tetap tampil langsung | Lima tombol sebaris terdorong keluar layar laptop | tidak
+2026-12-25 | Kotak centang di kepala tiap tipe di menu Katalog memakai satu kueri untuk semua tipe | Aksi massal baru membuat Toolman juga mendapat kotak centang; bawaan Filament menjalankan satu kueri per tipe | tidak
+2026-12-25 | Data demo: Kabel UTP 610 meter dan Connector RJ45 500 pcs, tanpa keterangan kemasan. Contoh permintaannya 12 meter dan 20 pcs. Teks tur dan misi tidak menyebut rol atau bungkus, jadi tidak diubah | Bunyi tugas | tidak
+2026-12-25 | Latihan jalur sekolah di stack sementara: v8 ke v9 menghasilkan 2 unit baru, 196 unit Tersedia pada jenis terbuka, 51 di antaranya perlu verifikasi. Stok lama tiruan memakai lokasi R.Toolman karena lokasi R.Bahan tidak ada di data aset | `stok_siswa_v1.csv` tidak ada di server dev | ya: pastikan versi CSV yang dipakai server sekolah
+
+**P41: pinjam beberapa unit, satu kartu per kelompok**
+
+2026-12-25 | Siswa memilih kelompok dan jumlah, Toolman memilih unit. Menggantikan P9 "satu unit per barang" | Keputusan pemilik | tidak
+2026-12-25 | Tetap satu baris `borrowing_items` per unit. Hanya index `borrowing_items_one_per_borrower_unique` yang dihapus; batasnya dijaga layanan setelah baris `users` dikunci | Tiap unit tetap punya nomor inventaris, pemeriksaan, dan kasus kerusakannya sendiri | tidak
+2026-12-25 | `maks_unit` kosong berarti tidak diubah, untuk `pinjam` dan `minta` | Keputusan pemilik: batas yang diatur Toolman tidak boleh terhapus tiap kali `pikat:izin-siswa` dijalankan | tidak
+2026-12-25 | Batas kelompok adalah angka terkecil di antara jenis yang terisi. Bawaan 5 hanya bila semuanya kosong | Keputusan pemilik: bila yang kosong dihitung 5, menaikkan batas satu jenis tidak berpengaruh | tidak
+2026-12-25 | Jenis yang ditutup setelah siswa mengajukan tetap bisa dipilih Toolman bila sudah tercatat di pengajuan itu. Jenis tertutup lain di kelompoknya tidak | P40 menjamin pengajuan berjalan tetap diproses; disetujui pemilik | tidak
+2026-12-25 | Sisa unit pada persetujuan sebagian ditolak tanpa alasan tertulis, dan satu kelompok boleh tidak diberi sama sekali asalkan ada unit lain yang disetujui | Sama dengan jumlah 0 di alur Minta. Pengecualian BR-034, disetujui pemilik | tidak
+2026-12-25 | Sebelum disetujui, Toolman melihat nama kelompok dan jumlah. Sesudahnya nama lengkap dan nomor inventaris | Jenis yang tercatat saat diajukan hanya pengisi sementara | tidak
+2026-12-25 | Judul per tipe di tab Pinjam dihapus, kartu diurutkan menurut nama | Satu kelompok bisa berisi beberapa tipe, dan hampir setiap kartu akan berdiri sendiri di bawah judulnya | tidak
+2026-12-25 | Satu jenis yang cocok dengan dua kelompok di `izin_siswa.csv` adalah galat | Menebak kelompoknya bisa salah tanpa terlihat | tidak
+2026-12-25 | Lencana lewat batas jam untuk barang berkelompok tertulis "Setelah batas jam" tanpa jamnya | Jam batasnya bisa berasal dari jenis lain di kelompok itu | tidak
+2026-12-25 | Saat unit dipindah ke jenis baru lewat `--perbarui`, kelompok dan batasnya ikut disalin | Tanpa itu, kartunya terpecah setelah aset dirapikan | tidak
+
+**P41-B: tampilan Toolman, tahap 1**
+
+2026-12-26 | Hitungan "Dipilih 3 dari 5", lencana "Belum dipilih", dan tombol "Pilihkan" berjalan di browser (Alpine lewat `JsContent`, `visibleJs`, `actionJs`), bukan `live()` | Isian unitnya sudah ada di browser. Dengan `live()` tiap centang menunggu server 160 sampai 180 ms di mesin yang sama, dan lebih lama di jaringan sekolah | tidak
+2026-12-26 | Kelompok tanpa pilihan ditolak di formulir, dan pesannya muncul di centang "Tidak diberikan". `BorrowingWorkflow` tidak diubah | Pesan di daftar unit bisa berada di bawah lipatan layar bila daftarnya panjang. Layanan tetap menolak persetujuan tanpa satu unit pun | tidak
+2026-12-26 | Alasan pendek ("Terpasang tetap") berasal dari tempat yang sama dengan kalimat `allocationBlockReason()`: `Asset::allocationBlockLabel()`. Kalimatnya tidak berubah | Satu urutan aturan, dua bentuk teks | tidak
+2026-12-26 | Pabrikan tetap ada di nama ringkas: "Switch DGS-1100-08 D-Link" | Disetujui pemilik. Contoh di prompt tidak memakainya, tetapi aturannya hanya membuang bagian yang kosong | tidak
+2026-12-26 | Jumlah ditulis "3x Switch" di semua layar dan pesan, sebelumnya "3 x Switch" | Mengikuti contoh di prompt | tidak
+2026-12-26 | Label status di baris antrean dihapus bila sama dengan judul antreannya | Mengulang judul dan memakan lebar baris | tidak
+2026-12-26 | Di laptop, daftar "Bisa dipinjamkan" yang lebih dari 6 unit digulir di dalam kotaknya. Di HP tidak | Disetujui pemilik. Judul kelompok berikutnya tetap terlihat, dan gulir bersarang sulit dipakai dengan jari | tidak
+2026-12-26 | Antrean Menunggu pemeriksaan satu baris per transaksi. "Periksa sekaligus" menjadi tombol utama bila unitnya lebih dari satu; "Periksa" tetap ada dan unitnya dipilih di jendelanya, tanpa pilihan awal. Judul menghitung unit | Keputusan pemilik | tidak
+2026-12-26 | Teks tur di langkah periksa menyebut memilih unit bila lebih dari satu | Jendela Periksa kini milik transaksi, bukan unit | tidak
+2026-12-26 | Pencarian tidak diubah. Di Meja, mengetik nama ringkas lengkap ("Switch DGS-1100-08") tidak menemukan apa pun, karena nama di database memakai pemisah " - ". Mengetik model atau nomornya saja tetap berhasil. Katalog siswa mencari per kata, jadi tidak terdampak | Batas tugas: pencarian tidak berubah | tidak: dijawab pemilik, lihat tahap 2
+
+**P41-B: tampilan Toolman, tahap 2**
+
+2026-12-26 | Pencarian di Meja dibaca per kata dengan aturan yang sama seperti katalog siswa (`App\Support\KataCari`). Tiap kata harus cocok, boleh di tempat berbeda: nama siswa, kelas, nomor, atau barang. Pencarian di menu Pengajuan ikut per kata karena memakai kueri yang sama | Keputusan pemilik | tidak
+2026-12-26 | Antrean kosong diringkas lewat CSS. Widget dan tabelnya tetap dirender, hanya disembunyikan | Pollingnya tetap jalan (2026-12-10), antrean berpindah sendiri tanpa memuat ulang halaman, dan jendela aksi di dalamnya sempat menutup setelah pekerjaan terakhir selesai | tidak
+2026-12-26 | "Teratas untuk siswa" berarti unit aktif yang perlu verifikasi, berstatus Tersedia, berkondisi Baik atau Cukup, dan jenisnya dibuka untuk siswa | Unit lain tetap belum bisa dipinjam walaupun sudah diverifikasi | tidak
+2026-12-26 | Di laptop, daftar unit di Tinjau digulir mulai dari 5 unit bila kelompoknya lebih dari satu, dan tingginya mengikuti tinggi layar | Judul dan lencana kelompok kedua harus utuh di 1536x730. Di layar yang lebih tinggi daftarnya lebih panjang | tidak
+2026-12-26 | Tab lokasi di menu Aset turun ke baris kedua di laptop. Di HP deretan tab tetap digeser | Tujuh tab tidak muat satu baris, dan di HP akan memakan setengah layar | tidak
+
+**P42: kelengkapan alat**
+
+2026-12-26 | Template kelengkapan disimpan di `catalog_items.kelengkapan` (null = belum diisi, `[]` = tanpa kelengkapan), bukan di tabel paket | Paket belum dibuat, dan kelengkapan melekat pada jenis barangnya | ya
+2026-12-26 | `borrowing_components` tanpa `component_catalog_item_id` dan `component_asset_id` | Adaptor dan kabel belum punya jenis katalog atau nomor inventaris sendiri. Keputusan pemilik | ya
+2026-12-26 | Kelengkapan dicek saat Terima kembali, bukan saat pemeriksaan | Siswanya masih di tempat, jadi yang kurang langsung diketahui | tidak
+2026-12-26 | Kelengkapan yang belum dicek menggagalkan penerimaan | Keputusan pemilik: siswa tidak boleh tertahan karena Toolman lupa mencentang | tidak
+2026-12-26 | `returned_quantity` berarti yang kembali dalam keadaan baik. Adaptor rusak tercatat 0 | Jumlah awal untuk peminjam berikutnya dibaca dari sini | tidak
+2026-12-26 | Terima susulan hanya untuk seluruh kekurangannya, tidak bisa dicicil | Satu kelengkapan satu baris; jumlah lebih dari satu jarang | ya
+2026-12-26 | "Terakhir tercatat tidak ada" dibaca dari catatan terakhir yang jumlah diserahkannya lebih dari 0 | Tanpa itu, peminjam ketiga mulai dari jumlah Katalog lagi. Hilang sendiri setelah kelengkapannya diserahkan lagi | tidak
+2026-12-26 | Penahanan (BR-068) hanya menolak pengajuan baru. Pengajuan yang sudah terkirim tetap diproses | Sama dengan aturan lewat tenggat. Disetujui pemilik, menunggu pengesahan sekolah | ya
+2026-12-26 | Unit yang rusak sekaligus kurang kelengkapan baru bisa dicatat rusak setelah kelengkapannya selesai. Kerusakan yang sudah terlihat ditulis di Terima kembali | Keputusan pemilik. Catatannya memakai `inspections.notes` pada baris pengembalian, tidak ada kolom baru | tidak
+2026-12-26 | Pemeriksaan tanpa catatan tidak menghapus catatan saat diterima, dan unit bercatatan tidak tercentang dari awal di Periksa sekaligus | Kerusakan yang sudah terlihat tidak boleh terlewat sebagai layak | tidak
+2026-12-26 | Aksi massal "Buka untuk siswa" ditolak seluruhnya bila ada jenis yang kelengkapannya belum diisi, dan menyebut jenisnya | Keputusan pemilik. Tanpa itu aturan formulir bisa dilewati | tidak
+2026-12-26 | Kelengkapan tidak diisi untuk bahan (Minta) | Bahan tidak dikembalikan | tidak
+2026-12-26 | Saat unit dipindah ke jenis baru lewat `--perbarui`, kelengkapannya ikut disalin hanya bila semua jenis asalnya sama. Bila berbeda, menjadi belum diisi | Isinya tidak ditebak | tidak
+2026-12-26 | Data demo dibiarkan "belum diisi" | Alur dan teks tur demo tidak berubah | ya
+2026-12-26 | Host tepercaya dikosongkan di `TestCase::createApplication()` | Disimpan statis oleh `PeriksaHost`, jadi tes yang mengganti APP_ENV membocorkannya ke `LocalNetworkTest`. `PeriksaHost` tidak diubah | tidak
+2026-12-26 | Isian wajib yang bergantung pada pilihan lain di Terima kembali dan Kelengkapan dinilai server (`rule('required')`), bukan `required()` | Atribut HTML-nya membuat browser menahan simpan dengan pesannya sendiri, jadi pesan yang menyebut unit dan kelengkapan tidak pernah tampil. Isian yang sedang disembunyikan juga bisa menahan simpan | tidak
+
+**P42-B: Pinjaman saya**
+
+2026-12-26 | Kelengkapan rusak tidak dihitung di "Bawa N barang ini ke Toolman". Bila semuanya rusak, judulnya "Temui Toolman, 1 kelengkapan rusak" | Disetujui pemilik. Barangnya biasanya sudah di tangan Toolman | tidak
+2026-12-26 | Angka di judul menghitung buah, bukan baris: dua kabel yang kurang dari satu unit dihitung 2 | Disetujui pemilik. Sama dengan jumlah barang yang harus dibawa | tidak
+2026-12-26 | Waktu kembali yang bukan hari ini menyebut harinya: "Kembalikan Senin sebelum 15.00". Mulai tujuh hari ke depan memakai tanggal | Disetujui pemilik. Jam saja bisa dikira hari ini | tidak
+2026-12-26 | Lencana tambahan "Belum kembali" dan "Rusak" per unit | Disetujui pemilik. "2 dari 5 unit belum kembali" tidak menjawab unit yang mana | tidak
+2026-12-26 | Foto hanya tampil bila unitnya punya foto | Disetujui pemilik. Kotak kosong memakan tempat di HP | tidak
+2026-12-26 | Unit yang diserahkan tanpa kelengkapan tetap disebut: lencana "Tanpa adaptor" dan "Adaptor tidak ikut diserahkan" di rincian | Sebelumnya hanya yang jumlahnya lebih dari 0 yang tampil, jadi unitnya seperti terlewat. Siswa tetap tidak ditagih | tidak
+2026-12-26 | `BlokirPinjam` membawa judul, penjelasan, dan daftar kelengkapan untuk layar. `pesan` tetap ada untuk penolakan dan notifikasi | Layar tidak mengurai teks. Aturan penahanan tidak berubah | tidak
+
+**P42-C: kelengkapan rusak ke Kaprog**
+
+2026-12-26 | Status baru `damaged_confirmed`, terpisah dari `damaged` | `damaged` berarti masih kewajiban siswa dan menahan pemeriksaan. Yang dilaporkan sudah selesai bagi siswa | tidak
+2026-12-26 | Laporan memakai `inspect()` dan `forward()` yang ada, dalam satu transaksi database. Urutan kuncinya transaksi, item, aset, kelengkapan, lalu kasus | Aturan rusak dan penerusan tetap di satu tempat | tidak
+2026-12-26 | Admin ikut boleh melapor | Keputusan pemilik. Admin bisa menjalankan semua aksi Toolman | tidak
+2026-12-26 | Satu laporan untuk satu unit, dan semua kelengkapannya yang rusak harus dipilih bersama | Disetujui pemilik. Penyebab tiap unit bisa berbeda, dan satu unit hanya punya satu kasus | tidak
+2026-12-26 | Dugaan penyebab hanya ada di laporan kelengkapan, tidak di jendela Periksa | Di luar permintaan. Kolomnya sudah ada di kasusnya bila nanti diperlukan | ya
+2026-12-26 | Kasus dari laporan ini tidak lewat antrean "Rusak, belum diteruskan" | Langsung diteruskan. Toolman membacanya di menu Tindak lanjut | tidak
+2026-12-26 | Pengganti ditanyakan di formulir Aset, wajib, tanpa pilihan awal. Kasus yang ditutup tanpa perbaikan tidak menanyakannya | Asetnya layak lagi lewat formulir itu, dan kasusnya tertutup di sana | tidak
+2026-12-26 | Isi dugaan penyebab masuk audit log, keterangan siswa tidak | Keterangan siswa bisa berisi hal pribadi | tidak
+
+**Foto kerusakan**
+
+2026-12-26 | Foto kerusakan punya tabel sendiri dan disk privat, tidak memakai `photos` | Disetujui pemilik. Foto barang ada di disk public dan bisa dibuka siapa pun yang punya alamatnya | tidak
+2026-12-26 | Izinnya mengikuti izin membuka kasus. Kaprog baru melihat fotonya setelah kasusnya diteruskan | Tidak ada aturan izin kedua yang bisa berbeda | tidak
+2026-12-26 | Foto disimpan `FollowUps::open()` saat kasusnya dibuat, dan tidak ada fungsi menambah, mengganti, atau menghapusnya | Keputusan pemilik. Foto menyusul belum dibuat | ya
+2026-12-26 | Foto kerusakan ikut terhapus di `pikat:reset-bersih --simpan-aset` | Foto itu milik kasusnya, bukan asetnya | tidak
+2026-12-26 | Jumlah foto masuk audit log, alamat berkasnya tidak | Sama dengan foto profil | tidak

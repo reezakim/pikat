@@ -12,16 +12,18 @@ Akun dibuat oleh petugas. Tidak ada pendaftaran mandiri.
 
 | Peran | Masuk lewat | Yang bisa dilakukan |
 |---|---|---|
-| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang sekaligus, meminta barang habis pakai, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
+| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang dan beberapa unit sekaligus, meminta barang habis pakai, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
 | **Toolman** | `/admin` | Menyetujui atau menolak pengajuan, memilih unit, serah-terima, menerima kembali, memeriksa, memutuskan tambah tenggat, mencabut sanksi, meneruskan laporan kerusakan, mengelola aset, katalog, stok, dan akun siswa |
 | **Kaprog** | `/admin` | Melihat ringkasan, grafik, daftar aset, stok, dan profil siswa (hanya baca), serta menindaklanjuti kerusakan dan mengirim pesan ke siswa |
 | **Admin** | `/admin` | Semua wewenang Toolman, mengelola akun semua peran, ringkasan dan grafik, serta menindaklanjuti kerusakan |
 
 Aturan yang dijaga di server, bukan hanya di tampilan:
 
-- Satu unit tidak bisa dialokasikan ke dua transaksi aktif, dan satu siswa memegang paling banyak satu unit per barang.
+- Satu unit tidak bisa dialokasikan ke dua transaksi aktif.
+- Siswa memilih kelompok barang dan jumlahnya, Toolman memilih unitnya dan boleh memberi sebagian. Satu siswa memegang paling banyak 5 unit per kelompok barang di semua transaksinya. Angkanya diatur lewat "Maksimal unit per siswa" di menu Katalog, atau `PIKAT_MAKS_UNIT_PER_JENIS` di `.env` untuk kelompok yang belum diisi.
 - Stok barang habis pakai tidak pernah negatif, dan setiap perubahannya tercatat sebagai pergerakan yang tidak bisa diubah.
 - Aset yang diterima kembali belum tersedia sebelum pemeriksaan selesai.
+- Kelengkapan tiap unit (misal adaptor) dicatat saat diserahkan dan dicek saat kembali. Selama ada yang belum kembali atau rusak, unitnya belum bisa diperiksa dan siswanya belum bisa mengajukan lagi. Toolman menyelesaikannya lewat Kelengkapan. Penahanan siswa dimatikan dengan `PIKAT_TAHAN_KELENGKAPAN=false`.
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
 - Serah-terima, pengembalian, sanksi, dan perubahan akun tercatat di log audit.
 
@@ -154,6 +156,17 @@ docker compose exec -T -u www-data app php artisan pikat:impor-stok - < stok.csv
 
 Satu galat membatalkan semuanya. Tiap `source_reference` hanya dikenakan sekali, jadi aman diulang. Di luar produksi, tambahkan `--izinkan-non-produksi`.
 
+### Izin siswa
+
+Jenis barang baru tertutup untuk siswa sampai dibuka lewat menu Katalog atau `pikat:izin-siswa`. Perintah itu membuka jenis yang ada di CSV, menutup semua jenis lain, serta mengisi kelompok dan batas unitnya. `maks_unit` yang kosong tidak mengubah batas yang sudah diatur.
+
+```bash
+docker compose exec -T -u www-data app php artisan pikat:izin-siswa - --dry-run < izin_siswa.csv
+docker compose exec -T -u www-data app php artisan pikat:izin-siswa - < izin_siswa.csv
+```
+
+Kolom dan urutan langkah untuk server sekolah: [docs/IMPOR-ASET.md](docs/IMPOR-ASET.md) bagian 5 dan 6.
+
 ### Survei evaluasi
 
 Menu **Survei** untuk siswa, Toolman, dan Kaprog (`/siswa/survei`, `/admin/survei`), hasilnya dibaca Admin di **Laporan > Masukan** (ringkasan, tabel, detail, ekspor CSV). Bawaan menyala hanya di `APP_ENV=demo`; `PIKAT_SURVEI=true` menyalakannya di tempat lain, `false` mematikannya. Saat mati tidak ada rute, menu, atau tombol survei. Pertanyaan ada di [app/Support/Survei/BankSurvei.php](app/Support/Survei/BankSurvei.php).
@@ -192,7 +205,7 @@ Tes butuh PostgreSQL dan build lokal (bukan image production). Tes selalu memaka
 | `app/Policies` | Otorisasi per peran |
 | `app/Filament/Admin`, `app/Filament/Student` | Layar petugas dan layar siswa |
 | `app/Models`, `app/Enums` | Data dan status |
-| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:impor-survei-tally`, `pikat:bersihkan-demo`, dan `pikat:demo-reset` |
+| `app/Console/Commands` | `pikat:setup`, `pikat:periksa-env`, `pikat:impor-siswa`, `pikat:impor-stok`, `pikat:izin-siswa`, `pikat:impor-survei-tally`, `pikat:bersihkan-demo`, dan `pikat:demo-reset` |
 | `database` | Migrasi, factory, dan seeder data contoh |
 | `docker`, `scripts`, `bin` | Konfigurasi container, cadangan, pemulihan, dan `bin/siapkan-env` |
 | `tests/Feature` | Tes Pest |

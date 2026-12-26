@@ -7,7 +7,7 @@
     <article class="pikat-pinjaman">
         <header>
             <div>
-                <h2>{{ $kasus->asset->catalogItem->name }}</h2>
+                <h2>{{ \App\Support\Ringkas::nama($kasus->asset->catalogItem) }}</h2>
                 <p class="pikat-nomor">{{ $kasus->asset->inventory_number }}</p>
             </div>
             <x-filament::badge :color="$kasus->status->getColor()" :icon="$kasus->status->getIcon()">{{ $kasus->status->getLabel() }}</x-filament::badge>
@@ -26,7 +26,30 @@
             <div><dt>Transaksi</dt><dd class="pikat-nomor">{{ $kasus->borrowingItem->borrowing->transaction_number }}</dd></div>
             <div><dt>Saat diserahkan</dt><dd>{{ $kasus->checkout_condition?->getLabel() ?? 'Tidak tercatat' }}</dd></div>
             <div><dt>Saat kembali</dt><dd>{{ $kasus->return_condition->getLabel() }}</dd></div>
+            @if ($kasus->borrowingItem->damagedParts())
+                <div><dt>Yang rusak</dt><dd>{{ $kasus->borrowingItem->damagedParts() }}</dd></div>
+            @endif
             <div><dt>Catatan Toolman</dt><dd>{{ $kasus->damage_notes }}</dd></div>
+            @if ($kasus->photos->isNotEmpty())
+                <div>
+                    <dt>Foto kerusakan</dt>
+                    <dd>
+                        <ul class="pikat-foto-kerusakan">
+                            @foreach ($kasus->photos as $foto)
+                                <li>
+                                    <a href="{{ $foto->url() }}" target="_blank" rel="noopener">
+                                        <img src="{{ $foto->url() }}" loading="lazy" alt="Foto kerusakan {{ $loop->iteration }} dari {{ $loop->count }}, buka ukuran penuh">
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </dd>
+                </div>
+            @endif
+            @if ($kasus->suspected_cause)
+                <div><dt>Dugaan penyebab</dt><dd>{{ $kasus->suspected_cause->getLabel() }}</dd></div>
+                <div><dt>Keterangan siswa</dt><dd>{{ $kasus->student_statement ?? 'Tidak ada' }}</dd></div>
+            @endif
             @if ($kasus->forward_note)
                 <div><dt>Catatan tambahan</dt><dd>{{ $kasus->forward_note }}</dd></div>
             @endif

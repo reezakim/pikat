@@ -7,6 +7,14 @@ return [
     // Nama, kelas, dan waktu kembali peminjam di katalog siswa. Foto, NIS, dan nama pengguna tidak pernah tampil.
     'show_borrower' => (bool) env('PIKAT_SHOW_BORROWER', true),
 
+    // Unit yang boleh dipegang satu siswa per kelompok barang, atau per jenis bila tanpa kelompok. Berlaku bila
+    // "Maksimal unit per siswa" di Katalog kosong. Kosong (PIKAT_MAKS_UNIT_PER_JENIS=) dianggap tidak diisi.
+    'maks_unit_per_jenis' => max(1, (int) (env('PIKAT_MAKS_UNIT_PER_JENIS') ?: 5)),
+
+    // Siswa yang kelengkapan pinjamannya belum kembali atau rusak belum bisa mengajukan lagi (BR-068). Kosong = menyala.
+    'tahan_kelengkapan' => in_array(env('PIKAT_TAHAN_KELENGKAPAN'), [null, ''], true)
+        || filter_var(env('PIKAT_TAHAN_KELENGKAPAN'), FILTER_VALIDATE_BOOL),
+
     // Polling Livewire (detik) untuk Pinjaman saya, Katalog, Meja Toolman, Ringkasan, dan Tindak lanjut.
     // Paling cepat 5 detik supaya jaringan sekolah tidak dibanjiri permintaan.
     'poll_detik' => max(5, (int) env('PIKAT_POLL_DETIK', 10)),

@@ -34,7 +34,7 @@ class FreshReset
     /** @var array<string, list<string>> */
     public const DELETED = [
         'Peminjaman, permintaan, dan turunannya' => [
-            'borrowings', 'borrowing_items', 'approvals', 'inspections', 'due_extensions', 'borrowing_sanctions', 'follow_ups', 'follow_up_messages',
+            'borrowings', 'borrowing_items', 'borrowing_components', 'approvals', 'inspections', 'due_extensions', 'borrowing_sanctions', 'follow_ups', 'follow_up_messages', 'follow_up_photos',
         ],
         'Stok' => ['stock_balances', 'stock_movements'],
         'Audit log' => ['audit_logs'],
@@ -177,7 +177,11 @@ class FreshReset
         $photos = $keepAssets ? collect() : DB::table('photos')->get(['disk', 'path'])
             ->map(fn (object $photo): array => ['disk' => $photo->disk, 'path' => $photo->path]);
 
-        return [...$avatars->all(), ...$photos->all()];
+        // Kasusnya selalu terhapus, juga dengan --simpan-aset.
+        $damage = DB::table('follow_up_photos')->pluck('path')
+            ->map(fn (string $path): array => ['disk' => FollowUps::PHOTO_DISK, 'path' => $path]);
+
+        return [...$avatars->all(), ...$photos->all(), ...$damage->all()];
     }
 
     /**

@@ -57,10 +57,11 @@ it('menampilkan jumlah tersedia yang benar dan membatasi keranjang', function ()
         $page->call('tambah', $this->unit->catalog_item_id);
     }
 
-    $page->assertSet('keranjang', [$this->unit->catalog_item_id => 1]);
+    // Batasnya 5, tetapi unit tersedia hanya 2.
+    $page->assertSet('keranjang', [$this->unit->catalog_item_id => 2]);
 
     $pc = Asset::firstWhere('inventory_number', 'DEMO-012');
-    $page->call('tambah', $pc->catalog_item_id)->assertSet('keranjang', [$this->unit->catalog_item_id => 1]);
+    $page->call('tambah', $pc->catalog_item_id)->assertSet('keranjang', [$this->unit->catalog_item_id => 2]);
 });
 
 it('menyimpan tenggat siswa sebagai UTC dari masukan WIB', function () {
@@ -80,7 +81,7 @@ it('menjalankan alur demo lengkap lewat layar', function () {
     $item = $borrowing->items()->first();
     Livewire::test(AntreanPersetujuan::class)
         ->assertSee('Menunggu persetujuan (1)')
-        ->callAction(TestAction::make('tinjau')->table($borrowing), ["unit_{$item->id}" => $this->unit->id])
+        ->callAction(TestAction::make('tinjau')->table($borrowing), ["unit_{$item->id}" => [$this->unit->id]])
         ->assertHasNoFormErrors();
     expect($borrowing->fresh()->status)->toBe(BorrowingStatus::Approved)
         ->and($this->unit->fresh()->operational_status)->toBe(OperationalStatus::Ready)
@@ -93,8 +94,8 @@ it('menjalankan alur demo lengkap lewat layar', function () {
     expect($this->unit->fresh()->operational_status)->toBe(OperationalStatus::PendingInspection);
 
     Livewire::test(AntreanPemeriksaan::class)
-        ->assertSee('Diterima, belum diperiksa')
-        ->callAction(TestAction::make('periksa')->table($item), ['result' => 'passed', 'condition' => 'good'])
+        ->assertSee(['Menunggu pemeriksaan (1)', $this->unit->inventory_number])
+        ->callAction(TestAction::make('periksa')->table($borrowing), ['result' => 'passed', 'condition' => 'good'])
         ->assertHasNoFormErrors();
     expect($this->unit->fresh()->operational_status)->toBe(OperationalStatus::Ready)
         ->and($borrowing->fresh()->status)->toBe(BorrowingStatus::Completed);
@@ -112,10 +113,10 @@ it('menampilkan unit tidak layak beserta alasannya dan menolak bila dipaksa', fu
 
     Livewire::test(AntreanPersetujuan::class)
         ->mountAction(TestAction::make('tinjau')->table($borrowing))
-        ->assertMountedActionModalSee(['TES-RUSAK', 'kondisinya rusak berat'])
-        ->fillForm(["unit_{$item->id}" => $damaged->id])
+        ->assertMountedActionModalSee(['Tidak bisa dipinjamkan (1)', 'Rusak berat (1)', 'TES-RUSAK'])
+        ->fillForm(["unit_{$item->id}" => [$damaged->id]])
         ->callMountedAction()
-        ->assertHasFormErrors(["unit_{$item->id}"]);
+        ->assertHasFormErrors(["unit_{$item->id}.0"]);
 
     expect($borrowing->fresh()->status)->toBe(BorrowingStatus::PendingApproval);
 });
@@ -156,7 +157,7 @@ it('membuka detail pengajuan dan menyetujui dari sana', function () {
 
     Livewire::test(ViewBorrowing::class, ['record' => $borrowing->id])
         ->assertSee($borrowing->transaction_number)
-        ->callAction('tinjau', ["unit_{$a->id}" => $this->unit->id, "unit_{$b->id}" => $second->id])
+        ->callAction('tinjau', ["unit_{$a->id}" => [$this->unit->id], "unit_{$b->id}" => [$second->id]])
         ->assertHasNoFormErrors()
         ->assertActionHidden('tinjau')
         ->assertActionVisible('serahkan');

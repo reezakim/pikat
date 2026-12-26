@@ -13,9 +13,11 @@ use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
 use App\Filament\Support\Jalankan;
 use App\Models\Asset;
+use App\Models\BorrowingComponent;
 use App\Models\CatalogItem;
 use App\Models\Photo;
 use App\Services\AssetRegistry;
+use App\Services\LoanComponents;
 use App\Services\PhotoManager;
 use App\Support\PohonLokasi;
 use BackedEnum;
@@ -28,6 +30,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Group as Kelompok;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -67,6 +70,27 @@ class AssetResource extends Resource
         return parent::getEloquentQuery()->with(['photo', 'catalogItem.coverPhoto', 'catalogItem.category', 'catalogItem.type', 'catalogItem.manufacturer', 'location', 'activeAllocations']);
     }
 
+    /**
+     * Kelengkapan yang dilaporkan rusak ditanyakan penggantinya saat asetnya dicatat layak lagi.
+     *
+     * @return array<int, Radio>
+     */
+    private static function pengganti(?Asset $record): array
+    {
+        return $record === null ? [] : app(LoanComponents::class)->awaitingReplacement($record)->map(fn (BorrowingComponent $satu): Radio => Radio::make("pengganti.{$satu->id}")
+            ->label("{$satu->component_name_snapshot} yang rusak, sudah ada penggantinya?")
+            ->options(['1' => 'Sudah ada', '0' => 'Belum ada'])
+            ->descriptions(['1' => 'Serahkan berikutnya mulai dari jumlah lengkap.', '0' => 'Serahkan berikutnya mulai dari jumlah yang masih baik.'])
+            ->markAsRequired()
+            ->rule('required', fn (Get $get): bool => self::layak($get('condition_status')))
+            ->validationMessages(['required' => "Pilih apakah pengganti {$satu->component_name_snapshot} sudah ada."]))->all();
+    }
+
+    private static function layak(mixed $kondisi): bool
+    {
+        return ($kondisi instanceof ConditionStatus ? $kondisi : ConditionStatus::tryFrom((string) $kondisi))?->isBorrowable() ?? false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         $locked = fn (?Asset $record): bool => (bool) $record?->hasActiveAllocation();
@@ -89,6 +113,8 @@ class AssetResource extends Resource
                 ->helperText('Kosongkan bila tidak diketahui. Jangan diisi dengan nomor inventaris.'),
             Select::make('condition_status')->label('Kondisi fisik')->required()->options(ConditionStatus::class)
                 ->default(ConditionStatus::Unknown)->disabled($locked),
+            Kelompok::make(fn (?Asset $record): array => self::pengganti($record))->hiddenOn('create')
+                ->visibleJs("['good', 'fair'].includes(\$get('condition_status'))"),
             Select::make('operational_status')->label('Status')->required()
                 ->options(fn (?Asset $record): array => collect(OperationalStatus::cases())
                     ->reject(fn (OperationalStatus $status) => $status->isWorkflowManaged() && $record?->operational_status !== $status)
@@ -113,18 +139,21 @@ class AssetResource extends Resource
         $pohon = new PohonLokasi;
 
         return $table
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
                     ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto())),
                 TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable(['inventory_number', 'serial_number'])->sortable()
                     ->extraAttributes(['class' => 'pikat-nomor']),
-                // Jenis lama yang belum bertipe tampil dengan namanya.
-                TextColumn::make('tipe')->label('Tipe')->wrap()
-                    ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name)
+                TextColumn::make('catalogItem.name')->label('Barang')->wrap()
+                    ->description(fn (Asset $record): ?string => $record->catalogItem->specification)
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('catalogItem', fn (Builder $item) => $item->matching($search))),
-                TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap(),
-                TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap(),
-                TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)
+                // Keempatnya sudah ada di kolom Barang. Jenis lama yang belum bertipe tampil dengan namanya.
+                TextColumn::make('tipe')->label('Tipe')->wrap()->toggleable(isToggledHiddenByDefault: true)
+                    ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name),
+                TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)->toggleable(isToggledHiddenByDefault: true)
                     ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
                 TextColumn::make('lokasi')->label('Lokasi')->wrap()->state(fn (Asset $record): string => $pohon->nama($record->location_id)),
                 TextColumn::make('penanda')->label('Penanda')->badge()->placeholder('-')
@@ -133,7 +162,8 @@ class AssetResource extends Resource
                     ->icon(fn (string $state): Heroicon => $state === Asset::MARK_VERIFY ? Heroicon::ExclamationTriangle : Heroicon::MapPin),
                 TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
                 TextColumn::make('condition_status')->label('Kondisi')->badge(),
-                TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()
+                // Mengulang Penanda, Status, dan Kondisi dalam satu kalimat.
+                TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
             ])
             ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')

@@ -9,16 +9,16 @@ use App\Filament\Admin\Resources\FollowUpResource;
 use App\Filament\Student\Pages\Katalog;
 use App\Filament\Student\Pages\Pesan;
 use App\Filament\Student\Pages\PinjamanSaya;
-use App\Models\CatalogItem;
+use App\Models\BorrowingItem;
 use App\Models\DemoRoom;
-use App\Services\CatalogStatus;
+use App\Services\LoanGroups;
 use App\Services\RuangDemo;
 use App\Services\TurRuang;
 use App\Support\Demo\RuangScope;
+use App\Support\KartuPinjam;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Tur satu cerita demo (config/pikat-demo.php, kunci "tur"). Gerbangnya panel Misi demo (MisiDemo::peran()) ditambah
@@ -161,15 +161,18 @@ class TurDemo
     /** Barang yang bisa dipinjam sekarang. Null bila habis: aset dipakai bersama semua ruang. */
     private static function contohBarang(): ?string
     {
-        $dipegang = array_keys(app(CatalogStatus::class)->heldBy(Filament::auth()->user()));
+        $kelompok = app(LoanGroups::class);
+        $dipegang = $kelompok->heldBy(Filament::auth()->user());
 
         // Pengajuan ruang lain yang belum disetujui ikut dikurangkan, supaya dua pengunjung tidak diarahkan ke unit yang sama.
-        return CatalogItem::query()->listed()->withAvailableCount()
-            ->withCount(['borrowingItems as menunggu_count' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)->where('item_status', BorrowingItemStatus::Requested)])
-            ->whereKeyNot($dipegang)->get()
-            ->reject(fn (CatalogItem $item): bool => $item->available_count <= $item->menunggu_count || $item->isAfterCutoff(now()))
-            ->sortByDesc(fn (CatalogItem $item): int => $item->available_count - $item->menunggu_count)
-            ->first()?->name;
+        $menunggu = BorrowingItem::query()->withoutGlobalScope(RuangScope::class)->where('item_status', BorrowingItemStatus::Requested)
+            ->selectRaw('catalog_item_id, count(*) AS jumlah')->groupBy('catalog_item_id')->toBase()->pluck('jumlah', 'catalog_item_id');
+        $sisa = fn (KartuPinjam $kartu): int => $kartu->tersedia() - (int) $menunggu->only($kartu->jenis->modelKeys())->sum();
+
+        return $kelompok->cards()
+            ->reject(fn (KartuPinjam $kartu): bool => isset($dipegang[$kartu->kunci]) || $sisa($kartu) < 1 || $kartu->lewatBatasJam(now()))
+            ->sortByDesc($sisa)
+            ->first()?->nama;
     }
 
     /**

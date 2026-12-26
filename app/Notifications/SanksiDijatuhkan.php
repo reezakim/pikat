@@ -20,7 +20,7 @@ class SanksiDijatuhkan extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return "Kamu terlambat mengembalikan {$this->sanksi->cause()}, jadi tidak bisa meminjam selama "
+        return "Kamu terlambat mengembalikan {$this->sanksi->studentCause()}, jadi tidak bisa meminjam selama "
             .SanctionService::HOURS.' jam, mulai saat kamu menekan Pinjam atau Minta.';
     }
 

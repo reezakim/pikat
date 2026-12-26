@@ -91,7 +91,7 @@ class PinjamanSaya extends Page
             // Selalu dibatasi ke pemilik akun (FR-01.6).
             'pinjaman' => Borrowing::query()
                 ->whereBelongsTo(auth()->user())
-                ->with(['items.catalogItem', 'items.asset.photo', 'items.asset.catalogItem.coverPhoto', 'items.followUp.messages', 'extensions'])
+                ->with(['items.catalogItem', 'items.asset.photo', 'items.asset.catalogItem.coverPhoto', 'items.followUp.messages', 'items.components', 'extensions'])
                 ->latest('id')
                 ->paginate(10),
         ];
