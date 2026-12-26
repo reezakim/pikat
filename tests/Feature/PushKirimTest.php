@@ -83,7 +83,7 @@ beforeEach(function () {
         $tumpukan->push(Middleware::history($this->terkirim));
         $this->app->instance(LayananPush::class, new LayananPush(new Client(['handler' => $tumpukan, 'http_errors' => false, 'allow_redirects' => false])));
     };
-    $this->kerjakan = fn () => $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'push', '--stop-when-empty' => true, '--tries' => 3, '--sleep' => 0])->run();
+    $this->kerjakan = fn () => $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'push', '--stop-when-empty' => true, '--memory' => 2048, '--tries' => 3, '--sleep' => 0])->run();
     $this->titip = fn (?User $user = null) => app(Pemberitahuan::class)->ke($user ?? $this->siswa, new SanksiDicabut(collect()));
     $this->ajukan = fn (): Borrowing => $this->flow->request($this->siswa, 'Praktik', now()->addDays(2), [$this->barang->id => 1]);
     $this->setujui = fn (Borrowing $pinjaman): Borrowing => $this->flow
