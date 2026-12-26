@@ -315,7 +315,7 @@ Keputusan awal proyek dicatat di bawah.
 
 **P32: status tanpa refresh dan notifikasi lonceng**
 
-2026-12-10 | Polling Livewire, bukan WebSocket. `PIKAT_POLL_DETIK` (bawaan 10, minimal 5) untuk Pinjaman saya, Katalog, semua antrean Meja Toolman, Ringkasan, dan Tindak lanjut. Lonceng memakai `PIKAT_POLL_LONCENG_DETIK` (bawaan 30, minimal 5) | Bunyi tugas. Lonceng tidak perlu secepat status; 30 detik memotong beban sekitar seperempat | tidak
+2026-12-10 | Polling Livewire, bukan WebSocket (**diganti P43, 2026-12-26: WebSocket dengan polling sebagai cadangan**; nilai pollingnya tetap). `PIKAT_POLL_DETIK` (bawaan 10, minimal 5) untuk Pinjaman saya, Katalog, semua antrean Meja Toolman, Ringkasan, dan Tindak lanjut. Lonceng memakai `PIKAT_POLL_LONCENG_DETIK` (bawaan 30, minimal 5) | Bunyi tugas. Lonceng tidak perlu secepat status; 30 detik memotong beban sekitar seperempat | tidak
 2026-12-10 | Tidak memakai `wire:poll.visible`. Di Livewire `.visible` berarti elemen ada di layar, bukan tab terlihat. Tab di latar sudah dibatasi Livewire sendiri (5% polling) | Elemen polling tersembunyi, jadi `.visible` akan menghentikan polling sepenuhnya | tidak
 2026-12-10 | Membuka modal Filament hanya merender ulang bagian modalnya, jadi atribut `wire:poll` halaman tetap ada. `public/js/pikat-polling.js` membatalkan aksi polling (Livewire `interceptAction`) selama ada `.fi-modal-open` atau kursor ada di kolom isian komponen itu. Di server, interval jadi null bila komponen dirender penuh selagi aksi terpasang | Isian Ajukan, Tinjau, Serahkan, dan Cari barang tidak boleh tertimpa. Diuji di browser: 0 request polling selama 25 detik modal terbuka, isian utuh | tidak
 2026-12-10 | Antrean Meja Toolman memasang polling di view widgetnya sendiri, bukan `->poll()` tabel | Tabel dengan tata letak kolom (Split) tidak merender elemen polling saat kosong, jadi antrean kosong tidak pernah melihat pengajuan pertama | tidak
@@ -528,3 +528,21 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Foto disimpan `FollowUps::open()` saat kasusnya dibuat, dan tidak ada fungsi menambah, mengganti, atau menghapusnya | Keputusan pemilik. Foto menyusul belum dibuat | ya
 2026-12-26 | Foto kerusakan ikut terhapus di `pikat:reset-bersih --simpan-aset` | Foto itu milik kasusnya, bukan asetnya | tidak
 2026-12-26 | Jumlah foto masuk audit log, alamat berkasnya tidak | Sama dengan foto profil | tidak
+
+**P43: notifikasi real time dengan Reverb**
+
+2026-12-26 | WebSocket dengan polling sebagai cadangan, menggantikan "Polling, bukan WebSocket" (P32). Laravel Reverb di container sendiri, saklar `PIKAT_REALTIME` bawaan mati, profil compose `realtime`. Nilai polling tidak berubah | Permintaan pemilik: antrean dan lonceng berubah dalam 2 detik. Polling tetap menangkap perubahan yang tidak mengirim notifikasi | tidak
+2026-12-26 | Browser menyambung langsung ke container `reverb`, tidak lewat Apache | Apache memakai prefork, jadi satu WebSocket menahan satu dari 150 proses | tidak
+2026-12-26 | Siaran kosong di kanal private per pengguna. Isinya diambil lewat permintaan Livewire biasa. Kanal hanya untuk pemiliknya, dan ditolak bila akunnya diarsipkan | Tidak ada nama siswa atau barang di jalur baru, dan izin tetap diperiksa di satu tempat | tidak
+2026-12-26 | Event sendiri (`AdaKabarBaru`), bukan turunan `DatabaseNotificationsSent` milik Filament. Nama dan kanalnya sama | Event Filament menyiarkan sebelum commit dan tetap menyiarkan walau transaksinya batal. Turunannya hanya bisa satu kanal, jadi lima Toolman berarti lima kali batas waktu | tidak
+2026-12-26 | Sinyal dikirim `SinyalRealtime` lewat `DB::afterCommit` dengan penangkap galat sendiri, bukan `ShouldRescue`. Setelah satu kegagalan, sinyal dilewati 30 detik dan hanya satu baris log ditulis, tanpa kunci | `ShouldRescue` menulis jejak galat penuh untuk tiap transaksi, dan setiap tombol akan menunggu Reverb | tidak
+2026-12-26 | Batas waktu 1 detik dipasang di `options.timeout`, bukan hanya `client_options` | Pustaka Pusher menimpa `client_options.timeout` dengan 30 detik. Terukur 30.001 ms menjadi 1.001 ms | tidak
+2026-12-26 | `dns_opt` timeout 1 detik di `app` dan `scheduler` | Nama container yang mati dicari ke DNS luar. Terukur sampai 4 detik tanpa batas ini | tidak
+2026-12-26 | Pendengar WebSocket bawaan lonceng Filament dimatikan, diganti `public/js/pikat-realtime.js` untuk lonceng dan halaman | Filament hanya memasang pendengarnya bila lonceng sudah berisi, jadi notifikasi pertama siswa baru tidak terdengar | tidak
+2026-12-26 | Penyegaran halaman memakai penahan milik `pikat-polling.js`. Yang tertunda dijalankan sekali setelah jendela ditutup atau kursor keluar dari isian. Sinyal dalam 300 ms digabung | Isian yang sedang diketik tidak boleh tertimpa | tidak
+2026-12-26 | Setelah koneksi putus lalu tersambung lagi, lonceng dan halaman disegarkan sekali | Sinyal selama putus tidak diulang oleh Reverb | tidak
+2026-12-26 | Halaman login tidak membuka koneksi. Echo dikunci ke transport `ws` dan `wss` | Tanpa itu pustaka Pusher mencoba server pusher.com saat WebSocket gagal | tidak
+2026-12-26 | Container `reverb` memakai `CACHE_STORE=array` | Reverb membaca cache tiap 5 detik dan berhenti bila databasenya hilang. Akibatnya `reverb:restart` tidak berlaku; pakai `docker compose restart reverb` | tidak
+2026-12-26 | Ekstensi `pcntl` ditambahkan ke image | `reverb:start` langsung gagal tanpa konstanta SIGINT dan SIGTERM | tidak
+2026-12-26 | `bin/siapkan-env realtime` dan `realtime-mati` hanya mengubah baris miliknya. Mode `demo` dan `production` membawa kunci Reverb lama, tetapi saklarnya kembali mati | Menyalakan fitur tidak boleh mengembalikan pengaturan lain ke template | tidak
+2026-12-26 | Ringkasan dan Pesan siswa tidak ikut disegarkan oleh sinyal | Di luar permintaan. Ringkasan tetap polling | ya: bila Kaprog perlu Ringkasan real time

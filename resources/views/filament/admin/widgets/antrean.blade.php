@@ -9,7 +9,7 @@
     @class(['fi-wi-table', 'is-kosong' => $kosong, 'is-penuh' => $this instanceof \App\Filament\Admin\Widgets\AntreanVerifikasi])
     :data-tour="\App\Filament\Support\TurDemo::nilai('antrean-'.\Illuminate\Support\Str::kebab(\Illuminate\Support\Str::after(class_basename($this), 'Antrean')))"
 >
-    <div hidden @if ($jedaPoll = \App\Filament\Support\Polling::bila($this)) wire:poll.{{ $jedaPoll }} @endif></div>
+    <div hidden data-pikat-segar @if ($jedaPoll = \App\Filament\Support\Polling::bila($this)) wire:poll.{{ $jedaPoll }} @endif></div>
 
     @if ($kosong)
         <span class="pikat-antre-kosong">{{ $sebutan }}<span class="fi-sr-only"> kosong</span></span>

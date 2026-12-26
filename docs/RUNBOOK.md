@@ -98,3 +98,66 @@ Khusus Admin, di menu Pengguna. Akun arsip tidak bisa masuk dan hilang dari daft
 - **Hapus** hanya muncul untuk akun tanpa riwayat. Hapus massal menampilkan alasan tiap akun yang ditahan.
 
 Migrasi 000012 mengubah semua akun nonaktif menjadi arsip dan menghapus kolom lamanya. Cadangkan sebelum migrasi.
+
+## Notifikasi real time
+
+Container `reverb` memberi tahu browser bahwa ada notifikasi baru. Bawaannya mati. Polling tetap berjalan, jadi mematikan atau kehilangan `reverb` tidak menghentikan pekerjaan apa pun.
+
+### Menyalakan
+
+```bash
+sh scripts/backup.sh
+bin/siapkan-env realtime
+docker compose up -d --build --wait
+```
+
+Skrip hanya mengubah baris miliknya di `.env`: `PIKAT_REALTIME`, `COMPOSE_PROFILES`, tiga kunci `REVERB_*` (acak, tidak ditampilkan), `PIKAT_REALTIME_PORT`, dan `REVERB_PORT_HOST`. `.env` lama disalin ke `.env.bak-TANGGAL`. `bin/siapkan-env demo` dan `production` menulis ulang `.env` dengan real time mati, tetapi membawa kuncinya, jadi jalankan `realtime` sekali lagi sesudahnya.
+
+Bila dua proyek PIKAT berjalan di satu server, ganti port di `REVERB_PORT_HOST` salah satunya. Tanpa HTTPS, `PIKAT_REALTIME_PORT` harus sama dengan port itu.
+
+### Aturan di Cloudflare
+
+Hanya untuk PIKAT yang dibuka lewat tunnel. Di tunnel yang sama, tambahkan satu **Public hostname** lagi:
+
+| Kolom | Isi |
+|---|---|
+| Hostname | Sama dengan domain PIKAT |
+| Path | `^/app/` |
+| Service | `HTTP` -> `reverb:8080` |
+
+- Letakkan **di atas** aturan umum yang menuju `app:80`. Cloudflare memakai aturan pertama yang cocok.
+- Tulis garis miring penutupnya. Tanpa itu, `/apps/` ikut terbuka. `/apps/` adalah API pengirim sinyal dan tidak boleh dibuka ke publik.
+- Browser memakai `wss://domain/app/...` di port 443, jadi tidak ada port baru yang dibuka.
+
+### Memeriksa
+
+```bash
+docker compose ps reverb
+docker compose exec reverb curl -fsS http://localhost:8080/up
+docker compose exec app sh -c 'grep -h "Sinyal real time gagal" storage/logs/laravel*.log | tail'
+```
+
+Baris kedua harus menjawab `{"health":"OK"}`. Lalu buka Meja Toolman di satu komputer dan ajukan pinjaman dari komputer lain: antreannya berubah tanpa dimuat ulang.
+
+| Gejala | Periksa |
+|---|---|
+| Container `app` berhenti dengan "PIKAT_REALTIME=true tetapi ... kosong" | Jalankan `bin/siapkan-env realtime` |
+| Halaman hanya berubah tiap 10 sampai 30 detik | `docker compose ps reverb`, port `REVERB_PORT_HOST`, atau aturan `^/app/` di Cloudflare |
+| Log browser "Origin not allowed" | Alamat yang dibuka berbeda dengan `APP_URL` |
+| Log "Sinyal real time gagal dikirim" | `reverb` mati atau menggantung. Dicatat paling sering sekali per 30 detik, dan sinyal dicoba lagi sesudahnya |
+
+Selama `reverb` bermasalah, satu tombol petugas bisa tertahan sekitar 1 sampai 2 detik, paling sering sekali per 30 detik. Setelah `reverb` menyala, browser tersambung sendiri dan menyegarkan halamannya sekali.
+
+### Mematikan
+
+```bash
+bin/siapkan-env realtime-mati
+docker compose --profile realtime rm -sf reverb
+docker compose up -d --force-recreate app scheduler
+```
+
+Tanpa baris kedua, container `reverb` yang sudah berjalan tetap menyala. Aturan di Cloudflare boleh dibiarkan atau dihapus.
+
+### Batas
+
+Satu container `reverb` menampung sekitar 1.000 koneksi bersamaan. Pemakaian memorinya sekitar 60 MB, dan hampir tidak bertambah dengan 100 koneksi.

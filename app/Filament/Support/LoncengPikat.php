@@ -36,6 +36,16 @@ class LoncengPikat extends DatabaseNotifications
         return filled($jeda) ? "{$jeda}.keep-alive" : null;
     }
 
+    /**
+     * Pendengar WebSocket bawaan Filament dimatikan. Ia hanya dipasang bila lonceng sudah berisi, jadi notifikasi pertama
+     * tidak pernah terdengar. public/js/pikat-realtime.js mendengar kanal yang sama untuk lonceng dan halaman (P43).
+     */
+    #[Unexposed]
+    public function getBroadcastChannel(): ?string
+    {
+        return null;
+    }
+
     public function render(): View
     {
         if ($this->getUser() !== null) {

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Realtime;
 use Illuminate\Console\Command;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Str;
@@ -21,7 +22,7 @@ class PeriksaEnv extends Command
 
     protected $signature = 'pikat:periksa-env';
 
-    protected $description = 'Periksa isi .env (APP_KEY, APP_URL, APP_DEBUG) sebelum aplikasi dijalankan';
+    protected $description = 'Periksa isi .env (APP_KEY, APP_URL, APP_DEBUG, kunci Reverb) sebelum aplikasi dijalankan';
 
     /** @var list<string> */
     private array $galat = [];
@@ -41,6 +42,7 @@ class PeriksaEnv extends Command
             $this->galat[] = "APP_DEBUG=true di APP_ENV={$env} menampilkan isi galat dan konfigurasi ke pengunjung. Isi: APP_DEBUG=false";
         }
 
+        $this->periksaRealtime();
         $this->periksaKunciGanda();
 
         foreach ($this->peringatan as $pesan) {
@@ -125,6 +127,31 @@ class PeriksaEnv extends Command
         }
 
         return $host;
+    }
+
+    /** PIKAT_REALTIME=true tanpa kunci membuat setiap sinyal gagal, jadi dihentikan di sini. */
+    private function periksaRealtime(): void
+    {
+        if (! Realtime::aktif()) {
+            return;
+        }
+
+        $kosong = array_keys(array_filter([
+            'REVERB_APP_ID' => config('broadcasting.connections.reverb.app_id'),
+            'REVERB_APP_KEY' => config('broadcasting.connections.reverb.key'),
+            'REVERB_APP_SECRET' => config('broadcasting.connections.reverb.secret'),
+        ], blank(...)));
+
+        if ($kosong !== []) {
+            $this->galat[] = 'PIKAT_REALTIME=true tetapi '.implode(', ', $kosong).' kosong. Jalankan bin/siapkan-env realtime, atau isi: PIKAT_REALTIME=false';
+        }
+
+        $berkas = $this->laravel->environmentFilePath();
+        $isi = is_file($berkas) && is_readable($berkas) ? (string) file_get_contents($berkas) : null;
+
+        if ($isi !== null && preg_match('/^\s*COMPOSE_PROFILES\s*=.*\brealtime\b/m', $isi) !== 1) {
+            $this->peringatan[] = 'PIKAT_REALTIME=true tetapi COMPOSE_PROFILES di .env tidak memuat realtime, jadi container reverb tidak ikut menyala. Jalankan bin/siapkan-env realtime';
+        }
     }
 
     private function placeholder(string $host): bool

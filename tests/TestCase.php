@@ -31,6 +31,18 @@ abstract class TestCase extends BaseTestCase
         $_ENV['PIKAT_PENGENALAN'] = $_SERVER['PIKAT_PENGENALAN'] = $pengenalan;
         putenv("PIKAT_PENGENALAN={$pengenalan}");
 
+        // Notifikasi real time (P43): rute dan pengaturannya dipasang saat boot. Mati di semua tes kecuali grup "realtime-aktif",
+        // dan kuncinya selalu karangan, supaya tes tidak pernah memakai kunci atau container reverb dari .env.
+        $realtime = [
+            'PIKAT_REALTIME' => in_array('realtime-aktif', $this->groups(), true) ? 'true' : 'false',
+            'REVERB_APP_ID' => 'id-tes', 'REVERB_APP_KEY' => 'kunci-publik-tes', 'REVERB_APP_SECRET' => 'rahasia-tes',
+            'PIKAT_REALTIME_HOST' => '', 'PIKAT_REALTIME_PORT' => '', 'PIKAT_REALTIME_SKEMA' => '',
+        ];
+        foreach ($realtime as $kunci => $nilai) {
+            $_ENV[$kunci] = $_SERVER[$kunci] = $nilai;
+            putenv("{$kunci}={$nilai}");
+        }
+
         $app = parent::createApplication();
 
         // Host tepercaya disimpan statis oleh PeriksaHost, jadi tes yang mengganti APP_ENV akan membocorkannya ke tes berikutnya.

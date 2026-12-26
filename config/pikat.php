@@ -22,6 +22,15 @@ return [
     // Polling lonceng notifikasi di kedua panel. Lebih jarang karena berjalan di setiap halaman.
     'poll_lonceng_detik' => max(5, (int) env('PIKAT_POLL_LONCENG_DETIK', 30)),
 
+    // Notifikasi real time lewat Reverb (P43). Polling di atas tetap jalan sebagai cadangan. host, port, dan skema adalah
+    // alamat WebSocket yang dipakai browser; kosong = mengikuti APP_URL.
+    'realtime' => [
+        'aktif' => filter_var(env('PIKAT_REALTIME'), FILTER_VALIDATE_BOOL),
+        'host' => env('PIKAT_REALTIME_HOST') ?: parse_url((string) env('APP_URL'), PHP_URL_HOST),
+        'skema' => $skema = strtolower((string) (env('PIKAT_REALTIME_SKEMA') ?: parse_url((string) env('APP_URL'), PHP_URL_SCHEME))),
+        'port' => (int) (env('PIKAT_REALTIME_PORT') ?: ($skema === 'https' ? 443 : 80)),
+    ],
+
     // Survei evaluasi internal (P33). Bawaan menyala hanya di APP_ENV=demo. PIKAT_SURVEI=true menyalakannya di
     // lingkungan lain (aman di production: hanya menyimpan masukan). Saat mati tidak ada rute, menu, atau tombol survei.
     'survei' => [

@@ -11,6 +11,7 @@ use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\CatatAktivitasRuang;
 use App\Http\Middleware\WajibGantiSandi;
 use App\Services\RuangDemo;
+use App\Support\Realtime;
 use Filament\Actions\View\ActionsRenderHook;
 use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
@@ -40,7 +41,7 @@ abstract class PikatPanelProvider extends PanelProvider
             ->login(Login::class)
             ->darkMode(false)
             ->globalSearch(false)
-            // Lonceng notifikasi (App\Notifications), diperbarui lewat polling, tanpa WebSocket.
+            // Lonceng notifikasi (App\Notifications), diperbarui lewat polling, dan lebih cepat lewat sinyal bila PIKAT_REALTIME menyala.
             // Lonceng Filament ditambah event untuk suara notifikasi.
             ->databaseNotifications(livewireComponent: LoncengPikat::class)
             ->databaseNotificationsPollingInterval(fn (): string => config('pikat.poll_lonceng_detik').'s')
@@ -74,6 +75,9 @@ abstract class PikatPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString(
                 '<script src="'.e(asset('js/pikat-polling.js')).'?v='.filemtime(public_path('js/pikat-polling.js')).'"></script>',
             ))
+            // Notifikasi real time (P43). Echo dan pendengarnya hanya untuk pengguna yang sudah login, jadi halaman masuk tidak menyambung.
+            ->broadcasting(fn (): bool => Realtime::aktif() && Filament::auth()->check())
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): View|string => Realtime::aktif() && Filament::auth()->check() ? view('filament.partials.realtime') : '')
             // Suara notifikasi: skrip Vite di semua halaman yang sudah login, saklarnya di menu pengguna.
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.partials.suara'))
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): string => Blade::render('@livewire(\\App\\Livewire\\SaklarSuara::class)'))

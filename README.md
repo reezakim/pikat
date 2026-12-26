@@ -31,11 +31,11 @@ Belum tersedia: barang pinjaman berbasis jumlah, paket, ekspor laporan, notifika
 
 ## Stack
 
-PHP 8.4, Laravel 13, Filament 5 (Livewire), PostgreSQL 17, dan Docker Compose. Tes memakai Pest.
+PHP 8.4, Laravel 13, Filament 5 (Livewire), PostgreSQL 17, Laravel Reverb (opsional, untuk real time), dan Docker Compose. Tes memakai Pest.
 
 ## Mode dan .env
 
-`.env` dibuat lewat satu pintu, `bin/siapkan-env`, dari [.env.example](.env.example) (demo) atau [.env.production.example](.env.production.example) (production). Container memeriksa `.env` saat menyala (`pikat:periksa-env`) dan berhenti dengan pesan di `docker compose logs app` bila `APP_KEY`, `APP_URL`, atau `APP_DEBUG` salah.
+`.env` dibuat lewat satu pintu, `bin/siapkan-env`, dari [.env.example](.env.example) (demo) atau [.env.production.example](.env.production.example) (production). Container memeriksa `.env` saat menyala (`pikat:periksa-env`) dan berhenti dengan pesan di `docker compose logs app` bila `APP_KEY`, `APP_URL`, `APP_DEBUG`, atau kunci real time salah.
 
 | Mode | `COMPOSE_FILE` | `APP_ENV` | Cloudflare Tunnel | Akun pertama |
 |---|---|---|---|---|
@@ -44,12 +44,13 @@ PHP 8.4, Laravel 13, Filament 5 (Livewire), PostgreSQL 17, dan Docker Compose. T
 | Production | `docker-compose.prod.yml:docker-compose.tunnel.yml` | `production` | wajib | `php artisan pikat:setup` atau pulihkan cadangan |
 | Production jaringan lokal (pengecualian) | `docker-compose.prod.yml` | `production` | tidak | sama dengan production |
 
-Setiap perubahan `.env` baru terpakai setelah `docker compose up -d --force-recreate app scheduler`. Ubah `.env` dengan penyunting biasa atau `bin/siapkan-env`, jangan dengan `sed -i`: `sed -i` membuat berkas baru, dan container yang sedang berjalan tetap membaca isi lama sampai dibuat ulang.
+Setiap perubahan `.env` baru terpakai setelah `docker compose up -d --force-recreate app scheduler` (tambahkan `reverb` bila real time menyala). Ubah `.env` dengan penyunting biasa atau `bin/siapkan-env`, jangan dengan `sed -i`: `sed -i` membuat berkas baru, dan container yang sedang berjalan tetap membaca isi lama sampai dibuat ulang.
 
 ## Status tanpa refresh dan notifikasi
 
 - Pinjaman saya, Katalog, antrean Meja Toolman, Ringkasan, dan Tindak lanjut memperbarui diri lewat polling Livewire setiap `PIKAT_POLL_DETIK` detik (bawaan 10). Polling ditahan selama ada jendela aksi terbuka atau kursor di kolom isian, dan hanya berjalan sesekali di tab latar.
 - Lonceng di kanan atas memuat notifikasi setiap `PIKAT_POLL_LONCENG_DETIK` detik (bawaan 30). Isinya: pengajuan baru dan permintaan tambah waktu (Toolman), pengajuan disetujui atau ditolak, permintaan diserahkan, tambah waktu diputuskan, sanksi dijatuhkan atau dicabut, dan pesan masuk (siswa), serta kerusakan yang diteruskan (Kaprog).
+- **Real time (opsional, bawaan mati).** Dengan `PIKAT_REALTIME=true`, container `reverb` mengirim sinyal kosong "ada yang baru" ke browser penerima, lalu lonceng, suara, antrean, Pinjaman saya, Katalog, dan Tindak lanjut disegarkan dalam waktu kurang dari 2 detik. Isinya tetap diambil lewat permintaan biasa yang memeriksa login. Polling di atas tidak berubah dan menjadi cadangan: bila `reverb` mati, tidak ada transaksi yang gagal, hanya kembali secepat polling. Nyalakan dengan `bin/siapkan-env realtime`, langkah lengkapnya di [RUNBOOK](docs/RUNBOOK.md#notifikasi-real-time).
 - Suara notifikasi "Piiiikat": suara penting untuk pengajuan baru dan permintaan tambah waktu (Toolman) serta kerusakan yang diteruskan (Kaprog), suara lembut untuk yang lain. Berbunyi hanya saat notifikasi belum dibaca bertambah, satu kali per gelombang, di satu tab saja. Saklar **Suara notifikasi** dan tombol **Coba suara** ada di menu pengguna (pojok kanan atas). Bawaan: nyala untuk Toolman, Kaprog, dan Admin, mati untuk siswa. Browser baru mengizinkan suara setelah halaman disentuh atau diklik sekali.
 - Mengganti suara: timpa `resources/sounds/pikat-penting.mp3` atau `pikat-lembut.mp3` (nama berkas tetap, sebaiknya di bawah 100 KB), lalu `docker compose up -d --build`. Vite dijalankan di dalam build Docker, jadi Node tidak perlu dipasang di server.
 - Service `scheduler` (`php artisan schedule:work`) menjalankan `pikat:periksa-terlambat` setiap menit dan memberi tahu Toolman sekali per transaksi yang lewat waktu kembali. Service ini ikut naik dengan `docker compose up -d`; cek dengan `docker compose logs scheduler`.
