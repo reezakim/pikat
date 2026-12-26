@@ -1,42 +1,53 @@
+{{--
+    Ringkasan satu transaksi di atas jendela aksi: siapa, kelompok dan jumlahnya, tujuan, dan waktu kembali.
+    Nomor unit ada di daftar di bawahnya, jadi tidak disebut di sini. Pilihan:
+    $barang = false: barangnya sudah menjadi isi jendela (Tinjau). $unit: jendela untuk satu unit saja (Periksa).
+--}}
 @php
     use App\Support\Waktu;
 
-    // Yang ditolak saat disetujui sebagian tidak ikut diserahkan, jadi hanya disebut sebagai selisih.
-    $items = $items->whereIn('id', $borrowing->grantedItems()->pluck('id'));
+    $barang ??= true;
+    $unit ??= null;
 @endphp
 
-<div class="pikat-orang">
-    <img class="pikat-foto" src="{{ filament()->getUserAvatarUrl($borrowing->user) }}" alt="Foto {{ $borrowing->user->name }}">
-    <div>
-        <strong>{{ $borrowing->user->name }}</strong>
-        <span class="pikat-baris pikat-bantu">{{ $borrowing->user->class_name ?? 'Kelas belum diisi' }}</span>
+<div class="pikat-ringkas">
+    <div class="pikat-ringkas-siapa">
+        <img class="pikat-foto" src="{{ filament()->getUserAvatarUrl($borrowing->user) }}" alt="Foto {{ $borrowing->user->name }}">
+        <div>
+            <strong>{{ $borrowing->user->name }}</strong>
+            <span class="pikat-baris pikat-bantu">{{ $borrowing->user->class_name ?? 'Kelas belum diisi' }} <span class="pikat-nomor">{{ $borrowing->transaction_number }}</span></span>
+        </div>
     </div>
+
+    <dl class="pikat-ringkasan">
+        @if ($unit)
+            <div>
+                <dt>Barang</dt>
+                <dd>{{ $unit->staffName() }} <span class="pikat-nomor">{{ $unit->asset?->inventory_number }}</span></dd>
+            </div>
+        @elseif ($borrowing->isRequest())
+            <div>
+                <dt>Barang</dt>
+                <dd>
+                    @foreach ($borrowing->items as $item)
+                        <span class="pikat-baris">{{ $item->studentName() }}, {{ $item->quantityDetail() }}</span>
+                    @endforeach
+                </dd>
+            </div>
+        @elseif ($barang)
+            <div>
+                <dt>Barang</dt>
+                <dd>
+                    {{ $borrowing->studentSummary() }}
+                    @if ($borrowing->cutoffLabel())
+                        <x-filament::badge color="warning" icon="heroicon-m-clock">{{ $borrowing->cutoffLabel() }}</x-filament::badge>
+                    @endif
+                </dd>
+            </div>
+        @endif
+        <div><dt>Tujuan</dt><dd>{{ $borrowing->purpose }}</dd></div>
+        @unless ($borrowing->isRequest())
+            <div><dt>{{ $borrowing->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt><dd>{{ Waktu::tampil($borrowing->dueAt()) }}</dd></div>
+        @endunless
+    </dl>
 </div>
-
-<dl class="pikat-ringkasan">
-    <div>
-        <dt>Barang</dt>
-        <dd>
-            {{-- Selama belum ada unit, satu baris per kelompok dengan jumlahnya. --}}
-            @foreach ($items->groupBy(fn ($item) => $item->asset_id === null ? $item->groupKey() : "unit:{$item->id}") as $sama)
-                @php($item = $sama->first())
-                <span class="pikat-baris">{{ $sama->count() > 1 ? $sama->count().' x ' : '' }}{{ $item->staffName() }}@if ($item->isRequest()), {{ $item->quantityDetail() }}@endif
-
-                    @if ($item->asset)
-                        <span class="pikat-nomor">{{ $item->asset->inventory_number }}</span>
-                    @endif
-                    @if ($item->cutoffLabel())
-                        <x-filament::badge color="warning" icon="heroicon-m-clock">{{ $item->cutoffLabel() }}</x-filament::badge>
-                    @endif
-                </span>
-            @endforeach
-        </dd>
-    </div>
-    @if ($borrowing->shortages() !== [])
-        <div><dt>Jumlah</dt><dd>{{ implode('; ', $borrowing->shortages()) }}</dd></div>
-    @endif
-    <div><dt>Tujuan</dt><dd>{{ $borrowing->purpose }}</dd></div>
-    @unless ($borrowing->isRequest())
-        <div><dt>{{ $borrowing->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt><dd>{{ Waktu::tampil($borrowing->dueAt()) }}</dd></div>
-    @endunless
-</dl>

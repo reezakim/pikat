@@ -405,7 +405,7 @@ class BorrowingWorkflow
             $before = $borrowing->status;
             $item = BorrowingItem::query()->lockForUpdate()->findOrFail($item->id);
 
-            if (! in_array($item->item_status, [BorrowingItemStatus::ReturnReceived, BorrowingItemStatus::InspectionPending], true)) {
+            if (! in_array($item->item_status, BorrowingItemStatus::awaitingInspection(), true)) {
                 throw new WorkflowException('Unit ini tidak sedang menunggu pemeriksaan.');
             }
 

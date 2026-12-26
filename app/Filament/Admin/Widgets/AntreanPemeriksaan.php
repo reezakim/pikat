@@ -4,41 +4,50 @@ namespace App\Filament\Admin\Widgets;
 
 use App\Enums\BorrowingItemStatus;
 use App\Filament\Admin\Actions\BorrowingActions;
+use App\Models\Borrowing;
 use App\Models\BorrowingItem;
+use App\Support\Ringkas;
 use App\Support\Waktu;
-use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
-/** Satu baris per unit, karena pemeriksaan dilakukan per unit. */
+/** Satu baris per transaksi. Angka di judulnya jumlah unit, karena tiap unit diperiksa. */
 class AntreanPemeriksaan extends Antrean
 {
     public function table(Table $table): Table
     {
-        $query = BorrowingItem::query()
-            ->whereIn('item_status', [BorrowingItemStatus::ReturnReceived, BorrowingItemStatus::InspectionPending])
-            ->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))
-            ->with(['borrowing.user', 'borrowing.items.catalogItem', 'borrowing.items.asset', 'catalogItem', 'asset', 'returnInspection'])
-            ->oldest('updated_at');
+        $menunggu = fn ($items) => $items->whereIn('item_status', BorrowingItemStatus::awaitingInspection());
 
-        return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.')
-            ->columns($this->kolom(
-                ImageColumn::make('foto')->state(fn (BorrowingItem $record): string => filament()->getUserAvatarUrl($record->borrowing->user)),
-                TextColumn::make('borrowing.user.name'),
-                TextColumn::make('borrowing.user.class_name')->placeholder('Kelas belum diisi'),
-                [
-                    TextColumn::make('catalogItem.name')->wrap(),
-                    TextColumn::make('asset.inventory_number')->extraAttributes(['class' => 'pikat-nomor'])->color('gray'),
-                ],
-                TextColumn::make('diterima')
-                    ->state(fn (BorrowingItem $record): string => __('peminjaman.baris_diterima', [
-                        'diterima' => Waktu::tampil($record->returnInspection?->received_at),
-                        'waktu' => Waktu::tampil($record->borrowing->dueAt()),
-                    ]))
-                    ->color('gray')
-                    ->wrap(),
-                TextColumn::make('item_status'),
-            ))
-            ->recordActions([BorrowingActions::inspect(), BorrowingActions::inspectMany()]);
+        $query = Borrowing::query()
+            ->whereHas('items', $menunggu)
+            ->search($this->cari)
+            ->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection'])
+            ->withMin(['items as menunggu_sejak' => $menunggu], 'updated_at')
+            ->oldest('menunggu_sejak')->orderBy('id');
+        $unit = $menunggu(BorrowingItem::query())->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))->count();
+
+        return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.', $unit)
+            ->recordActions([BorrowingActions::inspectMany(), BorrowingActions::inspect()]);
+    }
+
+    /** @param  Borrowing  $record */
+    protected function baris(Model $record): array
+    {
+        $nama = $record->itemNames();
+        $menunggu = $record->items->whereIn('item_status', BorrowingItemStatus::awaitingInspection());
+
+        return [
+            ...$this->siswa($record->user),
+            'nomor' => $record->transaction_number,
+            'barang' => $menunggu->groupBy(fn (BorrowingItem $item): string => $nama[$item->id])
+                ->map(fn (Collection $sama, string $satu): array => [
+                    'jumlah' => "{$sama->count()}x", 'nama' => $satu, 'nomor' => Ringkas::nomor($sama->pluck('asset.inventory_number')),
+                ])->values()->all(),
+            'waktu' => __('peminjaman.baris_diterima', [
+                'diterima' => Waktu::tampil($menunggu->min('returnInspection.received_at')),
+                'waktu' => Waktu::tampil($record->dueAt()),
+            ]),
+        ];
     }
 }

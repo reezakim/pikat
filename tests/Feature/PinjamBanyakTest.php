@@ -1,8 +1,3 @@
-
-                                                         
-  The configuration file [/dev/null] is not valid JSON.  
-                                                         
-
 <?php
 
 use App\Enums\BorrowingItemStatus;
@@ -146,8 +141,8 @@ it('menyetujui unit dari dua jenis di kelompok yang sama, dan jenisnya mengikuti
     ($this->setujui)($pinjaman, [$this->dlink->assets()->first(), ...$this->tplink->assets()->get()]);
 
     expect($pinjaman->items()->pluck('catalog_item_id')->countBy()->all())->toBe([$this->dlink->id => 1, $this->tplink->id => 2])
-        ->and($pinjaman->fresh('items.catalogItem')->studentSummary())->toBe('3 x Switch')
-        ->and($pinjaman->fresh('items.catalogItem')->itemSummary())->toBe('Switch - DGS-1100 - D-Link, 2 x Switch - TL-SF1008D - TP-Link');
+        ->and($pinjaman->fresh('items.catalogItem')->studentSummary())->toBe('3x Switch')
+        ->and($pinjaman->fresh('items.catalogItem')->itemSummary())->toBe('Switch - DGS-1100 - D-Link, 2x Switch - TL-SF1008D - TP-Link');
 });
 
 it('menolak unit dari kelompok lain dan dari jenis tertutup di kelompok yang sama', function () {
@@ -175,8 +170,8 @@ it('menyimpan nama kelompok saat diajukan, jadi riwayat tidak ikut berubah', fun
     $pinjaman = ($this->ajukan)($this->dlink, 2);
     CatalogItem::query()->update(['kelompok_siswa' => null]);
 
-    expect($pinjaman->fresh('items.catalogItem')->studentSummary())->toBe('2 x Switch');
-    ($this->siswa)(PinjamanSaya::class)->assertSee('2 x Switch');
+    expect($pinjaman->fresh('items.catalogItem')->studentSummary())->toBe('2x Switch');
+    ($this->siswa)(PinjamanSaya::class)->assertSee('2x Switch');
 });
 
 it('memakai batas jam paling awal di kelompok', function () {
@@ -305,7 +300,7 @@ it('membaca isi keranjang lama dan menggabungkan dua jenis sekelompok', function
 
     ($this->siswa)()->assertSee('Keranjang: 2 unit')
         ->callAction('ajukan', ($this->besok)())->assertHasNoFormErrors();
-    expect(Borrowing::with('items.catalogItem')->sole()->studentSummary())->toBe('2 x Switch');
+    expect(Borrowing::with('items.catalogItem')->sole()->studentSummary())->toBe('2x Switch');
 });
 
 it('menolak jumlah yang dimanipulasi di layanan', function (int $jumlah, string $pesan) {
@@ -315,18 +310,18 @@ it('menolak jumlah yang dimanipulasi di layanan', function (int $jumlah, string 
 
 it('menyebut diminta dan disetujui di pinjaman, lini masa, dan notifikasi', function () {
     $pinjaman = ($this->ajukan)($this->dlink, 5);
-    expect($this->toolman->notifications()->where('type', PengajuanBaru::class)->sole()->data['body'])->toContain('5 x Switch');
+    expect($this->toolman->notifications()->where('type', PengajuanBaru::class)->sole()->data['body'])->toContain('5x Switch');
 
     ($this->setujui)($pinjaman, $this->tplink->assets()->get());
     $pinjaman->refresh();
 
-    expect($this->student->notifications()->where('type', PengajuanDisetujui::class)->sole()->data['body'])->toContain('2 x Switch (diminta 5, disetujui 2)')
+    expect($this->student->notifications()->where('type', PengajuanDisetujui::class)->sole()->data['body'])->toContain('2x Switch (diminta 5, disetujui 2)')
         ->and(LiniMasa::untuk($pinjaman)[1]['label'])->toBe('Disetujui 2 dari 5 unit')
         ->and($pinjaman->shortages())->toBe(['Switch: diminta 5, disetujui 2']);
-    ($this->siswa)(PinjamanSaya::class)->assertSee('2 x Switch (diminta 5, disetujui 2)')->assertSee('Disetujui 2 dari 5 unit')
+    ($this->siswa)(PinjamanSaya::class)->assertSee('2x Switch (diminta 5, disetujui 2)')->assertSee('Disetujui 2 dari 5 unit')
         ->assertDontSee('TL-SF1008D');
-    ($this->petugas)(AntreanSiapDiambil::class)->assertSee('2 x Switch - TL-SF1008D - TP-Link (diminta 5, disetujui 2)')
-        ->mountAction(TestAction::make('serahkan')->table($pinjaman))->assertMountedActionModalSee('Switch: diminta 5, disetujui 2')
+    ($this->petugas)(AntreanSiapDiambil::class)->assertSeeInOrder(['2x Switch - TL-SF1008D - TP-Link', 'diminta 5, disetujui 2'])
+        ->mountAction(TestAction::make('serahkan')->table($pinjaman))->assertMountedActionModalSee('2x Switch (diminta 5, disetujui 2)')
         ->callMountedAction();
     expect($pinjaman->fresh()->status)->toBe(BorrowingStatus::Active);
 });
@@ -337,26 +332,26 @@ it('menampilkan satu daftar centang per kelompok dengan merek, nomor, dan alasan
     $rusak = Asset::factory()->create(['inventory_number' => 'TES-RUSAK', 'catalog_item_id' => $this->tplink->id, 'condition_status' => 'damaged']);
     $pinjaman = $this->flow->request($this->student, 'x', now()->addDay(), [$this->dlink->id => 3, $this->laptop->id => 1]);
     $isian = 'unit_'.$pinjaman->items()->where('kelompok_snapshot', 'Switch')->min('id');
-    $isianLaptop = 'unit_'.$pinjaman->items()->whereNull('kelompok_snapshot')->value('id');
+    $laptop = $pinjaman->items()->whereNull('kelompok_snapshot')->value('id');
     $unit = Asset::query()->allocatable()->whereIn('catalog_item_id', [$this->dlink->id, $this->tplink->id])->orderByDesc('id')->pluck('id');
 
     $layar = ($this->petugas)(AntreanPersetujuan::class)->mountAction(TestAction::make('tinjau')->table($pinjaman))
-        ->assertMountedActionModalSee(['3 x Switch', 'Switch: pilih sampai 3 unit', 'Laptop Acer: pilih 1 unit', 'TES-RUSAK', 'rusak berat', 'Switch - TL-SF1008D - TP-Link']);
+        ->assertMountedActionModalSee(['dari 3 yang diminta', 'dari 1 yang diminta', 'Bisa dipinjamkan (5)', 'Tidak bisa dipinjamkan (1)', 'Rusak berat (1)', 'TES-RUSAK', 'Switch - TL-SF1008D - TP-Link']);
 
     $layar->fillForm([$isian => $unit->take(4)->all()])->callMountedAction()->assertHasFormErrors([$isian])
         ->fillForm([$isian => [$rusak->id]])->callMountedAction()->assertHasFormErrors(["{$isian}.0"]);
     expect($pinjaman->fresh()->status)->toBe(BorrowingStatus::PendingApproval);
 
-    // Laptop tidak dicentang: tidak diberikan.
-    $layar->fillForm([$isian => $unit->take(2)->all(), $isianLaptop => []])->callMountedAction()->assertHasNoFormErrors();
+    $layar->fillForm([$isian => $unit->take(2)->all(), "tanpa_{$laptop}" => true])->callMountedAction()->assertHasNoFormErrors();
     expect($pinjaman->fresh('items.catalogItem')->itemSummary())->toContain('(diminta 3, disetujui 2)')->toContain('Laptop Acer (diminta 1, disetujui 0)')
         ->and($pinjaman->items()->where('item_status', 'approved')->pluck('asset_id')->sort()->values()->all())->toBe($unit->take(2)->sort()->values()->all());
 });
 
-it('meminta memakai Tolak bila tidak ada unit yang dipilih', function () {
+it('meminta memakai Tolak bila semua kelompok tidak diberikan', function () {
     $pinjaman = ($this->ajukan)($this->laptop, 2);
 
-    ($this->petugas)(AntreanPersetujuan::class)->callAction(TestAction::make('tinjau')->table($pinjaman), [])->assertNotified('Belum bisa diproses');
+    ($this->petugas)(AntreanPersetujuan::class)
+        ->callAction(TestAction::make('tinjau')->table($pinjaman), ['tanpa_'.$pinjaman->items()->min('id') => true])->assertNotified('Belum bisa diproses');
     expect($pinjaman->fresh()->status)->toBe(BorrowingStatus::PendingApproval)->and($pinjaman->items()->where('item_status', 'rejected')->count())->toBe(0);
 });
 
@@ -370,8 +365,8 @@ it('memeriksa sekaligus hanya unit yang layak dari satu transaksi', function () 
     $this->flow->receive($lain, $this->toolman, $lain->items()->pluck('id')->all());
 
     ($this->petugas)(AntreanPemeriksaan::class)
-        ->assertActionHidden(TestAction::make('periksaSekaligus')->table($lain->items()->sole()))
-        ->callAction(TestAction::make('periksaSekaligus')->table(BorrowingItem::find($id[0])), ['items' => [$id[0], $id[1]], 'condition' => 'fair'])
+        ->assertActionHidden(TestAction::make('periksaSekaligus')->table($lain))
+        ->callAction(TestAction::make('periksaSekaligus')->table($pinjaman), ['items' => [$id[0], $id[1]], 'condition' => 'fair'])
         ->assertHasNoFormErrors();
     expect(BorrowingItem::whereKey($id)->orderBy('id')->pluck('item_status')->map->value->all())->toBe(['completed', 'completed', 'return_received'])
         ->and($pinjaman->fresh()->status)->toBe(BorrowingStatus::ReturnReceived)

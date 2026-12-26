@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\InspectionType;
 use App\Enums\TrackingMode;
+use App\Support\Ringkas;
 use App\Support\Satuan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -112,16 +113,16 @@ class BorrowingItem extends Model
         return $this->after_cutoff ? 'Setelah '.($time ?? 'batas jam') : null;
     }
 
-    /** Nama untuk siswa: kelompok saat diajukan, atau nama jenisnya bila tanpa kelompok. */
+    /** Nama untuk siswa: kelompok saat diajukan, atau nama pendek jenisnya bila tanpa kelompok. */
     public function studentName(): string
     {
-        return $this->kelompok_snapshot ?? $this->catalogItem->name;
+        return $this->kelompok_snapshot ?? Ringkas::nama($this->catalogItem);
     }
 
     /** Nama untuk petugas. Jenis yang tercatat baru pasti setelah unitnya dipilih. */
     public function staffName(): string
     {
-        return $this->asset_id === null ? $this->studentName() : $this->catalogItem->name;
+        return $this->asset_id === null ? $this->studentName() : Ringkas::nama($this->catalogItem);
     }
 
     /** Baris dengan kunci yang sama diajukan dari satu kartu. */

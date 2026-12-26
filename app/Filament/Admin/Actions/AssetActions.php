@@ -6,6 +6,7 @@ use App\Enums\ConditionStatus;
 use App\Filament\Support\Jalankan;
 use App\Models\Asset;
 use App\Services\AssetRegistry;
+use App\Support\Ringkas;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
@@ -24,7 +25,7 @@ class AssetActions
             ->icon(Heroicon::OutlinedClipboardDocumentCheck)
             ->visible(fn (?Asset $record): bool => (bool) $record?->needs_verification && Gate::allows('update', $record))
             ->modalHeading(fn (Asset $record): string => "Verifikasi {$record->inventory_number}")
-            ->modalDescription(fn (Asset $record): string => "{$record->catalogItem->name}. Kondisi tercatat: {$record->condition_status->getLabel()}. "
+            ->modalDescription(fn (Asset $record): string => Ringkas::lengkap($record->catalogItem).". Kondisi tercatat: {$record->condition_status->getLabel()}. "
                 .'Pilih kondisi sesuai pemeriksaan fisik.')
             ->modalWidth(Width::Large)
             ->schema([

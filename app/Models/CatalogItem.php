@@ -23,6 +23,11 @@ class CatalogItem extends Model
 
     public const MAX_PER_REQUEST = 30000;
 
+    /** Pengisi nama turunan bila datanya kosong. */
+    public const TANPA_MODEL = 'Tanpa model';
+
+    public const TANPA_PABRIKAN = 'Tanpa pabrikan';
+
     protected $fillable = [
         'category_id', 'type_id', 'manufacturer_id', 'model', 'name', 'specification', 'tracking_mode', 'unit',
         'is_borrowable', 'is_consumable', 'is_returnable', 'is_active', 'borrow_cutoff_time',
@@ -56,8 +61,8 @@ class CatalogItem extends Model
     {
         return implode(' - ', [
             $type,
-            filled($model) ? $model : 'Tanpa model',
-            filled($manufacturer) ? $manufacturer : 'Tanpa pabrikan',
+            filled($model) ? $model : self::TANPA_MODEL,
+            filled($manufacturer) ? $manufacturer : self::TANPA_PABRIKAN,
         ]);
     }
 

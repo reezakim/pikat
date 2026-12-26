@@ -186,7 +186,7 @@ return [
                 ],
                 [
                     'id' => 'periksa-isi', 'halaman' => 'meja', 'sasaran' => 'jendela-periksa', 'jendela' => true, 'judul' => 'Selesai periksa',
-                    'teks' => 'Di [Hasil pemeriksaan], pilih [Rusak, perlu tindak lanjut]. Isi [Catatan kerusakan], lalu tekan [Selesai periksa].',
+                    'teks' => 'Bila unitnya lebih dari satu, pilih dulu unitnya. Di [Hasil pemeriksaan], pilih [Rusak, perlu tindak lanjut]. Isi [Catatan kerusakan], lalu tekan [Selesai periksa].',
                     'maju' => ['fakta' => 'diperiksa'], 'syarat' => ['muncul' => 'jendela-periksa'], 'kembali' => 'periksa', 'misi' => 5,
                 ],
                 [

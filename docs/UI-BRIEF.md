@@ -21,14 +21,18 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
   - **Menunggu persetujuan** → tombol "Tinjau"
   - **Siap diambil** → tombol "Serahkan"
   - **Sedang dipinjam** (urut tenggat terdekat, tampilkan tenggat) → tombol "Terima kembali"
-  - **Menunggu pemeriksaan** → tombol "Periksa"
-- Setiap baris: nama siswa + kelas, barang, tenggat, label status.
+  - **Menunggu pemeriksaan** → tombol "Periksa". Satu baris per transaksi; bila unitnya lebih dari satu, tombol utamanya "Periksa sekaligus" dan "Periksa" memilih satu unit, misalnya yang rusak. Angka di judul tetap jumlah unit.
+- Satu tampilan baris untuk semua antrean, tata letaknya mengikuti lebar kotak antrean: foto, nama siswa, kelas, dan nomor transaksi; lalu satu baris per barang ("3x Switch DGS-1100-08 D-Link", nomor unit diringkas), paling banyak 3 lalu "+2 barang lain"; lalu waktu kembali. Tombolnya selalu utuh.
+- Statusnya adalah judul antreannya, jadi tidak diulang di tiap baris. Yang terlambat merah, dengan ikon dan kata "Terlambat".
 
 ### 2. Layar serah-terima / periksa
 - Ringkasan di atas: siapa, apa, kapan tenggat.
-- Pilih unit (hanya yang layak, unit tidak layak tampil abu-abu dengan alasannya: "Rusak berat", "Terpasang tetap").
-- Satu daftar centang per kelompok, "pilih sampai N unit". Boleh memilih kurang dari yang diminta.
-- Satu tombol besar di bawah. Hasil tampil sebagai pesan berhasil yang jelas.
+- Ringkasan hanya menyebut kelompok dan jumlah. Nomor unitnya cukup sekali, di daftar di bawahnya.
+- Tinjau: satu bagian lipat per kelompok, "Dipilih 3 dari 5 yang diminta". Hanya yang pertama terbuka. Yang belum dipilih berlencana kuning "Belum dipilih".
+- Isinya "Bisa dipinjamkan (N)" berupa daftar centang, dan "Tidak bisa dipinjamkan (N)" yang tertutup dan dikelompokkan menurut alasannya: "Rusak berat", "Terpasang tetap".
+- Boleh memilih kurang dari yang diminta. Kelompok tanpa pilihan ditolak, kecuali "Tidak diberikan" dicentang.
+- Unit tidak pernah tercentang sendiri saat jendela dibuka. "Pilihkan N unit" mencentangnya atas permintaan Toolman.
+- Tombol utama menempel di bawah, terlihat tanpa menggulir. Hasil tampil sebagai pesan berhasil yang jelas.
 
 ### 3. Katalog siswa
 - Pencarian + filter kategori.
@@ -38,6 +42,12 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 
 ### Kaprog (hanya-baca)
 Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak lanjut. Tanpa tombol aksi.
+
+## Nama dan nomor ringkas
+
+- Nama jenis: "Switch DGS-1100-08 D-Link". Bagian "Tanpa model" dan "Tanpa pabrikan" tidak ditulis. Dua jenis yang namanya kembar di satu daftar diberi spesifikasinya.
+- Nomor unit: "PIKAT-PERA-063–065, 070". Nomor yang bentuknya tidak dikenali ditulis utuh.
+- Berlaku di semua layar kecuali menu Katalog dan Aset. Sumbernya satu: `App\Support\Ringkas`.
 
 ## Peta label (wajib dipakai)
 

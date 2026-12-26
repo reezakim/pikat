@@ -3,16 +3,16 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Filament\Admin\Actions\BorrowingActions;
-use Filament\Support\Enums\FontWeight;
-use Filament\Support\Enums\IconPosition;
+use App\Models\Borrowing;
+use App\Models\CatalogItem;
+use App\Models\User;
+use App\Support\Ringkas;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Columns\Layout\Split;
-use Filament\Tables\Columns\Layout\Stack;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\Layout\View;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Reactive;
 
@@ -24,6 +24,11 @@ abstract class Antrean extends TableWidget
 
     /** Memuat elemen polling di luar tabel (lihat view-nya). */
     protected string $view = 'filament.admin.widgets.antrean';
+
+    private const PER_HALAMAN = 10;
+
+    /** @var array<int, string>|null */
+    private ?array $namaJenis = null;
 
     #[Reactive]
     public ?string $cari = '';
@@ -37,39 +42,71 @@ abstract class Antrean extends TableWidget
     public function muatUlang(): void
     {
         $this->flushCachedTableRecords();
+        $this->namaJenis = null;
     }
 
-    protected function siapkan(Table $table, Builder $query, string $judul, string $kosong, string $saran): Table
+    /** $hitungan: angka di judul bila bukan jumlah baris. */
+    protected function siapkan(Table $table, Builder $query, string $judul, string $kosong, string $saran, ?int $hitungan = null): Table
     {
         $jumlah = (clone $query)->count();
         $mencari = filled($this->cari);
 
         return $table
             ->query($query)
-            ->heading("{$judul} ({$jumlah})")
-            ->paginated([10])
-            ->defaultPaginationPageOption(10)
+            ->heading("{$judul} (".($hitungan ?? $jumlah).')')
+            // Satu halaman tidak perlu bilah halaman di kakinya.
+            ->paginated($jumlah > self::PER_HALAMAN ? [self::PER_HALAMAN] : false)
+            ->defaultPaginationPageOption(self::PER_HALAMAN)
+            ->columns([
+                View::make('filament.admin.widgets.baris-antrean')->viewData(['isi' => fn (Model $record): array => $this->baris($record)]),
+            ])
             ->emptyStateIcon($mencari ? Heroicon::OutlinedMagnifyingGlass : Heroicon::OutlinedCheckCircle)
             ->emptyStateHeading($mencari ? 'Tidak ada yang cocok' : $kosong)
             ->emptyStateDescription($mencari ? 'Coba nama siswa, nomor inventaris, atau nama barang lain.' : $saran);
     }
 
     /**
-     * @param  array<int, TextColumn>  $barang
-     * @return array<int, Split>
+     * Isi satu baris antrean, digambar oleh baris-antrean.blade.php.
+     *
+     * @return array{
+     *     foto: string, kotak?: bool, judul: string, bawah?: ?string, nomor?: ?string,
+     *     barang?: list<array{jumlah?: ?string, nama: string, nomor?: string, kurang?: ?string}>,
+     *     catatan?: ?string, lencana?: list<array{teks: string, warna: string|array<mixed>|null, ikon?: mixed}>,
+     *     waktu?: ?string, terlambat?: bool,
+     * }
      */
-    protected function kolom(ImageColumn $foto, TextColumn $nama, TextColumn $kelas, array $barang, TextColumn $tenggat, TextColumn $status): array
+    abstract protected function baris(Model $record): array;
+
+    /** @return array{foto: string, judul: string, bawah: string} */
+    protected function siswa(User $siswa): array
     {
         return [
-            Split::make([
-                $foto->circular()->imageSize(48)->grow(false),
-                Stack::make([$nama->weight(FontWeight::SemiBold), $kelas->color('gray')])->space(1),
-                Stack::make($barang)->space(1),
-                Stack::make([
-                    $tenggat->icon(Heroicon::OutlinedClock)->iconPosition(IconPosition::Before),
-                    $status->badge(),
-                ])->space(2),
-            ])->from('2xl'),
+            'foto' => filament()->getUserAvatarUrl($siswa),
+            'judul' => $siswa->name,
+            'bawah' => $siswa->class_name ?? 'Kelas belum diisi',
         ];
+    }
+
+    /**
+     * Barang satu transaksi, satu baris per jenis dengan nomor unit yang diringkas.
+     *
+     * @return list<array{jumlah: string, nama: string, nomor: string, kurang: ?string}>
+     */
+    protected function barang(Borrowing $pinjaman): array
+    {
+        return array_map(fn (array $baris): array => [
+            'jumlah' => $baris['jumlah'],
+            'nama' => $baris['nama'],
+            'nomor' => Ringkas::nomor($baris['items']->pluck('asset.inventory_number')),
+            'kurang' => $baris['kurang'],
+        ], $pinjaman->itemLines());
+    }
+
+    /** Nama pendek jenis. Yang namanya kembar di halaman ini diberi spesifikasinya. $jalur: letak jenisnya di record antrean. */
+    protected function namaJenis(CatalogItem $item, string $jalur = 'catalogItem'): string
+    {
+        $this->namaJenis ??= Ringkas::daftarNama($this->getTableRecords()->pluck($jalur)->filter());
+
+        return $this->namaJenis[$item->id] ?? Ringkas::nama($item);
     }
 }

@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\FollowUpResource\Pages;
 use App\Filament\Support\Polling;
 use App\Filament\Support\TurDemo;
 use App\Models\FollowUp;
+use App\Support\Ringkas;
 use App\Support\Waktu;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -54,7 +55,8 @@ class FollowUpResource extends Resource
             ->poll(fn ($livewire): ?string => Polling::bila($livewire))
             ->columns([
                 TextColumn::make('student.name')->label('Siswa')->searchable()->description(fn (FollowUp $record) => $record->student->class_name),
-                TextColumn::make('borrowingItem.catalogItem.name')->label('Barang')->wrap()
+                TextColumn::make('barang')->label('Barang')->wrap()
+                    ->state(fn (FollowUp $record): string => Ringkas::nama($record->borrowingItem->catalogItem))
                     ->description(fn (FollowUp $record) => $record->asset->inventory_number),
                 TextColumn::make('damage_notes')->label('Catatan Toolman')->wrap()->limit(80),
                 TextColumn::make('diteruskan')->label('Diteruskan')->state(fn (FollowUp $record) => Waktu::tampil($record->forwarded_at))->wrap(),

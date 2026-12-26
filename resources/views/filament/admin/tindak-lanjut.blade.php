@@ -7,7 +7,7 @@
     <article class="pikat-pinjaman">
         <header>
             <div>
-                <h2>{{ $kasus->asset->catalogItem->name }}</h2>
+                <h2>{{ \App\Support\Ringkas::nama($kasus->asset->catalogItem) }}</h2>
                 <p class="pikat-nomor">{{ $kasus->asset->inventory_number }}</p>
             </div>
             <x-filament::badge :color="$kasus->status->getColor()" :icon="$kasus->status->getIcon()">{{ $kasus->status->getLabel() }}</x-filament::badge>

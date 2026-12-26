@@ -9,6 +9,7 @@ use App\Models\Manufacturer;
 use App\Models\StockBalance;
 use App\Services\StockRegistry;
 use App\Services\StockService;
+use App\Support\Ringkas;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -59,7 +60,7 @@ class StockActions
             ->label('Ubah')
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('gray')
-            ->modalHeading(fn (StockBalance $record): string => "Ubah {$record->catalogItem->name}")
+            ->modalHeading(fn (StockBalance $record): string => 'Ubah '.Ringkas::nama($record->catalogItem))
             ->fillForm(fn (StockBalance $record): array => [
                 ...$record->catalogItem->only(['name', 'manufacturer_id', 'specification', 'category_id', 'low_stock_threshold', 'max_per_request', 'is_active']),
                 'unit' => $record->unit,
@@ -82,7 +83,7 @@ class StockActions
         return self::base('tambahStok')
             ->label('Tambah stok')
             ->icon(Heroicon::Plus)
-            ->modalHeading(fn (StockBalance $record): string => "Tambah stok {$record->catalogItem->name}")
+            ->modalHeading(fn (StockBalance $record): string => 'Tambah stok '.Ringkas::nama($record->catalogItem))
             ->modalDescription(fn (StockBalance $record): string => "Saldo sekarang {$record->label()}.")
             ->schema([
                 Grid::make(2)->schema([
@@ -112,7 +113,7 @@ class StockActions
             ->label('Koreksi')
             ->icon(Heroicon::OutlinedCalculator)
             ->color('gray')
-            ->modalHeading(fn (StockBalance $record): string => "Koreksi stok {$record->catalogItem->name}")
+            ->modalHeading(fn (StockBalance $record): string => 'Koreksi stok '.Ringkas::nama($record->catalogItem))
             ->modalDescription(fn (StockBalance $record): string => "Saldo sekarang {$record->label()}. Isi jumlah hasil hitung fisik.")
             ->fillForm(fn (StockBalance $record): array => ['expected' => $record->quantity, 'actual' => $record->quantity])
             ->schema([
@@ -141,7 +142,7 @@ class StockActions
             ->color('gray')
             ->visible(fn (?StockBalance $record): bool => $record !== null && Gate::allows('manage', $record)
                 && ($record->catalogItem->is_active || $record->quantity > 0))
-            ->modalHeading(fn (StockBalance $record): string => "Gabungkan {$record->catalogItem->name}")
+            ->modalHeading(fn (StockBalance $record): string => 'Gabungkan '.Ringkas::nama($record->catalogItem))
             ->modalDescription(fn (StockBalance $record): string => "Saldo sekarang {$record->label()}. Semuanya dipindah ke jenis tujuan, lalu jenis ini diarsipkan. Riwayatnya tetap.")
             ->fillForm(fn (StockBalance $record): array => ['expected' => $record->quantity])
             ->schema([
@@ -150,7 +151,7 @@ class StockActions
                 Select::make('target')->label('Jenis tujuan')->required()->searchable()->live()
                     ->options(fn (StockBalance $record): array => CatalogItem::query()->with('manufacturer')->where('is_active', true)
                         ->where('is_consumable', true)->whereHas('stockBalance')->whereKeyNot($record->catalog_item_id)
-                        ->orderBy('name')->orderBy('id')->get()->mapWithKeys(fn (CatalogItem $item): array => [$item->id => $item->fullName()])->all()),
+                        ->orderBy('name')->orderBy('id')->get()->mapWithKeys(fn (CatalogItem $item): array => [$item->id => Ringkas::lengkap($item)])->all()),
                 TextInput::make('contents')
                     ->label(fn (StockBalance $record): string => "Isi 1 {$record->unit}")
                     ->numeric()->integer()->minValue(1)->maxValue(StockService::MAX)->required()->live(debounce: 400)
@@ -175,7 +176,7 @@ class StockActions
             ->icon(Heroicon::OutlinedClock)
             ->color('gray')
             ->visible(fn (?StockBalance $record): bool => $record !== null && Gate::allows('view', $record))
-            ->modalHeading(fn (StockBalance $record): string => "Riwayat stok {$record->catalogItem->name}")
+            ->modalHeading(fn (StockBalance $record): string => 'Riwayat stok '.Ringkas::nama($record->catalogItem))
             ->modalDescription(self::HISTORY.' pergerakan terakhir, terbaru di atas.')
             ->modalWidth(Width::Large)
             ->modalContent(fn (StockBalance $record) => view('filament.admin.riwayat-stok', [
@@ -221,7 +222,7 @@ class StockActions
         $tambah = $saldo * $isi;
 
         return "{$saldo} {$record->unit} x {$isi} {$tujuan->unit} = {$tambah} {$tujuan->unit}. "
-            ."Saldo {$tujuan->catalogItem->name} dari {$tujuan->quantity} menjadi ".($tujuan->quantity + $tambah)." {$tujuan->unit}.";
+            .'Saldo '.Ringkas::nama($tujuan->catalogItem)." dari {$tujuan->quantity} menjadi ".($tujuan->quantity + $tambah)." {$tujuan->unit}.";
     }
 
     private static function tujuan(mixed $id): ?StockBalance

@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+- **Jendela Tinjau per kelompok.** Tiap kelompok menjadi satu bagian lipat dengan hitungan "Dipilih 3 dari 5 yang diminta". Unit yang tidak bisa dipinjamkan dipisah dan dikelompokkan menurut alasannya. Tombol "Pilihkan 5 unit" mencentang unit pertama yang tersedia.
+- **Tidak ada barang yang terlewat saat menyetujui.** Kelompok yang belum dipilih ditolak, kecuali "Tidak diberikan" dicentang.
+- **Baris antrean Meja Toolman** seragam di semua antrean dan mengikuti lebar kotaknya, jadi tombolnya tidak terpotong.
+- **Nama dan nomor ringkas** di Meja, Pengajuan, jendela aksi, notifikasi, dan Pinjaman saya: "Switch DGS-1100-08 D-Link", "PIKAT-PERA-063–065, 070". Menu Katalog dan Aset tetap memakai nama lengkap.
+- **Menunggu pemeriksaan satu baris per transaksi**, dengan Periksa sekaligus sebagai tombol utama. Unit rusak diperiksa sendiri lewat Periksa. Angka di judul tetap jumlah unit.
+- **Serahkan, Terima kembali, dan Periksa** menyebut tiap unit sekali, dan tombol utamanya selalu terlihat di bawah.
 - **Pinjam lebih dari satu unit.** Siswa memilih kelompok barang dan jumlahnya di Katalog. Merek dan model tampil sebagai rincian, tidak dipilih.
 - **Satu kartu per kelompok.** Kelompok diisi dari `izin_siswa.csv` atau di menu Katalog. Jalankan lagi `pikat:izin-siswa` setelah memasang versi ini supaya kelompoknya terisi.
 - **Batas unit per siswa**, bawaan 5 per kelompok, dihitung dari semua pinjaman yang berjalan. Diatur di menu Katalog atau lewat `PIKAT_MAKS_UNIT_PER_JENIS`.

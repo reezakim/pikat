@@ -48,7 +48,7 @@
                         <dt>Jumlah</dt>
                         <dd>
                             @foreach ($transaksi->items as $item)
-                                <span class="pikat-baris">{{ $item->catalogItem->name }}: {{ $item->quantityDetail() }}</span>
+                                <span class="pikat-baris">{{ $item->studentName() }}: {{ $item->quantityDetail() }}</span>
                             @endforeach
                         </dd>
                     </div>
@@ -78,8 +78,10 @@
                     <div>
                         <dt>Unit</dt>
                         <dd>
-                            @foreach ($transaksi->items->whereNotNull('asset') as $item)
-                                <span class="pikat-baris"><img class="pikat-foto-unit" src="{{ \App\Filament\Support\FotoBarang::url($item->asset->displayPhoto()) }}" alt="Foto {{ $item->asset->inventory_number }}" loading="lazy"> <span class="pikat-nomor">{{ $item->asset->inventory_number }}</span> {{ $item->item_status->getLabel() }}</span>
+                            {{-- Unit dengan foto dan status yang sama digabung, nomornya diringkas. --}}
+                            @foreach ($transaksi->items->whereNotNull('asset')->groupBy(fn ($item) => $item->asset->displayPhoto()?->id.'|'.$item->item_status->value) as $sama)
+                                @php($nomor = \App\Support\Ringkas::nomor($sama->pluck('asset.inventory_number')))
+                                <span class="pikat-baris"><img class="pikat-foto-unit" src="{{ \App\Filament\Support\FotoBarang::url($sama->first()->asset->displayPhoto()) }}" alt="Foto {{ $nomor }}" loading="lazy"> <span class="pikat-nomor">{{ $nomor }}</span> {{ $sama->first()->item_status->getLabel() }}</span>
                             @endforeach
                         </dd>
                     </div>

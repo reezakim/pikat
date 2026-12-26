@@ -459,3 +459,16 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-25 | Satu jenis yang cocok dengan dua kelompok di `izin_siswa.csv` adalah galat | Menebak kelompoknya bisa salah tanpa terlihat | tidak
 2026-12-25 | Lencana lewat batas jam untuk barang berkelompok tertulis "Setelah batas jam" tanpa jamnya | Jam batasnya bisa berasal dari jenis lain di kelompok itu | tidak
 2026-12-25 | Saat unit dipindah ke jenis baru lewat `--perbarui`, kelompok dan batasnya ikut disalin | Tanpa itu, kartunya terpecah setelah aset dirapikan | tidak
+
+**P41-B: tampilan Toolman, tahap 1**
+
+2026-12-26 | Hitungan "Dipilih 3 dari 5", lencana "Belum dipilih", dan tombol "Pilihkan" berjalan di browser (Alpine lewat `JsContent`, `visibleJs`, `actionJs`), bukan `live()` | Isian unitnya sudah ada di browser. Dengan `live()` tiap centang menunggu server 160 sampai 180 ms di mesin yang sama, dan lebih lama di jaringan sekolah | tidak
+2026-12-26 | Kelompok tanpa pilihan ditolak di formulir, dan pesannya muncul di centang "Tidak diberikan". `BorrowingWorkflow` tidak diubah | Pesan di daftar unit bisa berada di bawah lipatan layar bila daftarnya panjang. Layanan tetap menolak persetujuan tanpa satu unit pun | tidak
+2026-12-26 | Alasan pendek ("Terpasang tetap") berasal dari tempat yang sama dengan kalimat `allocationBlockReason()`: `Asset::allocationBlockLabel()`. Kalimatnya tidak berubah | Satu urutan aturan, dua bentuk teks | tidak
+2026-12-26 | Pabrikan tetap ada di nama ringkas: "Switch DGS-1100-08 D-Link" | Disetujui pemilik. Contoh di prompt tidak memakainya, tetapi aturannya hanya membuang bagian yang kosong | tidak
+2026-12-26 | Jumlah ditulis "3x Switch" di semua layar dan pesan, sebelumnya "3 x Switch" | Mengikuti contoh di prompt | tidak
+2026-12-26 | Label status di baris antrean dihapus bila sama dengan judul antreannya | Mengulang judul dan memakan lebar baris | tidak
+2026-12-26 | Di laptop, daftar "Bisa dipinjamkan" yang lebih dari 6 unit digulir di dalam kotaknya. Di HP tidak | Disetujui pemilik. Judul kelompok berikutnya tetap terlihat, dan gulir bersarang sulit dipakai dengan jari | tidak
+2026-12-26 | Antrean Menunggu pemeriksaan satu baris per transaksi. "Periksa sekaligus" menjadi tombol utama bila unitnya lebih dari satu; "Periksa" tetap ada dan unitnya dipilih di jendelanya, tanpa pilihan awal. Judul menghitung unit | Keputusan pemilik | tidak
+2026-12-26 | Teks tur di langkah periksa menyebut memilih unit bila lebih dari satu | Jendela Periksa kini milik transaksi, bukan unit | tidak
+2026-12-26 | Pencarian tidak diubah. Di Meja, mengetik nama ringkas lengkap ("Switch DGS-1100-08") tidak menemukan apa pun, karena nama di database memakai pemisah " - ". Mengetik model atau nomornya saja tetap berhasil. Katalog siswa mencari per kata, jadi tidak terdampak | Batas tugas: pencarian tidak berubah | ya: apakah pencarian di Meja dibuat per kata

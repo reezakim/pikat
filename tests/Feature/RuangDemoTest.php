@@ -1,8 +1,3 @@
-
-                                                         
-  The configuration file [/dev/null] is not valid JSON.  
-                                                         
-
 <?php
 
 use App\Enums\BorrowingStatus;

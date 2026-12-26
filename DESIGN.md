@@ -83,7 +83,7 @@ Setiap komponen punya keadaan: normal, hover, fokus (`focus-visible` jelas), non
 2. **Tombol.** Satu tombol utama per layar (primer solid). Sekunder: garis tepi. Berbahaya (Tolak, Batalkan): merah, selalu lewat modal konfirmasi dengan alasan wajib. Label berupa kata kerja: "Setujui", "Serahkan", "Terima kembali", "Selesai periksa".
 3. **Pencarian.** Kolom besar di Meja Toolman dan katalog. Mencari nama, kelas, nomor inventaris.
 4. **Antrean (Meja Toolman).** Empat tabel ringkas dengan jumlah di judul, tombol aksi di baris. Daftar kosong menjelaskan apa yang bisa dilakukan.
-5. **Pemilih unit.** Daftar unit layak. Unit tidak layak tampil abu-abu dengan alasannya ("Rusak berat", "Terpasang tetap"), tidak bisa dipilih.
+5. **Pemilih unit.** Daftar unit layak. Unit tidak layak ada di daftar tertutup "Tidak bisa dipinjamkan (N)", dikelompokkan menurut alasannya ("Rusak berat", "Terpasang tetap"), tidak bisa dipilih.
 6. **Ubin angka (Kaprog).** Angka 32px + label. Tanpa grafik mini, tanpa persentase tren, tanpa angka karangan.
 7. **Lini masa (siswa).** Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai. Langkah aktif ditandai ikon dan teks.
 8. **Keadaan kosong dan galat.** Kalimat biasa yang menyebut penyebab dan langkah berikutnya.

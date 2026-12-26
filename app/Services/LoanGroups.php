@@ -7,6 +7,7 @@ use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Models\User;
 use App\Support\KartuPinjam;
+use App\Support\Ringkas;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +33,7 @@ class LoanGroups
 
                 return new KartuPinjam(
                     $key,
-                    $first->kelompok_siswa ?? $first->name,
+                    $first->kelompok_siswa ?? Ringkas::nama($first),
                     $first->kelompok_siswa,
                     $items,
                     // Bawaan hanya dipakai bila semua jenisnya kosong.

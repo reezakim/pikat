@@ -83,7 +83,7 @@
                                 <summary>Merek dan model</summary>
                                 <ul>
                                     @foreach ($kartu->jenis as $jenis)
-                                        <li>{{ $jenis->fullName() }}: {{ $jenis->available_count }} dari {{ $jenis->total_count }} unit</li>
+                                        <li>{{ \App\Support\Ringkas::lengkap($jenis) }}: {{ $jenis->available_count }} dari {{ $jenis->total_count }} unit</li>
                                     @endforeach
                                 </ul>
                                 <p>Toolman yang memilih unitnya.</p>

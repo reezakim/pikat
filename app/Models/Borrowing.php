@@ -7,8 +7,8 @@ use App\Enums\BorrowingStatus;
 use App\Enums\BorrowingType;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
+use App\Support\Ringkas;
 use Carbon\CarbonInterface;
-use Closure;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -130,36 +130,71 @@ class Borrowing extends Model
             ->values()->all();
     }
 
-    /** Ringkasan untuk petugas, misal "2 x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
+    /** Ringkasan untuk petugas, misal "2x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
     public function itemSummary(): string
     {
-        return $this->summary(fn (BorrowingItem $item): string => $item->staffName());
+        return self::summary($this->itemLines());
     }
 
     /** Ringkasan untuk siswa, memakai nama kelompok. */
     public function studentSummary(): string
     {
-        return $this->summary(fn (BorrowingItem $item): string => $item->studentName());
+        return self::summary($this->itemLines(forStudent: true));
     }
 
-    /** @param  Closure(BorrowingItem): string  $name */
-    private function summary(Closure $name): string
+    /**
+     * Satu baris per nama barang beserta unitnya. Untuk petugas, unit satu kelompok dipecah per jenis setelah disetujui.
+     *
+     * @return list<array{unit: ?int, jumlah: string, nama: string, items: Collection<int, BorrowingItem>, kurang: ?string}> unit null untuk alur Minta
+     */
+    public function itemLines(bool $forStudent = false): array
     {
         if ($this->isRequest()) {
-            return $this->items->map(fn (BorrowingItem $item): string => "{$item->quantityLabel()} {$item->catalogItem->name}")->implode(', ');
+            return $this->items->map(fn (BorrowingItem $item): array => [
+                'unit' => null, 'jumlah' => $item->quantityLabel(), 'nama' => $item->studentName(), 'items' => collect([$item]), 'kurang' => null,
+            ])->values()->all();
         }
 
+        $names = $this->itemNames($forStudent);
         $granted = $this->grantedItems();
+        $lines = [];
 
-        return $this->items->groupBy(fn (BorrowingItem $item): string => $item->groupKey())
-            ->map(function (Collection $items) use ($granted, $name): string {
-                $given = $items->intersect($granted);
-                $names = ($given->isEmpty() ? $items->take(1) : $given)->groupBy($name)
-                    ->map(fn (Collection $same, string $label): string => ($same->count() > 1 ? $same->count().' x ' : '').$label)->implode(', ');
+        foreach ($this->items->toBase()->groupBy(fn (BorrowingItem $item): string => $item->groupKey()) as $items) {
+            $given = $items->whereIn('id', $granted->pluck('id'));
 
-                return $names.($given->count() === $items->count() ? '' : " (diminta {$items->count()}, disetujui {$given->count()})");
-            })
-            ->implode(', ');
+            foreach (($given->isEmpty() ? $items->take(1) : $given)->groupBy(fn (BorrowingItem $item): string => $names[$item->id]) as $name => $same) {
+                $count = $given->isEmpty() ? 0 : $same->count();
+                $lines[] = ['unit' => $count, 'jumlah' => "{$count}x", 'nama' => (string) $name, 'items' => $same, 'kurang' => null];
+            }
+
+            if ($given->count() < $items->count()) {
+                $lines[array_key_last($lines)]['kurang'] = "diminta {$items->count()}, disetujui {$given->count()}";
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Nama tiap barang di transaksi ini. Dua jenis yang namanya kembar diberi spesifikasinya.
+     *
+     * @return array<int, string> [borrowing_item_id => nama]
+     */
+    public function itemNames(bool $forStudent = false): array
+    {
+        $byGroup = fn (BorrowingItem $item): bool => $item->kelompok_snapshot !== null && ($forStudent || $item->asset_id === null);
+        $names = Ringkas::daftarNama($this->items->reject($byGroup)->pluck('catalogItem'));
+
+        return $this->items->mapWithKeys(fn (BorrowingItem $item): array => [
+            $item->id => $byGroup($item) ? $item->kelompok_snapshot : $names[$item->catalog_item_id],
+        ])->all();
+    }
+
+    /** @param  list<array{unit: ?int, jumlah: string, nama: string, items: Collection<int, BorrowingItem>, kurang: ?string}>  $lines */
+    private static function summary(array $lines): string
+    {
+        return implode(', ', array_map(fn (array $line): string => ($line['unit'] === null || $line['unit'] > 1 ? "{$line['jumlah']} " : '')
+            .$line['nama'].($line['kurang'] === null ? '' : " ({$line['kurang']})"), $lines));
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Filament\Admin\Resources\FollowUpResource;
 use App\Models\FollowUp;
 use App\Models\User;
+use App\Support\Ringkas;
 
 /** Kaprog: Toolman meneruskan laporan kerusakan. */
 class KerusakanDiteruskan extends PemberitahuanPikat
@@ -21,7 +22,7 @@ class KerusakanDiteruskan extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return "{$this->kasus->asset->catalogItem->name} ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
+        return Ringkas::nama($this->kasus->asset->catalogItem)." ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
             .self::siswa($this->kasus->student).'. Menunggu keputusan Kaprog.';
     }
 

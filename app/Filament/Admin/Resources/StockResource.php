@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\StockResource\Pages\ManageStock;
 use App\Models\CatalogItem;
 use App\Models\StockBalance;
 use App\Support\PohonLokasi;
+use App\Support\Ringkas;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Resources\Resource;
@@ -50,6 +51,7 @@ class StockResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('catalogItem.name')->label('Barang')->searchable()->wrap()
+                    ->formatStateUsing(fn (StockBalance $record): string => Ringkas::nama($record->catalogItem))
                     ->description(fn (StockBalance $record): string => collect([
                         $record->catalogItem->manufacturer?->name, $record->catalogItem->specification,
                     ])->filter()->implode(', ')),

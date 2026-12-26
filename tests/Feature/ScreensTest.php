@@ -94,8 +94,8 @@ it('menjalankan alur demo lengkap lewat layar', function () {
     expect($this->unit->fresh()->operational_status)->toBe(OperationalStatus::PendingInspection);
 
     Livewire::test(AntreanPemeriksaan::class)
-        ->assertSee('Diterima, belum diperiksa')
-        ->callAction(TestAction::make('periksa')->table($item), ['result' => 'passed', 'condition' => 'good'])
+        ->assertSee(['Menunggu pemeriksaan (1)', $this->unit->inventory_number])
+        ->callAction(TestAction::make('periksa')->table($borrowing), ['result' => 'passed', 'condition' => 'good'])
         ->assertHasNoFormErrors();
     expect($this->unit->fresh()->operational_status)->toBe(OperationalStatus::Ready)
         ->and($borrowing->fresh()->status)->toBe(BorrowingStatus::Completed);
@@ -113,7 +113,7 @@ it('menampilkan unit tidak layak beserta alasannya dan menolak bila dipaksa', fu
 
     Livewire::test(AntreanPersetujuan::class)
         ->mountAction(TestAction::make('tinjau')->table($borrowing))
-        ->assertMountedActionModalSee(['TES-RUSAK', 'kondisinya rusak berat'])
+        ->assertMountedActionModalSee(['Tidak bisa dipinjamkan (1)', 'Rusak berat (1)', 'TES-RUSAK'])
         ->fillForm(["unit_{$item->id}" => [$damaged->id]])
         ->callMountedAction()
         ->assertHasFormErrors(["unit_{$item->id}.0"]);

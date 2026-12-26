@@ -156,13 +156,13 @@ it('hanya mencocokkan jenis aktif', function () {
 
 it('menutup jenis pinjaman tanpa unit aktif walau cocok, sehingga tidak terlihat siswa', function () {
     $kosong = ($this->jenis)('Switch', 'D-Link', 'Lama', 0, [], ['is_borrowable' => true]);
-    ($this->katalog)()->assertSee('Switch - Lama - D-Link');
+    ($this->katalog)()->assertSee('Switch Lama D-Link');
 
     $hasil = ($this->izin)(IZIN_LENGKAP);
 
     expect($hasil['keluaran'])->toContain('1 jenis untuk siswa, 1 jenis tanpa unit aktif tetap ditutup')
         ->and($kosong->fresh()->is_borrowable)->toBeFalse();
-    ($this->katalog)()->assertDontSee('Switch - Lama - D-Link')->assertSee('Switch - DES-1008 - D-Link');
+    ($this->katalog)()->assertDontSee('Switch Lama D-Link')->assertSee('Switch DES-1008 D-Link');
 });
 
 it('memperingatkan jenis terbuka yang belum bisa dipinjam, beserta sebabnya', function (array $aset, string $sebab) {
