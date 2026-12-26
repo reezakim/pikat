@@ -123,7 +123,11 @@ Tanpa langkah ini, akun tetap normal tetapi foto profil dan foto barang tidak ta
 
 1. Buka `http://IP_SERVER:8080`. Siswa masuk di `/siswa`, petugas di `/admin`.
 2. Masuk sebagai `toolman`, buka menu Aset, pastikan ada 15 aset.
-3. Jalankan skrip demo di `README.md`.
+3. Coba satu pinjaman sampai selesai. Pinjaman ini tetap tercatat di riwayat, jadi isi tujuannya "uji pemulihan":
+   1. Sebagai siswa, ajukan satu alat dari Katalog.
+   2. Sebagai Toolman, buka Meja Toolman. Klik **Tinjau**, pilih unitnya, lalu **Setujui**.
+   3. Klik **Serahkan**, lalu **Terima kembali**. Unitnya menjadi "Menunggu pemeriksaan" dan belum bisa dipinjam.
+   4. Klik **Periksa**, isi hasilnya, lalu **Selesai periksa**. Unit yang layak kembali "Tersedia".
 
 Bila kata sandi lupa, buat yang baru. Kata sandinya dicetak sekali di layar:
 
@@ -133,7 +137,7 @@ docker compose exec app php artisan tinker --execute='$p = Illuminate\Support\St
 
 Ganti `toolman` dengan `admin`, `kaprog`, atau `siswa` sesuai kebutuhan.
 
-Untuk production (tanpa data demo, proyek `pikat-prod`), ikuti README bagian Production. Di sana `sh scripts/restore.sh` menggantikan langkah 5 dan pemulihan foto, dan menolak proyek yang sudah berisi data.
+Untuk production (tanpa data demo, proyek `pikat-prod`), ikuti [PENGOPERASIAN.md bagian Production](PENGOPERASIAN.md#production). Di sana `sh scripts/restore.sh` menggantikan langkah 5 dan pemulihan foto, dan menolak proyek yang sudah berisi data.
 
 ## 8. Cadangan rutin
 
@@ -173,7 +177,7 @@ Lalu ulangi dari langkah 5.
 ## Sebelum dibuka ke internet
 
 Paket ini berstatus demo. Belum disiapkan:
-- HTTPS dan Cloudflare Tunnel. Kode sudah mendukung proxy tepercaya (`TRUSTED_PROXIES`, lihat README bagian Production), tetapi `.env` demo tidak mengaktifkannya. Tanpa HTTPS, kata sandi terkirim tanpa enkripsi.
+- HTTPS dan Cloudflare Tunnel. Kode sudah mendukung proxy tepercaya (`TRUSTED_PROXIES`, lihat [PENGOPERASIAN.md bagian Production](PENGOPERASIAN.md#production)), tetapi `.env` demo tidak mengaktifkannya. Tanpa HTTPS, kata sandi terkirim tanpa enkripsi.
 - Pengerasan produksi. `APP_ENV=demo` membuat `pikat:demo-reset` bisa menghapus semua transaksi.
 - Akun demo. Nonaktifkan akun yang tidak dipakai.
 
