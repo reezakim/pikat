@@ -18,4 +18,10 @@ class AssetPolicy
     {
         return $user->isStaff();
     }
+
+    /** Aksi massal penempatan. Aset dipakai bersama semua ruang demo, jadi akun ruang demo tidak bisa menjalankannya. */
+    public function changePlacement(User $user): bool
+    {
+        return $user->isOperator() && $user->demo_room_id === null;
+    }
 }

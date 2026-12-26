@@ -10,6 +10,7 @@ enum RoleName: string implements HasLabel
     case Toolman = 'toolman';
     case Kaprog = 'kaprog';
     case Student = 'student';
+    case Teacher = 'teacher';
 
     /**
      * Urutan di menu Pengguna.
@@ -18,7 +19,7 @@ enum RoleName: string implements HasLabel
      */
     public static function displayOrder(): array
     {
-        return [self::Student, self::Toolman, self::Kaprog, self::Admin];
+        return [self::Student, self::Teacher, self::Toolman, self::Kaprog, self::Admin];
     }
 
     public function getLabel(): string
@@ -28,6 +29,7 @@ enum RoleName: string implements HasLabel
             self::Toolman => 'Toolman',
             self::Kaprog => 'Kaprog',
             self::Student => 'Siswa',
+            self::Teacher => 'Guru',
         };
     }
 }

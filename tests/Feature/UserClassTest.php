@@ -238,9 +238,9 @@ it('menampilkan tab peran dengan jumlah yang benar hanya untuk Admin', function 
     $tabs = $halaman->instance()->getCachedTabs();
     $jumlah = fn (): array => array_map(fn ($tab) => [$tab->getLabel(), $tab->getBadge()], $halaman->instance()->getCachedTabs());
 
-    expect(array_keys($tabs))->toBe(['semua', 'student', 'toolman', 'kaprog', 'admin', 'arsip'])
+    expect(array_keys($tabs))->toBe(['semua', 'student', 'teacher', 'toolman', 'kaprog', 'admin', 'arsip'])
         ->and($jumlah())->toBe([
-            'semua' => ['Semua', '4'], 'student' => ['Siswa', '2'], 'toolman' => ['Toolman', '1'],
+            'semua' => ['Semua', '4'], 'student' => ['Siswa', '2'], 'teacher' => ['Guru', '0'], 'toolman' => ['Toolman', '1'],
             'kaprog' => ['Kaprog', '0'], 'admin' => ['Admin', '1'], 'arsip' => ['Arsip', '0'],
         ]);
 
@@ -256,14 +256,15 @@ it('menampilkan tab peran dengan jumlah yang benar hanya untuk Admin', function 
     expect($jumlah()['student'])->toBe(['Siswa', '3']);
 });
 
-it('tetap membatasi Toolman dan Kaprog pada akun siswa, tanpa tab', function (RoleName $peran) {
+it('tetap membatasi Toolman dan Kaprog pada akun siswa dan Guru, tanpa tab', function (RoleName $peran) {
     ($this->siswa)('Siswa A', 'X TKJ 1');
+    User::factory()->role(RoleName::Teacher)->create(['name' => 'Guru A']);
     $this->actingAs(User::factory()->role($peran)->create());
 
     $halaman = ($this->halaman)();
-    expect($halaman->instance()->getCachedTabs())->toBe([])->and(($this->nama)($halaman))->toBe(['Siswa A'])
+    expect($halaman->instance()->getCachedTabs())->toBe([])->and(($this->nama)($halaman))->toBe(['Siswa A', 'Guru A'])
         // Tab yang dikirim paksa tidak membuka akun lain.
-        ->and(($this->nama)($halaman->set('activeTab', 'admin')))->toBe(['Siswa A']);
+        ->and(($this->nama)($halaman->set('activeTab', 'admin')))->toBe(['Siswa A', 'Guru A']);
 })->with([RoleName::Toolman, RoleName::Kaprog]);
 
 it('mencari nama, nama pengguna, NIS, dan kelas', function (string $cari, array $tampil) {

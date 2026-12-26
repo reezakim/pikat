@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\DueExtension;
 use App\Support\Waktu;
 
-/** Siswa: permintaan tambah waktu disetujui. */
+/** Peminjam: permintaan tambah waktu disetujui. */
 class TambahWaktuDisetujui extends PemberitahuanPikat
 {
     public function __construct(public DueExtension $tambahWaktu)

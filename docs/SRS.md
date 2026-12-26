@@ -38,7 +38,7 @@ Karena itu kelengkapan alat (adaptor, kabel power, dan lainnya) adalah kebutuhan
 
 ### Termasuk
 - Login dan manajemen akun manual.
-- Role: `admin`, `toolman`, `kaprog`, `student`.
+- Role: `admin`, `toolman`, `kaprog`, `student`, `teacher` (Guru).
 - Master kategori, lokasi, manufacturer, dan katalog barang.
 - Pengelolaan aset individual.
 - Pengelolaan stok barang kuantitas.
@@ -69,16 +69,17 @@ Karena itu kelengkapan alat (adaptor, kabel power, dan lainnya) adalah kebutuhan
 |---|---|
 | Admin | Mengelola akun, role, master data, konfigurasi, melihat laporan dan audit |
 | Toolman | Mengelola inventaris/stok, memproses pengajuan, checkout, return, inspection, restriction |
-| Kaprog | Melihat dashboard dan laporan; tidak memproses transaksi rutin pada MVP |
+| Kaprog | Melihat dashboard dan laporan, menindaklanjuti kerusakan, dan meminjam seperti Guru; tidak memproses transaksi rutin pada MVP |
+| Guru (`teacher`) | Melihat katalog Guru, mengajukan peminjaman, melihat transaksinya sendiri; tanpa batas unit per kelompok dan tanpa restriction |
 | Student | Melihat katalog, mengajukan peminjaman, melihat transaksi dan restriction miliknya |
 
-Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat mendaftarkan akun sendiri.
+Akun siswa dan Guru dibuat secara manual oleh Admin atau Toolman. Tidak ada yang dapat mendaftarkan akun sendiri. Rincian siapa meminjam apa: BR-030a sampai BR-030e.
 
 ## 6. Kebutuhan fungsional
 
 ### FR-01 Authentication & User Management
 - FR-01.1 Pengguna harus login untuk mengakses area terproteksi.
-- FR-01.2 Admin/Toolman dapat membuat akun siswa secara manual.
+- FR-01.2 Admin/Toolman dapat membuat akun siswa dan Guru secara manual.
 - FR-01.3 Admin mengelola role dan status akun.
 - FR-01.4 Data siswa dapat memuat nomor induk dan kelas.
 - FR-01.5 Akun nonaktif tidak dapat login.
@@ -157,7 +158,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 ### FR-10 Overdue & Restriction
 - FR-10.1 Sistem mendeteksi transaksi yang melewati `approved_due_at` dan masih memiliki kewajiban pengembalian yang belum selesai.
 - FR-10.2 Restriction aktif **segera ketika waktu melewati tenggat** (tanpa grace period).
-- FR-10.3 Restriction mencegah siswa mengirim pengajuan baru.
+- FR-10.3 Restriction mencegah siswa mengirim pengajuan baru. Guru dan Kaprog tidak terkena restriction (BR-060a).
 - FR-10.4 Sistem menampilkan transaksi pemicu dan alasan restriction kepada siswa dan Toolman.
 - FR-10.5 Hanya Toolman yang dapat melepas restriction.
 - FR-10.6 Pelepasan wajib memiliki alasan dan dicatat dalam audit log.
@@ -220,7 +221,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - Daftar kategori, lokasi, manufacturer, dan kondisi harus divalidasi terhadap sumber inventaris sekolah.
 - Batas kuantitas (ditetapkan 25 Desember 2026): paling banyak 5 unit per kelompok barang per siswa di semua transaksi yang berjalan, bisa diubah per jenis atau lewat `PIKAT_MAKS_UNIT_PER_JENIS`, dan paling banyak 20 unit per pengajuan. Batas bahan habis pakai diatur per bahan. Rincian: BR-039 sampai BR-039b.
 - Kebijakan apakah siswa boleh mengajukan perpanjangan lebih dari sekali belum ditetapkan.
-- Kaprog pada MVP berperan sebagai viewer laporan; perubahan kewenangan memerlukan revisi dokumen.
+- Kaprog membaca laporan, menindaklanjuti kerusakan, dan meminjam (direvisi 26 Desember 2026); perubahan kewenangan lain memerlukan revisi dokumen.
 - Satuan stok harus konsisten per katalog barang.
 - Penahanan pinjaman baru selama kelengkapan belum selesai (BR-068) sudah disetujui pemilik, menunggu pengesahan sekolah. Bisa dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`.
 - Isi kelengkapan PC Rakitan belum disurvei, jadi dibiarkan "belum diisi".

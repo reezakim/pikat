@@ -29,6 +29,37 @@ class KindFilters
         return self::buat(fn (Builder $query, Closure $saring) => $query->whereHas('catalogItem', $saring));
     }
 
+    /**
+     * Kebalikan dari Kategori dan Tipe, dan boleh lebih dari satu. Dipakai sebelum aksi massal,
+     * misal semua aset satu ruang selain lemari dan mejanya.
+     */
+    public static function kecuali(): Filter
+    {
+        $daftar = fn (mixed $nilai): array => array_values(array_filter(array_map(self::angka(...), is_array($nilai) ? $nilai : [])));
+
+        return Filter::make('kecuali')
+            ->schema([
+                Select::make('kategori')->label('Kecuali kategori')->multiple()->searchable()
+                    ->options(fn (): array => Category::query()->orderBy('name')->pluck('name', 'id')->all()),
+                Select::make('tipe')->label('Kecuali tipe')->multiple()->searchable()
+                    ->options(fn (): array => self::tipe(null)),
+            ])
+            ->query(function (Builder $query, array $data) use ($daftar): void {
+                foreach (['category_id' => $daftar($data['kategori'] ?? null), 'type_id' => $daftar($data['tipe'] ?? null)] as $kolom => $ids) {
+                    if ($ids !== []) {
+                        // Jenis yang belum bertipe tetap ikut tampil.
+                        $query->whereDoesntHave('catalogItem', fn (Builder $item) => $item->whereIn("catalog_items.{$kolom}", $ids));
+                    }
+                }
+            })
+            ->indicateUsing(fn (array $data): array => array_values(array_filter([
+                ($nama = Category::query()->whereKey($daftar($data['kategori'] ?? null))->orderBy('name')->pluck('name'))->isEmpty()
+                    ? null : Indicator::make("Kecuali kategori: {$nama->implode(', ')}")->removeField('kategori'),
+                ($nama = AssetType::query()->whereKey($daftar($data['tipe'] ?? null))->orderBy('name')->pluck('name'))->isEmpty()
+                    ? null : Indicator::make("Kecuali tipe: {$nama->implode(', ')}")->removeField('tipe'),
+            ])));
+    }
+
     private static function buat(Closure $terapkan): Filter
     {
         return Filter::make('jenis')

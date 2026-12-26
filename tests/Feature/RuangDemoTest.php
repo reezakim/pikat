@@ -117,7 +117,7 @@ describe('gerbang menyala', function () {
 
             return (object) ['id' => $ruang->id, ...collect(RuangDemo::PERAN)->map(fn ($_, string $peran) => $layanan->akun($ruang, $peran))->all()];
         };
-        $this->unit = fn (): Asset => Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->orderBy('id')->firstOrFail();
+        $this->unit = fn (): Asset => Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed(new User)->select('id'))->orderBy('id')->firstOrFail();
         $this->ajukan = function (User $siswa, ?Asset $unit = null): Borrowing {
             $this->actingAs($siswa);
 
@@ -325,11 +325,11 @@ describe('gerbang menyala', function () {
 
             $this->actingAs($a->toolman);
             $this->alur->checkout($pinjaman, $a->toolman);
-            $peminjam = fn (): array => app(CatalogStatus::class)->borrowers(app(LoanGroups::class)->cards()->only(["jenis:{$unit->catalog_item_id}"]));
+            $peminjam = fn (): array => app(CatalogStatus::class)->borrowers(app(LoanGroups::class)->cards(auth()->user())->only(["jenis:{$unit->catalog_item_id}"]), auth()->user());
             expect($peminjam())->toHaveKey("jenis:{$unit->catalog_item_id}");
             $this->actingAs($b->siswa);
             expect($peminjam())->toBe([])
-                ->and(CatalogItem::query()->withCardCounts()->find($unit->catalog_item_id)->issued_count)->toBe(1);
+                ->and(CatalogItem::query()->withCardCounts($b->siswa)->find($unit->catalog_item_id)->issued_count)->toBe(1);
         });
 
         it('menghitung stok yang dipesan ruang lain, tetapi tidak memperlihatkan serah-terimanya', function () {
@@ -548,7 +548,7 @@ describe('gerbang menyala', function () {
             $this->artisan('pikat:demo-reset --force')->assertSuccessful();
 
             expect(DemoRoom::count())->toBe(0)->and(User::query()->whereNotNull('demo_room_id')->count())->toBe(0)
-                ->and(User::query()->count())->toBe(4)
+                ->and(User::query()->count())->toBe(5)
                 ->and(Borrowing::query()->where('status', BorrowingStatus::PendingApproval)->count())->toBe(1);
         });
     });

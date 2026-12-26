@@ -7,7 +7,7 @@ use App\Models\Borrowing;
 use App\Models\BorrowingComponent;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Siswa: kelengkapan yang kurang sudah diterima susulan, ditutup Toolman tanpa barangnya, atau dilaporkan rusak ke Kaprog. */
+/** Peminjam: kelengkapan yang kurang sudah diterima susulan, ditutup Toolman tanpa barangnya, atau dilaporkan rusak ke Kaprog. */
 class KelengkapanSelesai extends PemberitahuanPikat
 {
     /** @param  Collection<int, BorrowingComponent>  $kelengkapan */
@@ -36,7 +36,7 @@ class KelengkapanSelesai extends PemberitahuanPikat
         };
 
         return self::potong("{$this->pinjaman->transaction_number}: {$daftar}", 300).$hasil
-            .($this->semuaSelesai ? ' Tidak ada lagi yang harus kamu bawa.' : ' Masih ada yang lain, cek Pinjaman saya.');
+            .($this->semuaSelesai ? ' Tidak ada lagi yang harus dibawa.' : ' Masih ada yang lain, cek Pinjaman saya.');
     }
 
     public function tautan(): string

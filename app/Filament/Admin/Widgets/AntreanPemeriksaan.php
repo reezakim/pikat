@@ -44,7 +44,7 @@ class AntreanPemeriksaan extends Antrean
         $menunggu = $record->items->whereIn('item_status', BorrowingItemStatus::awaitingInspection());
 
         return [
-            ...$this->siswa($record->user),
+            ...$this->peminjam($record->user),
             'nomor' => $record->transaction_number,
             'barang' => $menunggu->groupBy(fn (BorrowingItem $item): string => $nama[$item->id])
                 ->map(fn (Collection $sama, string $satu): array => [

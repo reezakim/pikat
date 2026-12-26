@@ -6,7 +6,7 @@ use App\Models\DueExtension;
 use App\Models\User;
 use App\Support\Waktu;
 
-/** Toolman: siswa meminta tambah waktu. */
+/** Toolman: peminjam meminta tambah waktu. */
 class TambahWaktuDiminta extends PemberitahuanPikat
 {
     public function __construct(public DueExtension $tambahWaktu)

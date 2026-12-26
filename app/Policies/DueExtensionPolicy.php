@@ -12,7 +12,7 @@ class DueExtensionPolicy
     /** Hanya peminjamnya sendiri. */
     public function request(User $user, Borrowing $borrowing): bool
     {
-        return $user->is_active && $user->isStudent() && $borrowing->user_id === $user->id;
+        return $user->is_active && $user->isBorrower() && $borrowing->user_id === $user->id;
     }
 
     public function decide(User $user): bool

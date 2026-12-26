@@ -564,3 +564,18 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | `rekap_penanda_tangan` dipertahankan `pikat:reset-bersih` | Itu pengaturan sekolah, bukan data operasional | tidak
 2026-12-26 | Unduhan rekap tidak dicatat di audit log | `AuditLogger` hanya dipakai untuk perubahan data, tidak untuk aksi baca | tidak
 2026-12-26 | Blok tanda tangan bisa terbelah di antara dua halaman | openspout tidak bisa mengatur pemisah halaman. Cara menggesernya ada di PENGOPERASIAN | tidak
+
+**Guru dan Kaprog sebagai peminjam (P47)**
+
+2026-12-26 | "Khusus Guru dan Kaprog" adalah tanda per unit (`assets.khusus_guru`), bukan per jenis | Satu jenis bisa berisi unit untuk siswa dan unit yang hanya untuk guru. Dari 391 unit yang akan dibuka, 63 berada di jenis yang sudah terbuka untuk siswa | tidak
+2026-12-26 | Guru dan Kaprog memakai panel peminjam `/siswa`, tanpa panel baru | Halaman dan alurnya sama, dan tautan notifikasi sudah menunjuk ke sana | tidak
+2026-12-26 | Kaprog yang sudah masuk lalu membuka alamat `/` mendarat di Katalog | `/` mengarah ke `/siswa`, dan Kaprog sekarang boleh membukanya. Dari `/admin/login` tetap ke Ringkasan | tidak
+2026-12-26 | Guru dan Kaprog tidak ditahan dan tidak kena sanksi. Aturannya di `User::terkenaPenahanan()` | Diputuskan pemilik. Mereka tetap mendapat notifikasi terlambat, dan Toolman tetap melihat barangnya belum kembali | tidak
+2026-12-26 | Kasus kerusakan milik Kaprog ditangani Admin atau Kaprog lain, dan Admin ikut diberi tahu | Orang tidak memutuskan kasusnya sendiri. Bila hanya ada satu Kaprog, kasusnya tetap ada yang menangani | tidak
+2026-12-26 | Kaprog boleh membuka kasusnya sendiri tanpa dugaan penyebab, keterangan peminjam, dan catatan tambahan | Tiga bagian itu hanya untuk petugas dan tidak pernah tampil ke peminjamnya (BR-052e) | tidak
+2026-12-26 | Scope katalog dan `LoanGroups` meminta peminjamnya sebagai parameter wajib | Tempat yang lupa diperbarui langsung galat, bukan membocorkan barang guru ke siswa | tidak
+2026-12-26 | Jenis yang semua unitnya "Tidak dapat dipakai" juga disembunyikan dari katalog Guru dan Kaprog | Semua jenis terbuka untuk mereka, jadi katalognya akan memuat belasan kartu "Tersedia 0" | tidak
+2026-12-26 | Kartu dan daftar "Sedang dipinjam" siswa tidak menghitung unit khusus guru | Siswa tidak perlu tahu unit yang tidak bisa ia pinjam | tidak
+2026-12-26 | "Jadikan terpasang tetap" tidak menghapus tanda khusus guru | Bila unitnya dibuka lagi lewat jalur lain, unit itu tidak mendadak tampil ke siswa | tidak
+2026-12-26 | Akun ruang demo tidak bisa menjalankan aksi massal penempatan atau membuat akun Guru | Aset dipakai bersama semua pengunjung, dan ruang demo hanya berisi Siswa, Toolman, dan Kaprog | tidak
+2026-12-26 | Migrasi peran dilewati bila tabel `roles` kosong | Instalasi baru membuat kelima peran lewat `pikat:setup` atau seeder | tidak

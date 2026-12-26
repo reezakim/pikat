@@ -8,6 +8,7 @@ use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Actions\PlacementActions;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
@@ -121,6 +122,8 @@ class AssetResource extends Resource
                     ->mapWithKeys(fn (OperationalStatus $status) => [$status->value => $status->getLabel()])->all())
                 ->disabled($locked)
                 ->helperText(fn (?Asset $record): ?string => $locked($record) ? 'Terikat peminjaman, diubah lewat Meja Toolman.' : null),
+            Toggle::make('khusus_guru')->label(Asset::MARK_TEACHER)
+                ->helperText('Siswa tidak melihat dan tidak bisa meminjam unit ini. Pinjaman yang sedang berjalan tidak terpengaruh.'),
             TextInput::make('acquired_period')->label('Tahun perolehan')->maxLength(50)->helperText('Sesuai sumber, misal "2024".'),
             TextInput::make('source_reference')->label('Rujukan sumber')->maxLength(255),
             Textarea::make('notes')->label('Catatan')->rows(3),
@@ -156,10 +159,14 @@ class AssetResource extends Resource
                 TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)->toggleable(isToggledHiddenByDefault: true)
                     ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
                 TextColumn::make('lokasi')->label('Lokasi')->wrap()->state(fn (Asset $record): string => $pohon->nama($record->location_id)),
-                TextColumn::make('penanda')->label('Penanda')->badge()->placeholder('-')
+                TextColumn::make('penanda')->label('Penanda')->badge()->listWithLineBreaks()->placeholder('-')
                     ->state(fn (Asset $record): array => $record->markers())
                     ->color(fn (string $state): string => $state === Asset::MARK_VERIFY ? 'warning' : 'gray')
-                    ->icon(fn (string $state): Heroicon => $state === Asset::MARK_VERIFY ? Heroicon::ExclamationTriangle : Heroicon::MapPin),
+                    ->icon(fn (string $state): Heroicon => match ($state) {
+                        Asset::MARK_VERIFY => Heroicon::ExclamationTriangle,
+                        Asset::MARK_TEACHER => Heroicon::AcademicCap,
+                        default => Heroicon::MapPin,
+                    }),
                 TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
                 TextColumn::make('condition_status')->label('Kondisi')->badge(),
                 // Mengulang Penanda, Status, dan Kondisi dalam satu kalimat.
@@ -169,6 +176,7 @@ class AssetResource extends Resource
             ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')
             ->filters([
                 KindFilters::aset(),
+                KindFilters::kecuali(),
                 SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
                 SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
                 // Dicari, supaya ratusan jenis barang tidak dimuat sebagai pilihan.
@@ -178,6 +186,7 @@ class AssetResource extends Resource
                     ->query(fn (Builder $query) => $query->where('needs_verification', true)),
                 Filter::make('penempatan_tetap')->label(Asset::MARK_FIXED)->toggle()
                     ->query(fn (Builder $query) => $query->where('operational_status', OperationalStatus::PermanentPlacement)),
+                TernaryFilter::make('khusus_guru')->label(Asset::MARK_TEACHER),
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
             ->groups([
@@ -216,6 +225,8 @@ class AssetResource extends Resource
             ])
             ->toolbarActions([
                 HapusMassal::buat(BulkTarget::Asset),
+                PlacementActions::bisaDipinjam(),
+                PlacementActions::terpasangTetap(),
                 BulkAction::make('pasangFoto')->label('Pasang foto model')->icon(Heroicon::OutlinedPhoto)
                     ->visible(fn (): bool => (bool) auth()->user()?->isOperator())
                     ->modalHeading('Pasang foto model')

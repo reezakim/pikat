@@ -22,7 +22,7 @@ class ManageUsers extends ManageRecords
     protected static string $resource = UserResource::class;
 
     /**
-     * Hanya Admin. Petugas lain hanya melihat siswa, jadi tab peran lain selalu kosong.
+     * Hanya Admin. Petugas lain hanya melihat siswa dan Guru, jadi sebagian besar tabnya selalu kosong.
      *
      * @return array<string, Tab>
      */

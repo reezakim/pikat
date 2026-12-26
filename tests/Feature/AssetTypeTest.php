@@ -159,7 +159,7 @@ it('menandai perlu verifikasi hanya bila pabrikan dan model kosong pada tipe tek
         ->and(CatalogItem::whereNotNull('type_id')->sole()->is_borrowable)->toBeFalse();
 
     CatalogItem::query()->update(['is_borrowable' => true]);
-    expect(CatalogItem::query()->listed()->whereNotNull('type_id')->count())->toBe($harapan ? 0 : 1);
+    expect(CatalogItem::query()->listed(User::factory()->create())->whereNotNull('type_id')->count())->toBe($harapan ? 0 : 1);
 })->with([
     'lengkap' => [[], false],
     'tanpa pabrikan' => [['manufacturer' => ''], false],
@@ -402,7 +402,7 @@ it('mewariskan larangan pinjam dan batas jam ke jenis baru', function () {
 
     $baru = CatalogItem::whereNotNull('type_id')->sole();
     expect($baru->is_borrowable)->toBeFalse()->and($baru->cutoffLabel())->toBe('11.00')
-        ->and(CatalogItem::query()->listed()->whereKey($baru->id)->exists())->toBeFalse();
+        ->and(CatalogItem::query()->listed(User::factory()->create())->whereKey($baru->id)->exists())->toBeFalse();
 });
 
 it('mewariskan kelengkapan hanya bila semua jenis lama sama', function (?array $satu, ?array $dua, ?array $hasil) {
@@ -477,7 +477,7 @@ it('membuat jenis hasil impor dalam keadaan tertutup untuk siswa', function () {
     expect(($this->jalankan)([[]])['kode'])->toBe(0);
 
     $jenis = CatalogItem::whereNotNull('type_id')->sole();
-    expect($jenis->is_borrowable)->toBeFalse()->and(CatalogItem::query()->listed()->whereKey($jenis->id)->exists())->toBeFalse();
+    expect($jenis->is_borrowable)->toBeFalse()->and(CatalogItem::query()->listed(User::factory()->create())->whereKey($jenis->id)->exists())->toBeFalse();
 });
 
 it('tidak memindahkan status tanpa --status, dan menolak --status tanpa --perbarui', function () {

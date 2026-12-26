@@ -32,7 +32,7 @@ class AntreanTambahWaktu extends Antrean
     protected function baris(Model $record): array
     {
         return [
-            ...$this->siswa($record->borrowing->user),
+            ...$this->peminjam($record->borrowing->user),
             'nomor' => $record->borrowing->transaction_number,
             'barang' => $this->barang($record->borrowing),
             'catatan' => 'Alasan: '.$record->reason,

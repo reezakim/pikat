@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Sanksi keterlambatan.
+ * Sanksi keterlambatan dan penahanan. Hanya untuk yang terkenaPenahanan(), yaitu siswa. Guru dan Kaprog tidak pernah ditahan.
  *
  * attempt() menulis waktu mulai dalam transaksinya sendiri. Jangan memanggilnya di dalam transaksi yang lalu
  * melempar pengecualian: penulisannya ikut dibatalkan dan siswa tidak pernah terkena sanksi.
@@ -33,6 +33,10 @@ class SanctionService
     /** Dipanggil saat barang diterima. Aman diulang: satu sanksi per transaksi. */
     public function registerLateReturn(Borrowing $borrowing): ?BorrowingSanction
     {
+        if (! $borrowing->user->terkenaPenahanan()) {
+            return null;
+        }
+
         $late = $borrowing->approved_due_at !== null && $borrowing->items()
             ->whereHas('inspections', fn ($query) => $query
                 ->where('inspection_type', InspectionType::Return)
@@ -63,6 +67,10 @@ class SanctionService
      */
     public function attempt(User $student): ?BlokirPinjam
     {
+        if (! $student->terkenaPenahanan()) {
+            return null;
+        }
+
         // Barang atau kelengkapan yang belum kembali memblokir tanpa hitung mundur, jadi sanksi tidak dimulai dulu.
         if ($outstanding = $this->overdue($student) ?? $this->incomplete($student)) {
             return $outstanding;
@@ -112,6 +120,10 @@ class SanctionService
     /** Keadaan untuk spanduk. Hanya membaca, tidak memulai apa pun. */
     public function state(User $student): ?BlokirPinjam
     {
+        if (! $student->terkenaPenahanan()) {
+            return null;
+        }
+
         return $this->overdue($student) ?? $this->incomplete($student) ?? $this->running($student) ?? $this->pending($student);
     }
 
@@ -139,7 +151,7 @@ class SanctionService
             $open = $student->sanctions()->open()->orderBy('id')->lockForUpdate()->get();
 
             if ($open->isEmpty()) {
-                throw new WorkflowException('Siswa ini tidak sedang kena sanksi.');
+                throw new WorkflowException('Akun ini tidak sedang kena sanksi.');
             }
 
             $open->each(fn (BorrowingSanction $sanction) => $this->markReleased($sanction, $actor, $reason));

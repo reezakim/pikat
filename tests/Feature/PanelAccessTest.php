@@ -75,7 +75,7 @@ it('mengalihkan petugas dari panel siswa ke panel admin', function (RoleName $ro
     foreach (['/siswa', '/siswa/katalog', '/siswa/pinjaman'] as $url) {
         $this->get($url)->assertRedirect('/admin');
     }
-})->with([RoleName::Admin, RoleName::Toolman, RoleName::Kaprog]);
+})->with([RoleName::Admin, RoleName::Toolman]);
 
 it('mengarahkan tamu ke login dan tidak punya route registrasi', function () {
     $this->get('/admin/meja')->assertRedirect('/admin/login');
@@ -107,6 +107,8 @@ it('menjadikan halaman kerja sebagai halaman awal tiap peran', function (RoleNam
     [RoleName::Admin, 'admin', '/admin/meja'],
     [RoleName::Kaprog, 'admin', '/admin/ringkasan'],
     [RoleName::Student, 'siswa', '/siswa/katalog'],
+    [RoleName::Teacher, 'siswa', '/siswa/katalog'],
+    [RoleName::Kaprog, 'siswa', '/siswa/katalog'],
 ]);
 
 it('hanya menampilkan transaksi milik siswa itu sendiri', function () {
@@ -124,7 +126,7 @@ it('hanya menampilkan transaksi milik siswa itu sendiri', function () {
     expect($mine->can('view', $a))->toBeTrue()->and($mine->can('view', $b))->toBeFalse();
 });
 
-it('membatasi pembuatan akun: Toolman hanya siswa, Kaprog dan siswa tidak bisa', function () {
+it('membatasi pembuatan akun: Toolman hanya siswa dan Guru, Kaprog dan siswa tidak bisa', function () {
     $accounts = app(AccountManager::class);
     $data = fn (RoleName $role) => [
         'role_id' => User::factory()->role($role)->create()->role_id,
@@ -133,7 +135,8 @@ it('membatasi pembuatan akun: Toolman hanya siswa, Kaprog dan siswa tidak bisa',
     ];
     $toolman = User::factory()->role(RoleName::Toolman)->create();
 
-    expect($accounts->create($data(RoleName::Student), $toolman)->isStudent())->toBeTrue();
+    expect($accounts->create($data(RoleName::Student), $toolman)->isStudent())->toBeTrue()
+        ->and($accounts->create($data(RoleName::Teacher), $toolman)->isTeacher())->toBeTrue();
 
     foreach ([RoleName::Admin, RoleName::Toolman, RoleName::Kaprog] as $role) {
         expect(fn () => $accounts->create($data($role), $toolman))->toThrow(AuthorizationException::class);

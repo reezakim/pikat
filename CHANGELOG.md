@@ -2,6 +2,15 @@
 
 ## Belum dirilis
 
+- **Guru bisa meminjam.** Peran baru Guru memakai halaman dan alur yang sama dengan siswa, di `/siswa`. Akunnya dibuat Toolman atau Admin di menu Pengguna, tanpa NIS dan kelas.
+- **Kaprog juga bisa meminjam**, lewat "Pinjam barang" di menunya. "Kembali ke Ringkasan" membawanya kembali. Kaprog tidak melihat pengajuan orang lain, dan kerusakan dari pinjamannya sendiri ditangani Admin atau Kaprog lain.
+- **Guru dan Kaprog meminjam hampir semua barang**, termasuk jenis yang tertutup untuk siswa, tanpa batas 5 unit per kelompok. Satu pengajuan tetap paling banyak 20 unit. Keduanya tidak ditahan dan tidak kena sanksi bila terlambat atau kelengkapannya kurang. Yang dilihat siswa tidak berubah.
+- **Tanda "Khusus Guru dan Kaprog" per unit** di menu Aset. Siswa tidak melihat unitnya dan Toolman tidak bisa memberikannya ke pengajuan siswa.
+- **Aksi massal "Jadikan bisa dipinjam" dan "Jadikan terpasang tetap"** di menu Aset. Unit yang tidak memenuhi syarat dilewati dan dihitung per sebab. Saringan baru "Kecuali kategori" dan "Kecuali tipe" membantu memilihnya. Urutan membukanya ada di PENGOPERASIAN.
+- **Notifikasi "Waktu kembali sudah lewat"** dikirim ke peminjamnya, sekali per waktu kembali, bersamaan dengan kabar ke Toolman.
+- Jendela Serahkan memperingatkan bila kelengkapan jenisnya belum diisi. Barangnya tetap bisa diserahkan.
+- Halaman masuk siswa berjudul "Masuk untuk meminjam". Label "Siswa" di layar petugas menjadi "Peminjam" di tempat yang bisa berisi Guru atau Kaprog.
+- Migrasi `2026_12_27_000001` menambah peran `teacher`, dan `2026_12_27_000002` menambah kolom `assets.khusus_guru` (bawaan tidak). Data lama tidak berubah. Migrasi turun berhenti bila sudah ada akun Guru atau unit bertanda. Perlu build ulang.
 - **Rekap KIR dan KIA siap cetak** di menu Aset, tombol "Rekap KIR/KIA". Satu berkas Excel berisi sepasang lembar per ruangan dengan format sekolah, untuk semua ruangan atau satu ruangan. Bisa diunduh Toolman, Kaprog, dan Admin.
 - **Penanda tangan rekap** diisi Toolman atau Admin lewat "Atur penanda tangan" di menu Aset. Selama kosong, rekap mencetak titik-titik.
 - **Nama resmi, nama area, dan luas area** bisa diisi per lokasi di menu Lokasi, bagian "Data untuk rekap sekolah".

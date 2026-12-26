@@ -192,7 +192,7 @@ it('berjalan non-interaktif bila konfirmasinya lengkap', function () {
 it('menolak bila APP_URL tidak punya host', function () {
     config(['app.url' => 'bukan-alamat']);
     ($this->yakin)(['--konfirmasi-host' => ''])->expectsOutputToContain('APP_URL')->assertFailed();
-    expect(User::count())->toBe(4);
+    expect(User::count())->toBe(5);
 });
 
 it('tidak mengubah apa pun saat dry-run dan menampilkan hitungan', function () {
@@ -201,7 +201,7 @@ it('tidak mengubah apa pun saat dry-run dan menampilkan hitungan', function () {
 
     ($this->reset)(['--dry-run' => true])
         ->expectsOutputToContain('Host APP_URL: '.HOST_RESET)->expectsOutputToContain('pikat_test')
-        ->expectsOutputToContain("borrowings: {$pinjaman}")->expectsOutputToContain('users: 3')
+        ->expectsOutputToContain("borrowings: {$pinjaman}")->expectsOutputToContain('users: 4')
         ->expectsOutputToContain('Tidak ada yang diubah')->assertSuccessful();
 
     expect(isiDatabase())->toBe($sebelum);
@@ -265,7 +265,7 @@ it('menulis satu baris audit tanpa data pribadi', function () {
     $log = AuditLog::sole();
     expect($log->action)->toBe('reset-bersih dijalankan')->and($log->user_id)->toBeNull()
         ->and(array_keys($log->after_data))->toEqualCanonicalizing(['actor', 'simpan_aset', 'deleted', 'admins'])
-        ->and($log->after_data['deleted'][FreshReset::USERS])->toBe(3)
+        ->and($log->after_data['deleted'][FreshReset::USERS])->toBe(4)
         ->and(json_encode($log->toArray()))->not->toContain($this->siswa->name)->not->toContain('password');
 });
 

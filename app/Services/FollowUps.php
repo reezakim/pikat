@@ -67,7 +67,7 @@ class FollowUps
         return $followUp;
     }
 
-    /** Toolman meneruskan laporan ke Kaprog. Dugaan penyebab dan keterangan siswa hanya untuk petugas. */
+    /** Toolman meneruskan laporan ke Kaprog. Dugaan penyebab dan keterangan peminjam hanya untuk petugas. */
     public function forward(FollowUp $followUp, User $actor, ?string $note = null, ?DamageCause $cause = null, ?string $statement = null): FollowUp
     {
         Gate::forUser($actor)->authorize('forward', $followUp);
@@ -83,7 +83,13 @@ class FollowUps
                 'student_statement' => filled($statement) ? trim($statement) : null,
             ]);
             $this->auditStatus('followup.forwarded', $followUp, $actor, FollowUpStatus::Open, $cause === null ? [] : ['suspected_cause' => $cause->value]);
-            $this->kabar->kePeran(RoleName::Kaprog, new KerusakanDiteruskan($followUp), $actor);
+            $peminjam = $followUp->student;
+            $this->kabar->kePeran(RoleName::Kaprog, new KerusakanDiteruskan($followUp), $actor, $peminjam);
+
+            // Kaprog tidak menangani kasusnya sendiri. Bila ia satu-satunya Kaprog, hanya Admin yang bisa menyelesaikannya.
+            if ($peminjam->hasRole(RoleName::Kaprog)) {
+                $this->kabar->kePeran(RoleName::Admin, new KerusakanDiteruskan($followUp), $actor);
+            }
 
             return $followUp;
         });

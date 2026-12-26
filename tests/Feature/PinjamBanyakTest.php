@@ -178,7 +178,7 @@ it('memakai batas jam paling awal di kelompok', function () {
     $this->dlink->update(['borrow_cutoff_time' => '15:00']);
     $this->tplink->update(['borrow_cutoff_time' => '13:00']);
 
-    $kartu = app(LoanGroups::class)->cards()['kelompok:switch'];
+    $kartu = app(LoanGroups::class)->cards(new User)['kelompok:switch'];
     expect($kartu->labelBatasJam())->toBe('13.00')
         ->and($kartu->lewatBatasJam(now('Asia/Jakarta')->setTime(14, 0)))->toBeTrue()
         ->and($kartu->lewatBatasJam(now('Asia/Jakarta')->setTime(12, 0)))->toBeFalse();
@@ -190,7 +190,7 @@ it('memakai batas terkecil di antara jenis yang terisi, dan bawaan hanya bila se
     $this->dlink->update(['max_per_request' => $a]);
     $this->tplink->update(['max_per_request' => $b]);
 
-    expect(app(LoanGroups::class)->cards()['kelompok:switch']->batas)->toBe($batas);
+    expect(app(LoanGroups::class)->cards(new User)['kelompok:switch']->batas)->toBe($batas);
 })->with([
     'semua kosong' => [null, null, 5],
     'satu terisi lebih besar dari bawaan' => [8, null, 8],
@@ -388,7 +388,7 @@ it('mengatur kelompok dan maksimal unit di menu Katalog', function () {
         ->callAction(TestAction::make('edit')->table($this->laptop), ['kelompok_siswa' => '  Laptop   Lab ', 'max_per_request' => 2])->assertHasNoFormErrors();
 
     expect($this->laptop->fresh())->kelompok_siswa->toBe('Laptop Lab')->max_per_request->toBe(2)
-        ->and(app(LoanGroups::class)->cards()['kelompok:laptop lab']->batas)->toBe(2);
+        ->and(app(LoanGroups::class)->cards(new User)['kelompok:laptop lab']->batas)->toBe(2);
 });
 
 /* Migrasi */

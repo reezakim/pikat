@@ -28,7 +28,7 @@ class AntreanPersetujuan extends AntreanPeminjaman
         return [
             'judul' => 'Menunggu persetujuan',
             'kosong' => 'Tidak ada pengajuan baru',
-            'saran' => 'Pengajuan siswa akan muncul di sini.',
+            'saran' => 'Pengajuan baru akan muncul di sini.',
         ];
     }
 }

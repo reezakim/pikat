@@ -149,16 +149,16 @@ it('menampilkan jumlah dan nomor transaksi yang dipegang, dan tetap bisa dipinja
     $pertama = ($this->ajukan)($this->laptop);
 
     ($this->katalog)()
-        ->assertSee('Kamu ajukan atau pinjam: 1 unit')->assertSee($pertama->transaction_number)
+        ->assertSee('Sudah diajukan atau dipinjam: 1 unit')->assertSee($pertama->transaction_number)
         // Jatah 2, sudah memegang 1: hanya bisa menambah 1.
         ->call('tambah', $this->laptop->id)->call('tambah', $this->laptop->id)->assertSet('keranjang', [$this->laptop->id => 1])
         ->call('hapus', $this->laptop->id)->assertSet('keranjang', []);
 
     ($this->ajukan)($this->laptop);
-    ($this->katalog)()->assertSee('Jatahmu untuk barang ini sudah penuh')
+    ($this->katalog)()->assertSee('Jatah untuk barang ini sudah penuh')
         ->call('tambah', $this->laptop->id)->assertSet('keranjang', []);
 
-    ($this->katalog)($this->other)->assertDontSee('Kamu ajukan atau pinjam')->assertDontSee($pertama->transaction_number);
+    ($this->katalog)($this->other)->assertDontSee('Sudah diajukan atau dipinjam')->assertDontSee($pertama->transaction_number);
 });
 
 it('menolak keranjang yang dimanipulasi atau sudah basi', function () {

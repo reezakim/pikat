@@ -58,7 +58,7 @@ erDiagram
 
 ### `roles`
 - `id`
-- `name` unique: `admin`, `toolman`, `kaprog`, `student`
+- `name` unique: `admin`, `toolman`, `kaprog`, `student`, `teacher` (Guru)
 - `description`
 - timestamps
 
@@ -69,7 +69,7 @@ erDiagram
 - `username` atau `email` unique sesuai keputusan autentikasi
 - `password`
 - `student_number` nullable, unique jika terisi
-- `class_name` nullable
+- `class_name` nullable. `student_number` dan `class_name` selalu kosong untuk Guru
 - `tingkat`, `jurusan`, `rombel` nullable, hasil baca `class_name`
 - `archived_at`, `archived_by` (FK users), `archive_reason` nullable. Aktif berarti `archived_at` kosong
 - `last_login_at` nullable
@@ -146,6 +146,7 @@ Validasi:
 - `operational_status`: misalnya `ready`, `borrowed`, `pending_inspection`, `charging`, `maintenance`, `unusable`, `permanent_placement`
 - `notes` nullable
 - `acquired_at` nullable
+- `khusus_guru` boolean, default false: hanya Guru dan Kaprog yang melihat dan meminjam unit ini. Tidak fillable, diubah lewat `AssetRegistry`
 - `is_active`
 - timestamps
 

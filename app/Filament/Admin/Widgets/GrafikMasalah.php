@@ -8,7 +8,7 @@ use App\Enums\InspectionType;
 use App\Models\Inspection;
 use App\Support\Grafik;
 
-/** Definisinya sama dengan Profil siswa. */
+/** Definisinya sama dengan Profil peminjam. */
 class GrafikMasalah extends GrafikKaprog
 {
     protected ?string $heading = 'Keterlambatan dan kerusakan per bulan';

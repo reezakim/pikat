@@ -25,7 +25,7 @@ class Login extends BaseLogin
 {
     public function getHeading(): string|Htmlable|null
     {
-        return filament()->getCurrentPanel()->getId() === 'student' ? 'Masuk sebagai siswa' : 'Masuk sebagai petugas';
+        return filament()->getCurrentPanel()->getId() === 'student' ? 'Masuk untuk meminjam' : 'Masuk sebagai petugas';
     }
 
     /** Batas kedua per alamat IP, longgar karena satu lab bisa memakai satu IP. */
@@ -52,7 +52,8 @@ class Login extends BaseLogin
     }
 
     /**
-     * Pintu login mana pun menerima akun dari kedua panel, lalu akun diarahkan ke panelnya sendiri.
+     * Pintu login mana pun menerima akun dari kedua panel. Kaprog punya keduanya, jadi tetap di pintu yang ia pilih;
+     * akun lain diarahkan ke panelnya sendiri.
      * Akun diarsipkan tidak punya panel, jadi tetap ditolak dengan pesan yang sama seperti kata sandi salah.
      */
     protected function isUserAllowedToAccessPanel(Authenticatable $user): bool

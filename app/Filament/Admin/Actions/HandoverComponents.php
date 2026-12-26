@@ -220,7 +220,7 @@ class HandoverComponents
     /**
      * @param  Collection<int, BorrowingItem>  $items
      * @param  array<int, string>  $names
-     * @return list<array{jumlah: string, nama: string, nomor: string, kelengkapan: string}>
+     * @return list<array{jumlah: string, nama: string, nomor: string, belum_diisi: bool}>
      */
     private static function plainLines(Collection $items, array $names): array
     {
@@ -228,7 +228,8 @@ class HandoverComponents
             'jumlah' => "{$same->count()}x",
             'nama' => $names[$same->first()->id],
             'nomor' => Ringkas::nomor($same->pluck('asset.inventory_number')),
-            'kelengkapan' => $same->first()->catalogItem->kelengkapan === null ? 'Kelengkapan belum diatur' : 'Tanpa kelengkapan',
+            // null = belum diisi di Katalog, kosong = memang tanpa kelengkapan.
+            'belum_diisi' => $same->first()->catalogItem->kelengkapan === null,
         ])->values()->all();
     }
 

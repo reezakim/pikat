@@ -50,7 +50,7 @@ class BorrowingWorkflow
     ) {}
 
     /**
-     * Jumlahnya dibatasi per siswa untuk tiap kelompok barang. Lewat batas jam hanya butuh konfirmasi.
+     * Untuk siswa jumlahnya dibatasi per kelompok barang. Lewat batas jam hanya butuh konfirmasi.
      *
      * @param  array<int, int>  $quantities  [catalog_item_id => jumlah unit], id mana pun dari kelompoknya
      */
@@ -91,7 +91,7 @@ class BorrowingWorkflow
             // jadi yang sedang dipegang harus dibaca sesudahnya.
             User::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $cards = $this->groups->cards();
+            $cards = $this->groups->cards($student);
             ['jumlah' => $wanted, 'hilang' => $missing] = $this->groups->combine($quantities, $cards);
 
             if ($missing !== []) {
@@ -202,7 +202,9 @@ class BorrowingWorkflow
                     throw new WorkflowException('Satu unit tidak boleh dipilih dua kali.');
                 }
 
-                $choices = $this->groups->choices($items);
+                // Yang menentukan adalah pemilik pengajuan, bukan petugas yang menyetujui.
+                $peminjam = $borrowing->user()->firstOrFail();
+                $choices = $this->groups->choices($items, $peminjam);
                 $assets = $this->lockAssets($chosen->values()->all());
 
                 foreach ($items as $item) {
@@ -216,6 +218,11 @@ class BorrowingWorkflow
 
                     if ($asset === null || ! in_array($asset->catalog_item_id, $choices[$item->groupKey()], true)) {
                         throw new WorkflowException('Unit yang dipilih tidak sesuai dengan barang yang diminta.');
+                    }
+
+                    // Dibaca setelah asetnya dikunci, jadi tanda yang baru dipasang ikut berlaku.
+                    if (! $asset->isOpenTo($peminjam)) {
+                        throw new WorkflowException("{$asset->inventory_number}: Unit ini khusus Guru dan Kaprog, tidak bisa dipinjamkan ke siswa.");
                     }
 
                     if ($reason = $asset->allocationBlockReason()) {
@@ -261,7 +268,7 @@ class BorrowingWorkflow
         $reason = trim((string) $reason);
 
         if ($reason === '') {
-            throw new WorkflowException('Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.');
+            throw new WorkflowException('Alasan penolakan wajib diisi supaya peminjam tahu langkah berikutnya.');
         }
 
         return DB::transaction(function () use ($borrowing, $actor, $reason): Borrowing {
@@ -556,7 +563,7 @@ class BorrowingWorkflow
             $card = $cards[$key];
             $already = $held[$key]['jumlah'] ?? 0;
 
-            if ($already + $quantity <= $card->batas) {
+            if ($card->batas === null || $already + $quantity <= $card->batas) {
                 continue;
             }
 

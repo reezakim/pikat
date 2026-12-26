@@ -57,7 +57,7 @@ class BorrowingResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search) => $query->search($search)),
                 // Sudah terbaca dari awalan nomornya: PJM atau PMT.
                 TextColumn::make('type')->label('Jenis')->badge()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('user.name')->label('Siswa')->description(fn (Borrowing $record) => $record->user->class_name),
+                TextColumn::make('user.name')->label('Peminjam')->description(fn (Borrowing $record): string => $record->user->keteranganPeminjam()),
                 TextColumn::make('barang')->label('Barang')->state(fn (Borrowing $record) => $record->itemSummary())->wrap(),
                 TextColumn::make('tenggat')->label(__('peminjaman.waktu_kembali'))->state(fn (Borrowing $record) => Waktu::tampil($record->dueAt()))->wrap(),
                 TextColumn::make('status')->label('Status')->badge(),
@@ -73,7 +73,7 @@ class BorrowingResource extends Resource
             ->defaultSort('id', 'desc')
             ->recordActions([ViewAction::make()->label('Lihat')])
             ->emptyStateHeading('Belum ada pengajuan')
-            ->emptyStateDescription('Pengajuan dari siswa akan tercatat di sini.');
+            ->emptyStateDescription('Pengajuan akan tercatat di sini.');
     }
 
     public static function infolist(Schema $schema): Schema
@@ -83,8 +83,8 @@ class BorrowingResource extends Resource
                 TextEntry::make('status')->label('Status')->badge(),
                 TextEntry::make('type')->label('Jenis')->badge(),
                 TextEntry::make('transaction_number')->label('Nomor')->extraAttributes(['class' => 'pikat-nomor']),
-                TextEntry::make('user.name')->label('Siswa'),
-                TextEntry::make('user.class_name')->label('Kelas')->placeholder('Belum diisi'),
+                TextEntry::make('user.name')->label('Peminjam'),
+                TextEntry::make('keterangan')->label('Kelas atau peran')->state(fn (Borrowing $record): string => $record->user->keteranganPeminjam()),
                 TextEntry::make('purpose')->label('Tujuan')->columnSpanFull(),
                 TextEntry::make('diajukan')->label('Diajukan')->state(fn (Borrowing $record) => Waktu::tampil($record->requested_at)),
                 TextEntry::make('diminta')->label(__('peminjaman.waktu_kembali_diminta'))->state(fn (Borrowing $record) => Waktu::tampil($record->requested_due_at))
@@ -99,7 +99,7 @@ class BorrowingResource extends Resource
                 ->visible(fn (Borrowing $record): bool => $record->extensions->isNotEmpty())
                 ->schema([
                     TextEntry::make('status')->label('Status')->badge(),
-                    TextEntry::make('reason')->label('Alasan siswa'),
+                    TextEntry::make('reason')->label('Alasan peminjam'),
                     TextEntry::make('lama')->label(__('peminjaman.waktu_kembali_sebelumnya'))->state(fn (DueExtension $record) => Waktu::tampil($record->previous_due_at)),
                     TextEntry::make('minta')->label('Diminta')->state(fn (DueExtension $record) => Waktu::tampil($record->requested_due_at)),
                     TextEntry::make('diberi')->label(__('peminjaman.waktu_kembali_baru'))->state(fn (DueExtension $record) => Waktu::tampil($record->granted_due_at)),

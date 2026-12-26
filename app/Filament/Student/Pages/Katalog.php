@@ -8,6 +8,7 @@ use App\Filament\Support\TurDemo;
 use App\Models\AssetType;
 use App\Models\CatalogItem;
 use App\Models\Category;
+use App\Models\User;
 use App\Services\BorrowingWorkflow;
 use App\Services\CatalogStatus;
 use App\Services\ConsumableWorkflow;
@@ -108,7 +109,7 @@ class Katalog extends Page
         $this->resetPage();
     }
 
-    /** Satu unit lagi dari kartu ini, sampai unit tersedia atau sisa jatah siswa habis. */
+    /** Satu unit lagi dari kartu ini, sampai unit tersedia atau sisa jatahnya habis. */
     public function tambah(int $id): void
     {
         $kartu = $this->kartuDari($id);
@@ -206,7 +207,7 @@ class Katalog extends Page
                     $action,
                     fn () => $workflow->request(auth()->user(), $data['purpose'], $jumlah),
                     'Permintaan terkirim',
-                    'Tunggu keputusan Toolman. Kamu bisa memantaunya di Pinjaman saya.',
+                    'Tunggu keputusan Toolman. Statusnya ada di Pinjaman saya.',
                 );
 
                 $this->keranjangMinta = [];
@@ -236,7 +237,7 @@ class Katalog extends Page
                     ->accepted()
                     ->validationMessages(['accepted' => 'Centang "Ajukan tetap" bila tetap ingin mengajukan.'])
                     ->helperText(fn (): string => $this->lewatBatas()->map(fn (KartuPinjam $kartu): string => $kartu->peringatanBatasJam())->implode(' ')
-                        .' Pengajuanmu tetap dikirim, tapi bisa ditolak.'),
+                        .' Pengajuan tetap dikirim, tapi bisa ditolak.'),
             ])
             ->modalSubmitActionLabel(fn (): string => $this->lewatBatas()->isNotEmpty() ? 'Ajukan tetap' : 'Ajukan')
             ->action(function (Action $action, array $data, BorrowingWorkflow $workflow): void {
@@ -253,7 +254,7 @@ class Katalog extends Page
                         (bool) ($data['konfirmasi_batas'] ?? false),
                     ),
                     'Pengajuan terkirim',
-                    'Tunggu persetujuan Toolman. Kamu bisa memantaunya di Pinjaman saya.',
+                    'Tunggu persetujuan Toolman. Statusnya ada di Pinjaman saya.',
                 );
 
                 $this->keranjang = [];
@@ -265,11 +266,13 @@ class Katalog extends Page
     protected function getViewData(): array
     {
         $minta = $this->tab === 'minta';
+        /** @var User $pengguna */
+        $pengguna = auth()->user();
         // Tiap kata harus cocok, karena nama turunan memisahkan tipe, model, dan pabrikan.
         $kata = KataCari::pisah($this->cari);
 
         $cocok = CatalogItem::query()
-            ->when($minta, fn (Builder $query) => $query->requestable(), fn (Builder $query) => $query->listed())
+            ->when($minta, fn (Builder $query) => $query->requestable(), fn (Builder $query) => $query->listed($pengguna))
             ->tap(fn (Builder $query) => collect($kata)->each(fn (string $satu) => $query->matching($satu)))
             ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
             ->when(ctype_digit($this->tipe), fn (Builder $query) => $query->where('type_id', (int) $this->tipe));
@@ -282,13 +285,13 @@ class Katalog extends Page
             'barang' => $barang,
             'sanksi' => app(SanctionService::class)->state(auth()->user()),
             'dipegang' => $minta ? [] : $this->dipegang(),
-            // Teks siap tampil, bukan properti Livewire, supaya data siswa lain tidak ikut tersimpan di browser.
-            'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->getCollection()),
+            // Teks siap tampil, bukan properti Livewire, supaya data peminjam lain tidak ikut tersimpan di browser.
+            'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->getCollection(), $pengguna),
             'isiKeranjang' => $minta ? [] : $this->isiKeranjang(),
-            'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())->orderBy('name')->pluck('name', 'id'),
+            'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))->orderBy('name')->pluck('name', 'id'),
             'daftarTipe' => AssetType::query()->with('category')
                 ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
-                ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())
+                ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))
                 ->orderBy('name')->orderBy('id')->get()
                 ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
             'totalKeranjang' => array_sum($this->isiKeranjang()),
@@ -320,7 +323,7 @@ class Katalog extends Page
     /** @return SupportCollection<string, KartuPinjam> */
     private function kartu(): SupportCollection
     {
-        return $this->kartu ??= app(LoanGroups::class)->cards();
+        return $this->kartu ??= app(LoanGroups::class)->cards(auth()->user());
     }
 
     private function kartuDari(int $id): ?KartuPinjam
@@ -348,7 +351,7 @@ class Katalog extends Page
     /** Jumlah terbanyak di keranjang untuk kartu ini: unit tersedia atau sisa jatah, mana yang lebih kecil. */
     private function batasTambah(KartuPinjam $kartu): int
     {
-        return max(0, min($kartu->tersedia(), $kartu->batas - ($this->dipegang()[$kartu->kunci]['jumlah'] ?? 0)));
+        return $kartu->bolehDiambil($this->dipegang()[$kartu->kunci]['jumlah'] ?? 0);
     }
 
     /** @return SupportCollection<int, array{kartu: KartuPinjam, jumlah: int, batas: int}> */

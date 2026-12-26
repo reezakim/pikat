@@ -21,7 +21,7 @@ enum FollowUpStatus: string implements HasColor, HasIcon, HasLabel
         return match ($this) {
             self::Open => 'Belum diteruskan',
             self::Forwarded => 'Menunggu Kaprog',
-            self::Notified => 'Siswa sudah dikirimi pesan',
+            self::Notified => 'Peminjam sudah dikirimi pesan',
             self::Resolved => 'Sudah diperbaiki',
             self::WrittenOff => 'Ditutup tanpa perbaikan',
         };

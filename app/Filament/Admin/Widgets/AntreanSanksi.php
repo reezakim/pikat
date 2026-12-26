@@ -39,7 +39,7 @@ class AntreanSanksi extends Antrean
         $utama = self::utama($record);
 
         return [
-            ...$this->siswa($record),
+            ...$this->peminjam($record),
             'catatan' => 'Terlambat: '.$record->sanctions->map(fn (BorrowingSanction $sanction) => $sanction->cause())->implode(', '),
             'lencana' => [['teks' => $utama->statusLabel(), 'warna' => $utama->statusColor()]],
             'waktu' => self::sisa($record),

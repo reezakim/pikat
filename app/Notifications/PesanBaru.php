@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Filament\Student\Pages\Pesan;
 use App\Models\FollowUpMessage;
 
-/** Siswa: pesan dari Kaprog (atau Admin) tentang barang yang rusak. */
+/** Peminjam: pesan dari Kaprog (atau Admin) tentang barang yang rusak. */
 class PesanBaru extends PemberitahuanPikat
 {
     public function __construct(public FollowUpMessage $pesan)

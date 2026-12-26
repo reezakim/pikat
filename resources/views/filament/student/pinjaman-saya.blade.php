@@ -97,7 +97,7 @@
             </article>
         @endif
     @empty
-        <x-filament::empty-state icon="heroicon-o-clipboard-document-list" heading="Kamu belum pernah meminjam atau meminta" description="Buka Katalog, pilih barang, lalu ajukan." />
+        <x-filament::empty-state icon="heroicon-o-clipboard-document-list" heading="Belum pernah meminjam atau meminta" description="Buka Katalog, pilih barang, lalu ajukan." />
     @endforelse
 
     <x-filament::pagination :paginator="$pinjaman" />

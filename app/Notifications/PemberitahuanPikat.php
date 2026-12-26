@@ -41,8 +41,8 @@ abstract class PemberitahuanPikat extends Notification
     }
 
     /**
-     * Siswa yang transaksinya diberitakan ke petugas. Petugas yang menerima adalah yang satu ruang demo dengannya (P35).
-     * Null: bukan tentang transaksi siswa.
+     * Peminjam yang transaksinya diberitakan ke petugas. Petugas yang menerima adalah yang satu ruang demo dengannya (P35).
+     * Null: bukan tentang transaksi peminjam.
      */
     public function siswaTerkait(): ?User
     {
@@ -69,7 +69,7 @@ abstract class PemberitahuanPikat extends Notification
 
     protected static function siswa(User $siswa): string
     {
-        return filled($siswa->class_name) ? "{$siswa->name} ({$siswa->class_name})" : $siswa->name;
+        return "{$siswa->name} ({$siswa->keteranganPeminjam()})";
     }
 
     protected static function potong(?string $teks, int $batas = 140): string

@@ -7,6 +7,10 @@ use App\Models\User;
 
 class BorrowingPolicy
 {
+    /**
+     * Guru dan Kaprog sengaja tidak disebut: viewAny membuka menu Pengajuan di panel petugas, yang berisi pengajuan semua
+     * orang. Pinjaman sendiri dibaca lewat view.
+     */
     public function viewAny(User $user): bool
     {
         return $user->is_active && ($user->isOperator() || $user->isStudent());
@@ -15,12 +19,12 @@ class BorrowingPolicy
     public function view(User $user, Borrowing $borrowing): bool
     {
         return $user->isOperator()
-            || ($user->is_active && $user->isStudent() && $borrowing->user_id === $user->id);
+            || ($user->is_active && $user->isBorrower() && $borrowing->user_id === $user->id);
     }
 
     public function create(User $user): bool
     {
-        return $user->is_active && $user->isStudent();
+        return $user->is_active && $user->isBorrower();
     }
 
     /** Menyetujui, menolak, menyerahkan, menerima kembali, dan memeriksa. */

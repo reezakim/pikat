@@ -17,7 +17,7 @@
             <img class="pikat-foto" src="{{ filament()->getUserAvatarUrl($kasus->student) }}" alt="Foto {{ $kasus->student->name }}">
             <div>
                 <strong>{{ $kasus->student->name }}</strong>
-                <span class="pikat-baris pikat-bantu">{{ $kasus->student->class_name ?? 'Kelas belum diisi' }}</span>
+                <span class="pikat-baris pikat-bantu">{{ $kasus->student->keteranganPeminjam() }}</span>
             </div>
             <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto()) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
         </div>
@@ -46,19 +46,20 @@
                     </dd>
                 </div>
             @endif
-            @if ($kasus->suspected_cause)
+            {{-- Kaprog yang membuka kasusnya sendiri tidak melihat bagian internal petugas. --}}
+            @if ($kasus->suspected_cause && $internal)
                 <div><dt>Dugaan penyebab</dt><dd>{{ $kasus->suspected_cause->getLabel() }}</dd></div>
-                <div><dt>Keterangan siswa</dt><dd>{{ $kasus->student_statement ?? 'Tidak ada' }}</dd></div>
+                <div><dt>Keterangan peminjam</dt><dd>{{ $kasus->student_statement ?? 'Tidak ada' }}</dd></div>
             @endif
-            @if ($kasus->forward_note)
+            @if ($kasus->forward_note && $internal)
                 <div><dt>Catatan tambahan</dt><dd>{{ $kasus->forward_note }}</dd></div>
             @endif
             <div><dt>Diteruskan</dt><dd>{{ Waktu::tampil($kasus->forwarded_at) }}@if ($kasus->forwarder) oleh {{ $kasus->forwarder->name }}@endif</dd></div>
-            <div><dt>Riwayat</dt><dd>{{ $kasus->historyLine() }}</dd></div>
+            <div><dt>Riwayat</dt><dd>{{ $kasus->historyLine(auth()->user()) }}</dd></div>
         </dl>
     </article>
 
-    <x-filament::section heading="Pesan ke siswa">
+    <x-filament::section heading="Pesan ke peminjam">
         @forelse ($kasus->messages as $pesan)
             <div class="pikat-catatan" wire:key="pesan-{{ $pesan->id }}">
                 <strong>{{ $pesan->sender?->name ?? 'petugas' }}</strong>, {{ Waktu::tampil($pesan->created_at) }}

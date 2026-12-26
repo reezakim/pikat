@@ -442,7 +442,7 @@ it('tidak bisa mengubah atau menghapus pergerakan stok', function () {
     expect(StockMovement::count())->toBe(1);
 });
 
-it('membatasi Kaprog hanya membaca stok, dan siswa tidak bisa membukanya', function () {
+it('membatasi Kaprog hanya membaca stok, Toolman tidak bisa meminta, dan siswa tidak bisa membukanya', function () {
     ($this->petugas)($this->kaprog);
     $this->get('/admin/stok')->assertOk()->assertSee('Konektor RJ45');
 
@@ -460,7 +460,7 @@ it('membatasi Kaprog hanya membaca stok, dan siswa tidak bisa membukanya', funct
             ->and(fn () => $this->minta->approve($borrowing, $user, [$borrowing->items()->sole()->id => 1]))->toThrow(AuthorizationException::class)
             ->and(fn () => $this->minta->handover($borrowing, $user))->toThrow(AuthorizationException::class);
     }
-    expect(fn () => ($this->ajukan)(1, $this->kaprog))->toThrow(AuthorizationException::class)
+    expect(fn () => ($this->ajukan)(1, $this->toolman))->toThrow(AuthorizationException::class)
         ->and(Gate::forUser($this->student)->allows('viewAny', StockBalance::class))->toBeFalse();
     $this->actingAs($this->student)->get('/admin/stok')->assertRedirect('/siswa');
 });

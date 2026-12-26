@@ -30,7 +30,7 @@ class ExtensionActions
                 IsianTenggat::buat(
                     'granted_due_at',
                     __('peminjaman.waktu_kembali_baru'),
-                    'Awalnya sama dengan yang diminta siswa.',
+                    'Awalnya sama dengan yang diminta peminjam.',
                     $record->previous_due_at,
                 ),
             ])
@@ -58,7 +58,7 @@ class ExtensionActions
                     ->rule('required')
                     ->maxLength(1000)
                     ->rows(3)
-                    ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.'])
+                    ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya peminjam tahu langkah berikutnya.'])
                     ->helperText(__('peminjaman.bantuan_tolak_tambah_waktu')),
             ])
             ->modalSubmitActionLabel('Tolak')

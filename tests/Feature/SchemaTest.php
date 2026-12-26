@@ -70,7 +70,7 @@ it('memuat 22 aset demo persis seperti CSV dengan serial kosong, dan aman diulan
 
     expect(Asset::count())->toBe(22)
         ->and(Asset::whereNotNull('serial_number')->count())->toBe(0)
-        ->and(User::count())->toBe(4)
+        ->and(User::count())->toBe(5)
         ->and(Asset::firstWhere('inventory_number', 'DEMO-021')->condition_status)->toBe(ConditionStatus::Damaged)
         ->and(Asset::firstWhere('inventory_number', 'DEMO-003')->acquired_period)->toBe('Feb 2026')
         ->and(Asset::firstWhere('inventory_number', 'DEMO-001')->notes)->toStartWith('DATA DEMO. Kondisi belum')

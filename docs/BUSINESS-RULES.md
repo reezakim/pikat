@@ -30,7 +30,12 @@
 
 ## 4. Pengajuan dan persetujuan
 
-- BR-030: Akun siswa dibuat manual oleh Admin/Toolman.
+- BR-030: Akun siswa dan Guru dibuat manual oleh Admin/Toolman.
+- BR-030a: Peminjam adalah siswa, Guru, dan Kaprog. Alurnya sama: ajukan, disetujui Toolman, diserahkan, dikembalikan, diperiksa. Toolman dan Admin tidak meminjam.
+- BR-030b: Siswa meminjam jenis yang dibuka untuk siswa, dan hanya unit tanpa tanda "Khusus Guru dan Kaprog". Guru dan Kaprog meminjam semua jenis pinjaman yang aktif dan semua unit yang layak. Barang habis pakai sama untuk semua peminjam.
+- BR-030c: Unit "Terpasang tetap", perlu verifikasi, rusak, atau diarsipkan tidak bisa dipinjam siapa pun (BR-020, BR-021).
+- BR-030d: Yang menentukan unit mana yang boleh diberikan adalah pemilik pengajuan, bukan petugas yang menyetujui. Mengubah tanda unit tidak memengaruhi pinjaman yang sudah disetujui.
+- BR-030e: Tiap peminjam hanya melihat pinjamannya sendiri. Kaprog juga tidak melihat pengajuan orang lain.
 - BR-031: Siswa dapat memiliki beberapa transaksi aktif.
 - BR-032: Setiap transaksi dapat berisi beberapa item.
 - BR-033: Setiap pengajuan diperiksa Toolman.
@@ -44,8 +49,9 @@
 - BR-038c: Batas jam pinjam sebuah kelompok adalah yang paling awal di antara jenis terbukanya.
 - BR-039: Satu siswa memegang paling banyak 5 unit per kelompok. Yang dihitung: unit diajukan, disetujui, dan dipinjam di semua transaksinya, ditambah yang sedang diajukan.
 - BR-039a: "Maksimal unit per siswa" di Katalog mengalahkan angka 5. Dalam satu kelompok yang berlaku adalah angka terkecil di antara jenis yang terisi. Angka 5 hanya dipakai bila semua jenis di kelompok itu kosong.
-- BR-039b: Satu pengajuan paling banyak 20 unit.
+- BR-039b: Satu pengajuan paling banyak 20 unit, untuk semua peminjam.
 - BR-039c: Toolman boleh menyetujui kurang dari yang diminta. Baris sisanya berstatus Ditolak tanpa aset. Bila tidak ada satu pun yang diberikan, Toolman harus memakai Tolak dengan alasan.
+- BR-039d: BR-039 dan BR-039a hanya untuk siswa. Guru dan Kaprog dibatasi oleh unit yang tersedia dan BR-039b.
 
 ## 5. Checkout
 
@@ -69,6 +75,7 @@
 - BR-052e: Dugaan penyebab, keterangan siswa, dan catatan kerusakan hanya untuk petugas. Tidak ditampilkan ke siswa dan tidak menimbulkan denda, sanksi, atau kewajiban mengganti (BR-067).
 - BR-052f: Saat aset yang kelengkapannya dilaporkan rusak dicatat layak lagi, petugas menyatakan apakah penggantinya sudah ada. Bila belum, Serahkan berikutnya mulai dari jumlah yang masih baik.
 - BR-052g: Foto kerusakan opsional, paling banyak 3 per kasus, dan hanya memuat barangnya, bukan wajah siswa. Yang bisa membukanya hanya petugas yang boleh membuka kasusnya. Fotonya masuk bersama laporan dan tidak berubah sesudahnya. Lokasi dan metadata lain dibuang.
+- BR-052h: Kasus kerusakan dari pinjaman seorang Kaprog ditangani Admin atau Kaprog lain. Kaprog itu boleh membuka kasusnya, tanpa dugaan penyebab, keterangan peminjam, dan catatan tambahan. Notifikasinya juga dikirim ke Admin.
 - BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
 - BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
 - BR-054a: Beberapa unit dari satu transaksi boleh diperiksa sekaligus hanya bila semuanya layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu.
@@ -80,6 +87,8 @@
 > Catatan: BR-060 dan bagian 9 adalah rancangan awal. Yang berlaku sejak 30 November 2026 adalah sanksi keterlambatan di `DECISIONS.md` (P10): barang lewat tenggat yang belum kembali menahan pengajuan, dan pengembalian terlambat menimbulkan sanksi 24 jam yang mulai saat siswa menekan Pinjam atau Minta. "Kewajiban pengembalian" di BR-060 berarti unitnya, bukan kelengkapannya.
 
 - BR-060: Restriction aktif segera setelah waktu melewati tenggat yang disetujui, tanpa grace period, jika masih ada kewajiban pengembalian yang belum dipenuhi.
+- BR-060a: Penahanan dan sanksi hanya untuk siswa. Guru dan Kaprog yang terlambat atau kelengkapannya kurang tetap bisa mengajukan, dan tidak dibuatkan sanksi. Kewajiban mengembalikannya tetap tercatat.
+- BR-060b: Saat waktu kembali lewat, Toolman dan peminjamnya masing-masing diberi tahu satu kali per waktu kembali. Bila tambah waktu disetujui lalu lewat lagi, keduanya diberi tahu sekali lagi.
 - BR-061: Sistem memeriksa restriction sebelum menerima pengajuan baru.
 - BR-062: Satu transaksi terlambat dapat memicu restriction siswa walaupun siswa memiliki transaksi lain yang masih berjalan.
 - BR-063: Beberapa transaksi aktif diperbolehkan selama tidak ada restriction dan barang tersedia.

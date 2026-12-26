@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\Borrowing;
 use App\Support\Waktu;
 
-/** Siswa: pengajuan atau permintaan disetujui. Statusnya langsung "Disetujui, siap diambil". */
+/** Peminjam: pengajuan atau permintaan disetujui. Statusnya langsung "Disetujui, siap diambil". */
 class PengajuanDisetujui extends PemberitahuanPikat
 {
     public function __construct(public Borrowing $pinjaman)

@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Collection;
 final readonly class KartuPinjam
 {
     /**
-     * @param  Collection<int, CatalogItem>  $jenis  jenis yang tampil ke siswa, dimuat dengan withCardCounts()
-     * @param  int  $batas  unit yang boleh dipegang satu siswa
+     * @param  Collection<int, CatalogItem>  $jenis  jenis yang tampil ke peminjamnya, dimuat dengan withCardCounts()
+     * @param  ?int  $batas  unit yang boleh dipegang satu siswa, atau null untuk Guru dan Kaprog yang tidak dibatasi
      * @param  ?CatalogItem  $jenisBatasJam  jenis dengan batas jam paling awal di kelompok ini
      */
     public function __construct(
@@ -20,7 +20,7 @@ final readonly class KartuPinjam
         public string $nama,
         public ?string $kelompok,
         public Collection $jenis,
-        public int $batas,
+        public ?int $batas,
         private ?CatalogItem $jenisBatasJam,
     ) {}
 
@@ -43,6 +43,17 @@ final readonly class KartuPinjam
     public function dipinjam(): int
     {
         return (int) $this->jenis->sum('issued_count');
+    }
+
+    /** Unit lagi yang boleh diambil orang yang sudah memegang $dipegang unit: yang tersedia, atau sisa jatahnya bila lebih kecil. */
+    public function bolehDiambil(int $dipegang): int
+    {
+        return $this->batas === null ? $this->tersedia() : max(0, min($this->tersedia(), $this->batas - $dipegang));
+    }
+
+    public function jatahHabis(int $dipegang): bool
+    {
+        return $this->batas !== null && $dipegang >= $this->batas;
     }
 
     /** Yang ikut diserahkan, atau null bila tidak ada atau belum diisi. */

@@ -40,7 +40,7 @@ class RingkasanAset extends StatsOverviewWidget
                 ->description('Siap dipinjam dan layak'),
             Stat::make('Sedang dipinjam', $this->countStatus(OperationalStatus::Borrowed))
                 ->icon(Heroicon::OutlinedArrowUpRight)
-                ->description('Sudah diserahkan ke siswa'),
+                ->description('Sudah diserahkan ke peminjam'),
             Stat::make('Menunggu pemeriksaan', $this->countStatus(OperationalStatus::PendingInspection))
                 ->icon(Heroicon::OutlinedClipboardDocumentList)
                 ->description('Sudah diterima, belum diperiksa'),

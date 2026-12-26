@@ -42,7 +42,7 @@ Butuh Docker dengan plugin Compose dan bash. Perintah di bawah untuk Linux, macO
    docker compose exec app php artisan db:seed
    ```
 
-   Akun `siswa`, `toolman`, `kaprog`, dan `admin` dibuat dengan kata sandi acak yang dicetak **sekali**. Untuk menentukannya sendiri, isi `PIKAT_PASSWORD_*` di `.env` sebelum langkah ini (minimal 12 karakter).
+   Akun `siswa`, `guru`, `toolman`, `kaprog`, dan `admin` dibuat dengan kata sandi acak yang dicetak **sekali**. Untuk menentukannya sendiri, isi `PIKAT_PASSWORD_*` di `.env` sebelum langkah ini (minimal 12 karakter).
 4. Buka http://localhost:8080. Pemeriksaan kesehatan ada di `/up`.
 
 Tanpa skrip: `cp .env.example .env`, isi `DB_PASSWORD` (`openssl rand -hex 24`) dan `APP_KEY` (`echo "base64:$(openssl rand -base64 32)"`), lalu di Linux `sudo chgrp 33 .env && chmod 640 .env` supaya grup `www-data` di container bisa membacanya.
@@ -150,6 +150,24 @@ docker compose exec -T -u www-data app php artisan pikat:izin-siswa - < izin_sis
 
 Kolom dan urutan langkah untuk server sekolah: [docs/IMPOR-ASET.md](IMPOR-ASET.md) bagian 5 dan 6.
 
+### Membuka barang untuk Guru dan Kaprog
+
+Guru dan Kaprog melihat semua jenis pinjaman yang punya unit "Tersedia", tanpa perlu dibuka di menu Katalog. Yang masih "Terpasang tetap" dibuka lewat menu Aset, oleh Toolman atau Admin:
+
+1. Cadangkan database: `sh scripts/backup.sh`.
+2. Pilih tab lokasinya, lalu buka saringan: Status "Terpasang tetap", "Kecuali kategori" (misal Furniture), dan "Kecuali tipe" (misal Kotak Penyimpanan). Tekan Terapkan.
+3. Centang kotak di kepala tabel, lalu "Pilih semua". Cocokkan jumlahnya sebelum lanjut.
+4. Tekan **Jadikan bisa dipinjam**, biarkan "Guru dan Kaprog saja", lalu Terapkan. Baca jumlah yang diubah dan yang dilewati.
+5. Unit bertanda "Perlu verifikasi" belum tampil sampai barangnya dilihat dan diverifikasi satu per satu.
+6. Isi kelengkapan jenisnya di menu Katalog (saringan "Kelengkapan belum diisi"). Selama kosong, jendela Serahkan memperingatkan dan kelengkapannya tidak ikut ditagih.
+7. Buat akun Guru di menu Pengguna, peran Guru.
+
+Barang yang ternyata dipatenkan dikembalikan dengan **Jadikan terpasang tetap**. Tanda "Khusus Guru dan Kaprog" satu unit bisa diubah lewat Ubah.
+
+Pilih "Siswa juga, bila jenisnya dibuka" hanya bila unitnya memang boleh dipinjam siswa. Bila jenisnya sudah terbuka, unitnya langsung tampil di katalog siswa.
+
+`pikat:impor-aset` yang memperbarui aset dengan `--status` mengikuti isi berkasnya, jadi unit yang sudah dibuka bisa kembali "Terpasang tetap". Perbarui kolom statusnya di berkas dulu.
+
 ### Survei evaluasi
 
 Menu **Survei** untuk siswa, Toolman, dan Kaprog (`/siswa/survei`, `/admin/survei`), hasilnya dibaca Admin di **Laporan > Masukan** (ringkasan, tabel, detail, ekspor CSV). Bawaan menyala hanya di `APP_ENV=demo`; `PIKAT_SURVEI=true` menyalakannya di tempat lain, `false` mematikannya. Saat mati tidak ada rute, menu, atau tombol survei. Pertanyaan ada di [app/Support/Survei/BankSurvei.php](../app/Support/Survei/BankSurvei.php).
@@ -175,8 +193,8 @@ Cadangan memuat database dan berkas unggahan. `restore.sh` hanya memulihkan ke p
 ## Status tanpa refresh dan notifikasi
 
 - Pinjaman saya, Katalog, antrean Meja Toolman, Ringkasan, dan Tindak lanjut memperbarui diri lewat polling Livewire setiap `PIKAT_POLL_DETIK` detik (bawaan 10). Polling ditahan selama ada jendela aksi terbuka atau kursor di kolom isian, dan hanya berjalan sesekali di tab latar.
-- Lonceng di kanan atas memuat notifikasi setiap `PIKAT_POLL_LONCENG_DETIK` detik (bawaan 30). Isinya: pengajuan baru dan permintaan tambah waktu (Toolman), pengajuan disetujui atau ditolak, permintaan diserahkan, tambah waktu diputuskan, sanksi dijatuhkan atau dicabut, dan pesan masuk (siswa), serta kerusakan yang diteruskan (Kaprog).
+- Lonceng di kanan atas memuat notifikasi setiap `PIKAT_POLL_LONCENG_DETIK` detik (bawaan 30). Isinya: pengajuan baru dan permintaan tambah waktu (Toolman), pengajuan disetujui atau ditolak, permintaan diserahkan, tambah waktu diputuskan, sanksi dijatuhkan atau dicabut, dan pesan masuk (peminjam), waktu kembali sudah lewat (Toolman dan peminjam), serta kerusakan yang diteruskan (Kaprog).
 - **Real time (opsional, bawaan mati).** Dengan `PIKAT_REALTIME=true`, container `reverb` mengirim sinyal kosong "ada yang baru" ke browser penerima, lalu lonceng, suara, antrean, Pinjaman saya, Katalog, dan Tindak lanjut disegarkan dalam waktu kurang dari 2 detik. Isinya tetap diambil lewat permintaan biasa yang memeriksa login. Polling di atas tidak berubah dan menjadi cadangan: bila `reverb` mati, tidak ada transaksi yang gagal, hanya kembali secepat polling. Nyalakan dengan `bin/siapkan-env realtime`, langkah lengkapnya di [RUNBOOK](RUNBOOK.md#notifikasi-real-time).
-- Suara notifikasi "Piiiikat": suara penting untuk pengajuan baru dan permintaan tambah waktu (Toolman) serta kerusakan yang diteruskan (Kaprog), suara lembut untuk yang lain. Berbunyi hanya saat notifikasi belum dibaca bertambah, satu kali per gelombang, di satu tab saja. Saklar **Suara notifikasi** dan tombol **Coba suara** ada di menu pengguna (pojok kanan atas). Bawaan: nyala untuk Toolman, Kaprog, dan Admin, mati untuk siswa. Browser baru mengizinkan suara setelah halaman disentuh atau diklik sekali.
+- Suara notifikasi "Piiiikat": suara penting untuk pengajuan baru dan permintaan tambah waktu (Toolman) serta kerusakan yang diteruskan (Kaprog), suara lembut untuk yang lain. Berbunyi hanya saat notifikasi belum dibaca bertambah, satu kali per gelombang, di satu tab saja. Saklar **Suara notifikasi** dan tombol **Coba suara** ada di menu pengguna (pojok kanan atas). Bawaan: nyala untuk Guru, Toolman, Kaprog, dan Admin, mati untuk siswa. Browser baru mengizinkan suara setelah halaman disentuh atau diklik sekali.
 - Mengganti suara: timpa `resources/sounds/pikat-penting.mp3` atau `pikat-lembut.mp3` (nama berkas tetap, sebaiknya di bawah 100 KB), lalu `docker compose up -d --build`. Vite dijalankan di dalam build Docker, jadi Node tidak perlu dipasang di server.
-- Service `scheduler` (`php artisan schedule:work`) menjalankan `pikat:periksa-terlambat` setiap menit dan memberi tahu Toolman sekali per transaksi yang lewat waktu kembali. Service ini ikut naik dengan `docker compose up -d`; cek dengan `docker compose logs scheduler`.
+- Service `scheduler` (`php artisan schedule:work`) menjalankan `pikat:periksa-terlambat` setiap menit dan memberi tahu Toolman dan peminjamnya sekali per transaksi yang lewat waktu kembali. Service ini ikut naik dengan `docker compose up -d`; cek dengan `docker compose logs scheduler`.

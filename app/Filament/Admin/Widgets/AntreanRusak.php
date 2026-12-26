@@ -32,7 +32,7 @@ class AntreanRusak extends Antrean
     protected function baris(Model $record): array
     {
         return [
-            ...$this->siswa($record->student),
+            ...$this->peminjam($record->student),
             'nomor' => $record->borrowingItem->borrowing->transaction_number,
             'barang' => [['nama' => $this->namaJenis($record->borrowingItem->catalogItem, 'borrowingItem.catalogItem'), 'nomor' => $record->asset->inventory_number]],
             'catatan' => 'Catatan: '.$record->damage_notes,

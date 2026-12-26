@@ -36,8 +36,9 @@ Siapa yang membawa router nomor 3, kapan kembalinya, dan adaptornya masih ada at
 | Peran | Tugasnya di PIKAT |
 |---|---|
 | **Siswa** | Meminjam alat, meminta barang habis pakai, meminta tambah waktu, dan melihat status pinjamannya |
-| **Toolman** | Menyetujui, memilih unit, menyerahkan, menerima kembali, memeriksa, serta mengelola aset, stok, dan akun siswa |
-| **Kaprog** | Melihat ringkasan dan menindaklanjuti kerusakan |
+| **Guru** | Meminjam seperti siswa, tanpa batas unit per kelompok dan tanpa sanksi, termasuk barang khusus Guru |
+| **Toolman** | Menyetujui, memilih unit, menyerahkan, menerima kembali, memeriksa, serta mengelola aset, stok, serta akun siswa dan Guru |
+| **Kaprog** | Melihat ringkasan, menindaklanjuti kerusakan, dan meminjam seperti Guru |
 | **Admin** | Semua wewenang Toolman, ditambah akun semua peran |
 
 Yang dijaga di server, bukan hanya di tampilan:
@@ -60,7 +61,7 @@ docker compose up -d --build --wait
 docker compose exec app php artisan db:seed
 ```
 
-Buka http://localhost:8080. Perintah terakhir mencetak kata sandi akun `siswa`, `toolman`, `kaprog`, dan `admin` satu kali, jadi simpan dulu.
+Buka http://localhost:8080. Perintah terakhir mencetak kata sandi akun `siswa`, `guru`, `toolman`, `kaprog`, dan `admin` satu kali, jadi simpan dulu.
 
 Untuk server sungguhan, impor data, dan cadangan, ikuti [panduan pengoperasian](docs/PENGOPERASIAN.md).
 
