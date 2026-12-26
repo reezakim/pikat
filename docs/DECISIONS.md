@@ -499,3 +499,13 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Data demo dibiarkan "belum diisi" | Alur dan teks tur demo tidak berubah | ya
 2026-12-26 | Host tepercaya dikosongkan di `TestCase::createApplication()` | Disimpan statis oleh `PeriksaHost`, jadi tes yang mengganti APP_ENV membocorkannya ke `LocalNetworkTest`. `PeriksaHost` tidak diubah | tidak
 2026-12-26 | Isian wajib yang bergantung pada pilihan lain di Terima kembali dan Kelengkapan dinilai server (`rule('required')`), bukan `required()` | Atribut HTML-nya membuat browser menahan simpan dengan pesannya sendiri, jadi pesan yang menyebut unit dan kelengkapan tidak pernah tampil. Isian yang sedang disembunyikan juga bisa menahan simpan | tidak
+
+**P42-B: Pinjaman saya**
+
+2026-12-26 | Kelengkapan rusak tidak dihitung di "Bawa N barang ini ke Toolman". Bila semuanya rusak, judulnya "Temui Toolman, 1 kelengkapan rusak" | Disetujui pemilik. Barangnya biasanya sudah di tangan Toolman | tidak
+2026-12-26 | Angka di judul menghitung buah, bukan baris: dua kabel yang kurang dari satu unit dihitung 2 | Disetujui pemilik. Sama dengan jumlah barang yang harus dibawa | tidak
+2026-12-26 | Waktu kembali yang bukan hari ini menyebut harinya: "Kembalikan Senin sebelum 15.00". Mulai tujuh hari ke depan memakai tanggal | Disetujui pemilik. Jam saja bisa dikira hari ini | tidak
+2026-12-26 | Lencana tambahan "Belum kembali" dan "Rusak" per unit | Disetujui pemilik. "2 dari 5 unit belum kembali" tidak menjawab unit yang mana | tidak
+2026-12-26 | Foto hanya tampil bila unitnya punya foto | Disetujui pemilik. Kotak kosong memakan tempat di HP | tidak
+2026-12-26 | Unit yang diserahkan tanpa kelengkapan tetap disebut: lencana "Tanpa adaptor" dan "Adaptor tidak ikut diserahkan" di rincian | Sebelumnya hanya yang jumlahnya lebih dari 0 yang tampil, jadi unitnya seperti terlewat. Siswa tetap tidak ditagih | tidak
+2026-12-26 | `BlokirPinjam` membawa judul, penjelasan, dan daftar kelengkapan untuk layar. `pesan` tetap ada untuk penolakan dan notifikasi | Layar tidak mengurai teks. Aturan penahanan tidak berubah | tidak

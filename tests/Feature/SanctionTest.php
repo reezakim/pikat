@@ -119,7 +119,8 @@ it('langsung memberi tahu saat Pinjam ditekan, tidak mengisi keranjang, dan meny
         ->call('tambah', $this->kabel->id)
         ->assertSet('keranjang', [])
         ->assertNotified('Belum bisa meminjam')
-        ->assertSee($pesan);
+        ->assertSee(['Belum bisa pinjam atau minta', "Pernah terlambat mengembalikan Laptop ACER ({$borrowing->transaction_number}). Berakhir Rabu, 2 Des 2026 pukul 12.00 WIB. Hanya Toolman yang bisa mencabutnya."]);
+    expect($this->sanctions->state($this->student)->pesan)->toBe($pesan);
 
     expect(DB::table('borrowing_sanctions')->sole()->ends_at)->toBe('2026-12-02 05:00:00');
 });
@@ -127,8 +128,8 @@ it('langsung memberi tahu saat Pinjam ditekan, tidak mengisi keranjang, dan meny
 it('tidak memulai sanksi hanya karena membuka Katalog atau Pinjaman saya', function () {
     ($this->terlambat)($this->laptop);
 
-    ($this->katalog)()->assertSee('Sanksi menunggu')->assertSee('Tang Krimping');
-    Livewire::test(PinjamanSaya::class)->assertSee('Sanksi menunggu');
+    ($this->katalog)()->assertSee('Sanksi 24 jam menunggu')->assertSee('Tang Krimping');
+    Livewire::test(PinjamanSaya::class)->assertSee('Sanksi 24 jam menunggu');
 
     expect(BorrowingSanction::sole()->starts_at)->toBeNull();
 });
@@ -196,7 +197,7 @@ it('memblokir tanpa hitung mundur selama barang terlambat belum kembali', functi
     $this->travel(61)->minutes();
 
     ($this->katalog)()
-        ->assertSee('Kembalikan Laptop ACER dulu, sudah terlambat.')->assertDontSee('Sisa waktu')
+        ->assertSee(['Kembalikan Laptop ACER sekarang', 'Sudah terlambat. Belum bisa pinjam atau minta sampai dikembalikan.'])->assertDontSee('Sisa waktu')
         ->call('tambah', $this->kabel->id)->assertSet('keranjang', [])->assertNotified('Belum bisa meminjam');
 
     expect(fn () => ($this->ajukan)())->toThrow(WorkflowException::class, 'Kembalikan Laptop ACER dulu');

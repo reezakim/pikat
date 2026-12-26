@@ -85,7 +85,7 @@ Setiap komponen punya keadaan: normal, hover, fokus (`focus-visible` jelas), non
 4. **Antrean (Meja Toolman).** Empat tabel ringkas dengan jumlah di judul, tombol aksi di baris. Daftar kosong menjelaskan apa yang bisa dilakukan.
 5. **Pemilih unit.** Daftar unit layak. Unit tidak layak ada di daftar tertutup "Tidak bisa dipinjamkan (N)", dikelompokkan menurut alasannya ("Rusak berat", "Terpasang tetap"), tidak bisa dipilih.
 6. **Ubin angka (Kaprog).** Angka 32px + label. Tanpa grafik mini, tanpa persentase tren, tanpa angka karangan.
-7. **Lini masa (siswa).** Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai. Langkah aktif ditandai ikon dan teks.
+7. **Bilah kemajuan (siswa).** Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai. Satu potongan per langkah, dengan nama langkah aktif dan "Langkah 4 dari 5".
 8. **Keadaan kosong dan galat.** Kalimat biasa yang menyebut penyebab dan langkah berikutnya.
 9. **Modal.** Menutup dengan `Esc` dan tombol Batal. Fokus kembali ke pemicu.
 10. **Formulir.** Label di atas input, teks bantu di bawah, tanda wajib jelas, galat di dekat kolomnya.

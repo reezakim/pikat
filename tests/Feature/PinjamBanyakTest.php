@@ -318,7 +318,7 @@ it('menyebut diminta dan disetujui di pinjaman, lini masa, dan notifikasi', func
     expect($this->student->notifications()->where('type', PengajuanDisetujui::class)->sole()->data['body'])->toContain('2x Switch (diminta 5, disetujui 2)')
         ->and(LiniMasa::untuk($pinjaman)[1]['label'])->toBe('Disetujui 2 dari 5 unit')
         ->and($pinjaman->shortages())->toBe(['Switch: diminta 5, disetujui 2']);
-    ($this->siswa)(PinjamanSaya::class)->assertSee('2x Switch (diminta 5, disetujui 2)')->assertSee('Disetujui 2 dari 5 unit')
+    ($this->siswa)(PinjamanSaya::class)->assertSee(['2x Switch', 'Disetujui 2 dari 5 unit (Switch: diminta 5, disetujui 2)'])
         ->assertDontSee('TL-SF1008D');
     ($this->petugas)(AntreanSiapDiambil::class)->assertSeeInOrder(['2x Switch - TL-SF1008D - TP-Link', 'diminta 5, disetujui 2'])
         ->mountAction(TestAction::make('serahkan')->table($pinjaman))->assertMountedActionModalSee('2x Switch (diminta 5, disetujui 2)')

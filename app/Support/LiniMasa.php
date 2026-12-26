@@ -46,7 +46,7 @@ class LiniMasa
     }
 
     /** "Disetujui 3 dari 5 unit" bila disetujui sebagian. */
-    private static function disetujui(Borrowing $borrowing): string
+    public static function disetujui(Borrowing $borrowing): string
     {
         $diminta = $borrowing->items->count();
         $diberikan = $borrowing->grantedItems()->count();

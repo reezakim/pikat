@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Exceptions\WorkflowException;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Str;
 
 /** Daftar kelengkapan satu jenis barang: null = belum diisi, [] = memang tanpa kelengkapan, selain itu [{nama, jumlah}]. */
 final class Kelengkapan
@@ -65,5 +67,24 @@ final class Kelengkapan
     public static function teks(array $isi): string
     {
         return implode(', ', array_map(fn (array $satu): string => "{$satu['jumlah']} {$satu['nama']}", $isi));
+    }
+
+    /** Nama di tengah kalimat: "adaptor", "kabel USB". Singkatan di depan tetap: "USB hub". */
+    public static function kecil(string $nama): string
+    {
+        return preg_match('/^\p{Lu}(?!\p{Lu})/u', $nama) === 1 ? Str::lcfirst($nama) : $nama;
+    }
+
+    /** Ikon menurut namanya. Yang tidak dikenal memakai ikon kelengkapan biasa. */
+    public static function ikon(string $nama): Heroicon
+    {
+        $nama = mb_strtolower($nama);
+
+        return match (true) {
+            Str::contains($nama, ['adaptor', 'adapter', 'charger', 'pengisi daya']) => Heroicon::OutlinedBolt,
+            Str::contains($nama, ['kabel', 'cable']) => Heroicon::OutlinedLink,
+            Str::contains($nama, ['unit utama', 'remote']) => Heroicon::OutlinedSignal,
+            default => Heroicon::OutlinedPuzzlePiece,
+        };
     }
 }

@@ -6,13 +6,13 @@ use App\Enums\BorrowingItemStatus;
 use App\Enums\InspectionType;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
-use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Models\BorrowingSanction;
 use App\Models\User;
 use App\Notifications\SanksiDicabut;
 use App\Notifications\SanksiDijatuhkan;
 use App\Support\BlokirPinjam;
+use App\Support\KelengkapanKurang;
 use App\Support\Waktu;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -167,17 +167,20 @@ class SanctionService
 
     private function overdue(User $student): ?BlokirPinjam
     {
-        $names = BorrowingItem::query()
+        $items = BorrowingItem::query()
             ->where('borrower_id', $student->id)
             ->where('borrowing_type', BorrowingItem::TYPE_LOAN)
             ->where('item_status', BorrowingItemStatus::Issued)
             ->whereHas('borrowing', fn ($query) => $query->where('approved_due_at', '<', now()))
-            ->with('catalogItem')->orderBy('id')->get()
-            ->map(fn (BorrowingItem $item): string => $item->studentName())->unique()->implode(', ');
+            ->with('catalogItem')->orderBy('id')->get();
+        $names = $items->map(fn (BorrowingItem $item): string => $item->studentName())->unique()->implode(', ');
 
-        return $names === ''
-            ? null
-            : new BlokirPinjam(BlokirPinjam::LEWAT_TENGGAT, __('peminjaman.blokir_terlambat', ['barang' => $names]));
+        return $items->isEmpty() ? null : new BlokirPinjam(
+            BlokirPinjam::LEWAT_TENGGAT,
+            __('peminjaman.blokir_terlambat', ['barang' => $names]),
+            'Kembalikan '.($items->count() === 1 ? $names : "{$items->count()} unit").' sekarang',
+            'Sudah terlambat'.($items->count() === 1 ? '' : ": {$names}").'. Belum bisa pinjam atau minta sampai dikembalikan.',
+        );
     }
 
     /** Kewajiban yang belum selesai, bukan hukuman (BR-068). Lepas sendiri begitu Toolman menyelesaikan semuanya. */
@@ -187,12 +190,15 @@ class SanctionService
             return null;
         }
 
-        $parts = $this->components->outstanding($student)->map(fn (BorrowingComponent $component): string => "{$component->problem()}, untuk "
-            ."{$component->borrowingItem->studentName()} {$component->borrowingItem->asset->inventory_number} ({$component->borrowingItem->borrowing->transaction_number})");
+        $parts = $this->components->outstanding($student);
+        $missing = new KelengkapanKurang($parts);
 
         return $parts->isEmpty() ? null : new BlokirPinjam(
             BlokirPinjam::KELENGKAPAN,
-            "Ada kelengkapan yang belum selesai: {$parts->implode('; ')}. Bawa ke Toolman. Setelah diselesaikan, kamu bisa meminjam lagi.",
+            "{$missing->perintah()} ".__('peminjaman.sampai_beres'),
+            $missing->judul(),
+            __('peminjaman.sampai_beres'),
+            kelengkapan: $missing->daftar(),
         );
     }
 
@@ -205,6 +211,8 @@ class SanctionService
             BlokirPinjam::BERJALAN,
             "Kamu tidak bisa meminjam karena pernah terlambat mengembalikan {$this->causes($sanctions)}. "
                 .'Tunggu '.Waktu::hitungMundur($until).' lagi, sampai '.Waktu::lengkap($until).'. Hanya Toolman yang bisa mencabutnya.',
+            'Belum bisa pinjam atau minta',
+            "Pernah terlambat mengembalikan {$this->causes($sanctions)}. Berakhir ".Waktu::lengkap($until).'. Hanya Toolman yang bisa mencabutnya.',
             $until,
         );
     }
@@ -217,6 +225,8 @@ class SanctionService
             BlokirPinjam::MENUNGGU,
             "Sanksi menunggu karena terlambat mengembalikan {$this->causes($sanctions)}. Mulai berlaku "
                 .self::HOURS.' jam saat kamu menekan Pinjam atau Minta.',
+            'Sanksi '.self::HOURS.' jam menunggu',
+            "Karena terlambat mengembalikan {$this->causes($sanctions)}. Mulai berlaku saat kamu menekan Pinjam atau Minta.",
         );
     }
 

@@ -2,6 +2,10 @@
 
 ## Belum dirilis
 
+- **Pinjaman saya langsung menjawab "aku harus apa".** Tiap pinjaman punya satu kotak status, bilah kemajuan, dan satu lencana per unit. Rincian lain ada di "Lihat rincian". Pinjaman yang sudah berakhir menjadi satu baris yang bisa dibuka.
+- **Kotak "Bawa ini ke Toolman"** di Pinjaman saya dan Katalog menyebut tiap kelengkapan yang belum kembali, barangnya, dan nomor unitnya. Penahanan karena terlambat dan sanksi memakai susunan yang sama.
+- **Unit yang diserahkan tanpa adaptor** tampil dengan lencana "Tanpa adaptor", sebelumnya tidak disebut di daftar kelengkapan.
+- Pesan penolakan dan notifikasi kelengkapan lebih pendek dan diawali perintahnya.
 - **Kelengkapan alat ikut dipertanggungjawabkan.** Adaptor, kabel, dan lainnya diatur per jenis di menu Katalog atau lewat `izin_siswa.csv`, dicatat saat diserahkan, dan dicek satu per satu saat kembali.
 - **Unit yang kelengkapannya kurang tidak dipinjamkan lagi** sampai Toolman menekan Kelengkapan: Terima susulan, atau Tutup tanpa kelengkapan dengan alasan. Unit lain di transaksi yang sama tetap bisa diperiksa.
 - **Siswa yang kelengkapannya belum selesai belum bisa mengajukan lagi**, dan mendapat notifikasi. Dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`. Menunggu pengesahan sekolah.

@@ -18,8 +18,14 @@ readonly class BlokirPinjam
 
     public function __construct(
         public string $jenis,
+        /** Kalimat utuh untuk penolakan dan notifikasi. */
         public string $pesan,
+        /** Perintah atau keadaan, untuk judul spanduk. */
+        public string $judul,
+        public string $penjelasan,
         public ?CarbonInterface $sampai = null,
+        /** @var list<array{id: int, jumlah: int, nama: string, barang: string, nomor: string, rusak: bool}> */
+        public array $kelengkapan = [],
     ) {}
 
     /** Sisa detik menurut server. Hitung mundur di layar mulai dari angka ini. */

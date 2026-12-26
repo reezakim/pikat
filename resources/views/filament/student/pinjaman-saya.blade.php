@@ -1,6 +1,7 @@
 @php
     use App\Support\LiniMasa;
-    use App\Support\Waktu;
+    use App\Support\StatusSiswa;
+    use App\Support\UnitSiswa;
 @endphp
 
 <x-filament-panels::page>
@@ -17,115 +18,84 @@
     @endif
 
     @forelse ($pinjaman as $transaksi)
-        <article class="pikat-pinjaman" id="pinjaman-{{ $transaksi->id }}" wire:key="pinjaman-{{ $transaksi->id }}">
-            {{-- Tur demo menyorot pinjaman milik ceritanya, bukan yang terbaru. --}}
-            <header @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('status-pinjaman', $transaksi->id)) data-tour="{{ $penanda['data-tour'] }}" @endif>
-                <div>
-                    <h2>{{ $transaksi->studentSummary() }}</h2>
-                    <p class="pikat-nomor">{{ $transaksi->transaction_number }}</p>
-                </div>
-                <x-filament::badge :color="$transaksi->status->getColor()" :icon="$transaksi->status->getIcon()">{{ $transaksi->status->getLabel() }}</x-filament::badge>
-            </header>
+        @php
+            $status = StatusSiswa::untuk($transaksi);
+            $unit = UnitSiswa::untuk($transaksi);
+            $sebagian = $transaksi->shortages() === [] ? null : LiniMasa::disetujui($transaksi).' ('.implode('; ', $transaksi->shortages()).')';
+            // Tur demo menyorot pinjaman milik ceritanya, bukan yang terbaru.
+            $penanda = \App\Filament\Support\TurDemo::tandaPinjaman('status-pinjaman', $transaksi->id)['data-tour'] ?? null;
+        @endphp
 
-            <ol class="pikat-lini-masa">
-                @foreach (LiniMasa::untuk($transaksi) as $langkah)
-                    <li class="is-{{ $langkah['state'] }}" @if ($langkah['state'] === 'current') aria-current="step" @endif>
-                        <x-filament::icon :icon="match ($langkah['state']) {
-                            'done' => 'heroicon-m-check-circle',
-                            'current' => 'heroicon-m-arrow-right-circle',
-                            'stopped' => 'heroicon-m-x-circle',
-                            default => 'heroicon-o-minus-circle',
-                        }" class="pikat-ikon" />
-                        <span>{{ $langkah['label'] }}</span>
-                    </li>
-                @endforeach
-            </ol>
-
-            <dl class="pikat-ringkasan">
-                <div><dt>Tujuan</dt><dd>{{ $transaksi->purpose }}</dd></div>
-                @if ($transaksi->isRequest())
-                    <div>
-                        <dt>Jumlah</dt>
-                        <dd>
-                            @foreach ($transaksi->items as $item)
-                                <span class="pikat-baris">{{ $item->studentName() }}: {{ $item->quantityDetail() }}</span>
-                            @endforeach
-                        </dd>
-                    </div>
-                @else
-                    <div>
-                        <dt>{{ $transaksi->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt>
-                        <dd>{{ Waktu::tampil($transaksi->dueAt()) }}</dd>
-                    </div>
-                @endif
-                @if ($transaksi->isPastDue())
-                    <div><dt>Perhatian</dt><dd class="pikat-bahaya">{{ __('peminjaman.perhatian_terlambat') }}</dd></div>
-                @endif
-                @if ($transaksi->rejection_reason)
-                    <div><dt>Alasan ditolak</dt><dd>{{ $transaksi->rejection_reason }}</dd></div>
-                @endif
-                @if ($transaksi->shortages() !== [])
-                    <div>
-                        <dt>Jumlah</dt>
-                        <dd>
-                            @foreach ($transaksi->shortages() as $kurang)
-                                <span class="pikat-baris">{{ $kurang }}</span>
-                            @endforeach
-                        </dd>
-                    </div>
-                @endif
-                @if ($transaksi->items->pluck('asset')->filter()->isNotEmpty())
-                    <div>
-                        <dt>Unit</dt>
-                        <dd>
-                            {{-- Unit dengan foto dan status yang sama digabung, nomornya diringkas. --}}
-                            @foreach ($transaksi->items->whereNotNull('asset')->groupBy(fn ($item) => $item->asset->displayPhoto()?->id.'|'.$item->item_status->value) as $sama)
-                                @php($nomor = \App\Support\Ringkas::nomor($sama->pluck('asset.inventory_number')))
-                                <span class="pikat-baris"><img class="pikat-foto-unit" src="{{ \App\Filament\Support\FotoBarang::url($sama->first()->asset->displayPhoto()) }}" alt="Foto {{ $nomor }}" loading="lazy"> <span class="pikat-nomor">{{ $nomor }}</span> {{ $sama->first()->item_status->getLabel() }}</span>
-                            @endforeach
-                        </dd>
-                    </div>
-                @endif
-                @if ($transaksi->componentLines() !== [])
-                    <div>
-                        <dt>Kelengkapan</dt>
-                        <dd>
-                            @foreach ($transaksi->componentLines() as $nomor => $isi)
-                                <span class="pikat-baris"><span class="pikat-nomor">{{ $nomor }}</span>: {{ $isi }}</span>
-                            @endforeach
-                            @if ($transaksi->items->contains(fn ($item) => $item->hasUnresolvedComponents()))
-                                <span class="pikat-baris pikat-bahaya">Bawa kelengkapan yang kurang atau rusak ke Toolman.</span>
+        @if (StatusSiswa::sudahBerakhir($transaksi))
+            <article class="pikat-pinjaman is-berakhir" id="pinjaman-{{ $transaksi->id }}" wire:key="pinjaman-{{ $transaksi->id }}-berakhir">
+                {{-- wire:ignore.self: lipatan yang dibuka siswa tidak ditutup oleh polling. --}}
+                <details class="pikat-lipat" wire:ignore.self>
+                    <summary @if ($penanda) data-tour="{{ $penanda }}" @endif>
+                        <span class="pikat-berakhir-isi">
+                            <strong>{{ $transaksi->studentTitle() }}</strong>
+                            <span class="pikat-nomor">{{ $transaksi->transaction_number }}</span>
+                            @if ($sebagian)
+                                <span class="pikat-kecil">{{ $sebagian }}</span>
                             @endif
-                        </dd>
-                    </div>
+                        </span>
+                        <span class="pikat-status-kecil is-{{ $status->nada }}"><x-filament::icon :icon="$status->ikon" class="pikat-ikon" /> {{ $status->judul }}</span>
+                        <x-filament::icon icon="heroicon-m-chevron-down" class="pikat-ikon pikat-panah" />
+                    </summary>
+                    @include('filament.student.unit-siswa')
+                    @include('filament.student.rincian-pinjaman')
+                </details>
+                @if ($transaksi->rejection_reason)
+                    <p class="pikat-alasan">{{ $status->keterangan }}</p>
                 @endif
-                @foreach ($transaksi->items->pluck('followUp')->filter() as $kasus)
+                @include('filament.student.kabar-kerusakan')
+            </article>
+        @else
+            <article class="pikat-pinjaman is-berjalan" id="pinjaman-{{ $transaksi->id }}" wire:key="pinjaman-{{ $transaksi->id }}">
+                <header @if ($penanda) data-tour="{{ $penanda }}" @endif>
                     <div>
-                        <dt>Kerusakan</dt>
-                        <dd>
-                            <span class="pikat-baris">{{ $kasus->studentLine() }}</span>
-                            @foreach ($kasus->messages as $pesan)
-                                <span class="pikat-baris pikat-isi-pesan">Pesan Kaprog: {{ $pesan->body }}</span>
-                            @endforeach
-                        </dd>
+                        <h2>{{ $transaksi->studentTitle() }}</h2>
+                        <p class="pikat-nomor">{{ $transaksi->transaction_number }}</p>
                     </div>
-                @endforeach
-                @if ($transaksi->extensions->isNotEmpty())
-                    <div>
-                        <dt>Tambah waktu</dt>
-                        <dd>
-                            @foreach ($transaksi->extensions as $permintaan)
-                                <span class="pikat-baris">{{ $permintaan->summary() }}</span>
-                            @endforeach
-                        </dd>
+                    <div class="pikat-status is-{{ $status->nada }}">
+                        <x-filament::icon :icon="$status->ikon" />
+                        <div>
+                            <p class="pikat-status-judul">{{ $status->judul }}</p>
+                            @if ($status->keterangan)
+                                <p>{{ $status->keterangan }}</p>
+                            @endif
+                        </div>
                     </div>
-                @endif
-            </dl>
+                </header>
 
-            @if ($transaksi->approved_due_at && $tambahWaktu->blockReason($transaksi) === null)
-                <div>{{ ($this->tambahWaktuAction)(['pinjaman' => $transaksi->id]) }}</div>
-            @endif
-        </article>
+                @php
+                    $langkah = LiniMasa::untuk($transaksi);
+                    $sekarang = array_search('current', array_column($langkah, 'state'), true);
+                @endphp
+                <div class="pikat-kemajuan">
+                    <ol>
+                        @foreach ($langkah as $satu)
+                            <li class="is-{{ $satu['state'] }}" @if ($satu['state'] === 'current') aria-current="step" @endif><span class="fi-sr-only">{{ $satu['label'] }}{{ ['done' => ', sudah', 'current' => ', sekarang', 'todo' => ', belum'][$satu['state']] }}</span></li>
+                        @endforeach
+                    </ol>
+                    <p aria-hidden="true"><strong>{{ $langkah[$sekarang]['label'] }}</strong> <span>Langkah {{ $sekarang + 1 }} dari {{ count($langkah) }}</span></p>
+                    @if ($sebagian)
+                        <p class="pikat-kecil">{{ $sebagian }}</p>
+                    @endif
+                </div>
+
+                @include('filament.student.unit-siswa')
+                @include('filament.student.kabar-kerusakan')
+
+                @if ($transaksi->approved_due_at && $tambahWaktu->blockReason($transaksi) === null)
+                    <div>{{ ($this->tambahWaktuAction)(['pinjaman' => $transaksi->id]) }}</div>
+                @endif
+
+                <details class="pikat-lipat" wire:ignore.self>
+                    <summary><x-filament::icon icon="heroicon-m-chevron-down" class="pikat-ikon pikat-panah" /> Lihat rincian</summary>
+                    @include('filament.student.rincian-pinjaman')
+                </details>
+            </article>
+        @endif
     @empty
         <x-filament::empty-state icon="heroicon-o-clipboard-document-list" heading="Kamu belum pernah meminjam atau meminta" description="Buka Katalog, pilih barang, lalu ajukan." />
     @endforelse

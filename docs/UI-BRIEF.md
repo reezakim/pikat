@@ -46,8 +46,45 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 - Satu kartu per kelompok barang: nama kelompok, "Tersedia N dari M unit", rincian merek dan model bisa dibuka.
 - Tombol "Pinjam", lalu tombol kurang dan tambah untuk jumlahnya, keranjang kecil, lalu formulir singkat (tujuan, tenggat yang diminta).
 - Kartu dan jendela Ajukan menyebut "Termasuk: 1 Adaptor. Wajib kembali lengkap." Bila berbeda dalam satu kelompok: "Kelengkapan mengikuti unit yang diberikan."
-- Pinjaman saya menampilkan kelengkapan yang benar-benar diterima per unit, dan hasilnya setelah kembali.
-- Halaman "Pinjaman saya" dengan lini masa: Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai.
+
+### 4. Pinjaman saya
+Siswa langsung tahu ada apa, barang mana, dan harus melakukan apa.
+
+**Kotak penahanan** (juga di Katalog): judul berupa perintah atau keadaan, lalu satu baris penjelasan. Hitung mundur hanya saat sanksi berjalan.
+
+| Keadaan | Judul |
+|---|---|
+| Lewat tenggat | "Kembalikan Laptop ACER sekarang" atau "Kembalikan 3 unit sekarang" |
+| Kelengkapan belum kembali | "Bawa 2 barang ini ke Toolman" |
+| Semua kelengkapannya rusak | "Temui Toolman, 1 kelengkapan rusak" |
+| Sanksi berjalan | "Belum bisa pinjam atau minta" |
+| Sanksi menunggu | "Sanksi 24 jam menunggu" |
+
+- Kelengkapan: satu kartu masing-masing berisi ikon, "1 Adaptor", nama barang, dan nomor unit. Yang rusak berlencana "Rusak" dan tidak dihitung di "Bawa ...". Lebih dari 4: sisanya di "Lihat 3 lainnya".
+- Penutupnya bergembok: "Belum bisa pinjam atau minta sampai ini beres."
+
+**Kartu pinjaman yang berjalan**, dari atas ke bawah:
+1. Nama barang dan nomor transaksi.
+2. Satu kotak status (`App\Support\StatusSiswa`), misalnya "Kembalikan sebelum 15.00" / "Hari ini, 26 Des, ke Toolman. Bawa 3 adaptornya juga." Bila bukan hari ini, harinya disebut. Urutan bila beberapa berlaku: terlambat, unit belum kembali, kelengkapan kurang, tindak lanjut, status biasa.
+3. Bilah kemajuan: Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai, dengan nama langkah sekarang dan "Langkah 4 dari 5". Pembaca layar mendapat semua langkah. "Disetujui 3 dari 5 unit" ada di bawahnya.
+4. Daftar unit (`App\Support\UnitSiswa`): nama, nomor, dan satu lencana. Yang bermasalah paling atas, dan yang sejenis dengan keadaan sama digabung.
+5. Kerusakan dan pesan Kaprog, tidak pernah dilipat. Lalu tombol "Ajukan tambah waktu".
+6. "Lihat rincian", tertutup dari awal: tujuan, waktu kembali, kelengkapan, dan tambah waktu.
+
+| Lencana unit | Artinya |
+|---|---|
+| Belum kembali | Unit lain di transaksi itu sudah kembali |
+| Adaptor belum | Unitnya kembali, adaptornya belum |
+| Adaptor rusak | Adaptornya kembali rusak |
+| Rusak | Unitnya sedang ditindaklanjuti |
+| 3 adaptor | Sedang dipegang bersama unitnya |
+| Lengkap | Kembali lengkap |
+| Tanpa adaptor | Diserahkan tanpa adaptor, jadi tidak ditagih |
+| Ditutup Toolman | Kekurangannya ditutup Toolman |
+
+- Selesai, ditolak, dan dibatalkan: satu baris yang bisa dibuka, tanpa bilah kemajuan. Alasan ditolak, kerusakan, dan pesan Kaprog tetap di luar lipatan.
+- Ikon kelengkapan dipilih dari namanya di `App\Support\Kelengkapan::ikon()`: petir untuk adaptor, tautan untuk kabel, sinyal untuk unit utama dan remote, keping puzzle untuk lainnya.
+- Jangan menulis "hilang" sebelum Toolman menutup kasusnya.
 
 ### Kaprog (hanya-baca)
 Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak lanjut. Tanpa tombol aksi.

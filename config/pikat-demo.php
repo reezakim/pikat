@@ -51,8 +51,8 @@ return [
                     'catatan' => 'Muncul [Belum bisa meminjam]? Data contoh membuat siswa demo kena sanksi. Minta Toolman menekan [Cabut sanksi].',
                 ],
                 ['teks' => 'Pindah ke tab [Minta], cari Connector RJ45, tekan [Minta], lalu [Ajukan permintaan]. Isi jumlah dan [Tujuan], lalu tekan [Ajukan].'],
-                ['teks' => 'Buka [Pinjaman saya]. Pengajuan barumu berstatus [Menunggu persetujuan].'],
-                ['teks' => 'Setelah Toolman memproses, muat ulang [Pinjaman saya]. Statusnya berganti menjadi [Disetujui, siap diambil], lalu [Sedang dipinjam].'],
+                ['teks' => 'Buka [Pinjaman saya]. Di pengajuan barumu tertulis [Tunggu persetujuan Toolman].'],
+                ['teks' => 'Setelah Toolman memproses, muat ulang [Pinjaman saya]. Tulisannya berganti menjadi [Ambil barangnya di Toolman], lalu kapan barangnya harus kembali.'],
             ],
         ],
         'toolman' => [
@@ -119,7 +119,7 @@ return [
                 ['id' => 'isi-permintaan', 'halaman' => 'katalog', 'sasaran' => 'jendela-minta', 'jendela' => true, 'judul' => 'Isi permintaan', 'teks' => 'Isi jumlah dan [Tujuan], lalu tekan [Ajukan].', 'maju' => ['fakta' => 'permintaan-diajukan'], 'syarat' => ['muncul' => 'jendela-minta'], 'kembali' => 'ajukan-permintaan', 'misi' => 2],
                 [
                     'id' => 'status-menunggu', 'halaman' => 'pinjaman', 'sasaran' => 'status-pinjaman', 'judul' => 'Pinjaman saya',
-                    'teks' => 'Ini [Pinjaman saya]. Pinjaman yang tadi kamu ajukan berstatus [Menunggu persetujuan].',
+                    'teks' => 'Ini [Pinjaman saya]. Di pinjaman yang tadi kamu ajukan tertulis [Tunggu persetujuan Toolman].',
                     'kosong' => 'Pinjaman yang tadi kamu ajukan tidak ada di halaman ini.',
                     'maju' => 'lanjut', 'misi' => 3,
                 ],
@@ -160,7 +160,7 @@ return [
                 ['id' => 'buka-pinjaman', 'sasaran' => 'nav-pinjaman', 'judul' => 'Pinjaman saya', 'teks' => 'Buka [Pinjaman saya].', 'maju' => ['halaman' => 'pinjaman']],
                 [
                     'id' => 'status-dipinjam', 'halaman' => 'pinjaman', 'sasaran' => 'status-pinjaman', 'judul' => 'Status berubah sendiri',
-                    'teks' => 'Statusnya sekarang [Sedang dipinjam]. Siswa yang sedang membuka halaman ini melihatnya berganti sendiri, tanpa memuat ulang.',
+                    'teks' => 'Sekarang tertulis kapan barangnya harus kembali. Siswa yang sedang membuka halaman ini melihatnya berganti sendiri, tanpa memuat ulang.',
                     'kosong' => 'Pinjaman di cerita ini tidak ada di halaman ini.',
                     'maju' => 'lanjut', 'misi' => 4,
                 ],

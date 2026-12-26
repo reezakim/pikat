@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Borrowing;
 use App\Models\BorrowingComponent;
+use App\Support\KelengkapanKurang;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Siswa: unitnya sudah diterima, tetapi ada kelengkapan yang belum kembali atau rusak. */
@@ -12,20 +13,18 @@ class KelengkapanBelumKembali extends PemberitahuanPikat
     /** @param  Collection<int, BorrowingComponent>  $kelengkapan */
     public function __construct(public Borrowing $pinjaman, public Collection $kelengkapan)
     {
-        $kelengkapan->loadMissing('borrowingItem.asset');
+        $kelengkapan->loadMissing(['borrowingItem.asset', 'borrowingItem.borrowing']);
     }
 
     public function judul(): string
     {
-        return 'Kelengkapan belum selesai';
+        return (new KelengkapanKurang($this->kelengkapan))->judul();
     }
 
     public function isi(): string
     {
-        $daftar = $this->kelengkapan->map(fn (BorrowingComponent $satu): string => "{$satu->problem()} ({$satu->borrowingItem->asset->inventory_number})")->implode(', ');
-
-        return self::potong("{$this->pinjaman->transaction_number}: {$daftar}", 300).'. Bawa ke Toolman.'
-            .(config('pikat.tahan_kelengkapan') ? ' Kamu belum bisa meminjam lagi sampai ini selesai.' : '');
+        return self::potong((new KelengkapanKurang($this->kelengkapan))->perintah(), 300)
+            .(config('pikat.tahan_kelengkapan') ? ' '.__('peminjaman.sampai_beres') : '');
     }
 
     public function tautan(): string

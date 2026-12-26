@@ -27,7 +27,7 @@ class KelengkapanSelesai extends PemberitahuanPikat
 
         return self::potong("{$this->pinjaman->transaction_number}: {$daftar}", 300)
             .($this->diterima() ? ' sudah diterima.' : ' ditutup tanpa barangnya.')
-            .($this->semuaSelesai ? ' Tidak ada lagi kelengkapan yang harus kamu bawa.' : ' Masih ada kelengkapan lain yang belum selesai.');
+            .($this->semuaSelesai ? ' Tidak ada lagi yang harus kamu bawa.' : ' Masih ada yang lain, cek Pinjaman saya.');
     }
 
     public function tautan(): string

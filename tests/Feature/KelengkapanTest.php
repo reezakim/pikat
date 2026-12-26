@@ -96,11 +96,11 @@ it('menahan unit dan siswanya sampai adaptor diterima susulan', function () {
         ->and($pinjaman->fresh()->status)->toBe(BorrowingStatus::ReturnReceived)
         ->and(fn () => ($this->layak)($pinjaman))->toThrow(WorkflowException::class, "{$unit->inventory_number}: Adaptor belum kembali. Selesaikan dulu lewat Kelengkapan");
 
-    $pesan = "Adaptor belum kembali, untuk Switch {$unit->inventory_number} ({$pinjaman->transaction_number}). Bawa ke Toolman.";
+    $pesan = "Bawa ke Toolman: Adaptor {$unit->inventory_number} ({$pinjaman->transaction_number}). Belum bisa pinjam atau minta sampai ini beres.";
     expect(fn () => $this->flow->request($this->student, 'Praktik', now()->addDay(), [$this->switch->id => 1]))->toThrow(WorkflowException::class, $pesan)
         ->and(fn () => app(ConsumableWorkflow::class)->request($this->student, 'Praktik', [$this->switch->id => 1]))->toThrow(WorkflowException::class, $pesan)
-        ->and($this->student->notifications()->where('type', KelengkapanBelumKembali::class)->sole()->data['body'])
-        ->toContain("Adaptor belum kembali ({$unit->inventory_number})")->toContain($pinjaman->transaction_number)->not->toContain('hilang');
+        ->and($this->student->notifications()->where('type', KelengkapanBelumKembali::class)->sole()->data)
+        ->toMatchArray(['title' => 'Bawa 1 barang ini ke Toolman', 'body' => $pesan]);
 
     $this->parts->receiveLate($pinjaman, $this->toolman, ($this->bagian)($pinjaman));
     expect(BorrowingComponent::sole())->verification_status->toBe(ComponentStatus::Matched)->returned_quantity->toBe(1)->resolved_by->toBe($this->toolman->id)->resolved_at->not->toBeNull()
@@ -307,7 +307,8 @@ it('mengisi jumlah dari Katalog saat menyerahkan dan bisa dikurangi', function (
     ($this->petugas)(AntreanSiapDiambil::class)->mountAction(TestAction::make('serahkan')->table($pinjaman))
         ->fillForm([$isian($dua) => 0])->callMountedAction()->assertHasNoFormErrors();
     expect($satu->components()->sole()->issued_quantity)->toBe(1)->and($dua->components()->sole()->issued_quantity)->toBe(0)
-        ->and($pinjaman->fresh()->load('items.components', 'items.asset')->componentLines())->toBe([$satu->asset->inventory_number => '1 Adaptor']);
+        ->and($pinjaman->fresh()->load('items.components', 'items.asset')->componentLines())
+        ->toBe([$satu->asset->inventory_number => '1 Adaptor', $dua->asset->inventory_number => 'Adaptor tidak ikut diserahkan']);
 });
 
 it('mewajibkan tiap kelengkapan dicek di jendela Terima kembali, kosong dari awal', function () {
@@ -381,10 +382,10 @@ it('memberi tahu siswa apa yang ikut dipinjam dan apa yang belum kembali', funct
         ->call('tambah', $this->switch->id)->mountAction('ajukan')->assertMountedActionModalSee('Termasuk: 1 Adaptor. Wajib kembali lengkap.');
 
     $pinjaman = ($this->serahkan)($this->switch);
-    ($this->siswa)(PinjamanSaya::class)->assertSee('1 Adaptor')->assertDontSee('Bawa kelengkapan');
+    ($this->siswa)(PinjamanSaya::class)->assertSee('Bawa adaptornya juga.')->assertDontSee('ke Toolman: ')->assertDontSee('Bawa 1 barang');
     ($this->terima)($pinjaman);
-    ($this->siswa)(PinjamanSaya::class)->assertSee('1 Adaptor (belum kembali, perlu dicek)')->assertSee('Bawa kelengkapan yang kurang atau rusak ke Toolman.')->assertDontSee('hilang');
-    ($this->siswa)(Katalog::class)->assertSee('Ada kelengkapan yang belum selesai')
+    ($this->siswa)(PinjamanSaya::class)->assertSee(['Bawa 1 barang ini ke Toolman', '1 kelengkapan belum kembali', '1 Adaptor (belum kembali, perlu dicek)'])->assertDontSee('hilang');
+    ($this->siswa)(Katalog::class)->assertSee(['Bawa 1 barang ini ke Toolman', 'Belum bisa pinjam atau minta sampai ini beres.'])
         ->call('tambah', $this->switch->id)->assertNotified('Belum bisa meminjam');
 });
 

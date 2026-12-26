@@ -257,11 +257,62 @@
 .pikat-pinjaman { display: grid; gap: 16px; padding: 16px; background: var(--pk-surface); border: 1px solid var(--pk-line); border-radius: 8px; }
 .pikat-pinjaman header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .pikat-pinjaman header .pikat-nomor { font-size: 12px; color: var(--pk-text-2); }
-.pikat-lini-masa { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0; padding: 12px 0; border-block: 1px solid var(--pk-line); }
-.pikat-lini-masa li { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--pk-text-2); }
-.pikat-lini-masa .is-done { color: var(--pk-ok); }
-.pikat-lini-masa .is-current { color: var(--pk-primary); font-weight: 600; }
-.pikat-lini-masa .is-stopped { color: var(--pk-bad); font-weight: 600; }
+.is-berjalan > header { display: grid; justify-content: stretch; gap: 16px; }
+.pikat-status { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.pikat-status > .fi-icon { width: 32px; height: 32px; flex-shrink: 0; }
+.pikat-status-judul { font-size: 16px; font-weight: 600; }
+:is(.pikat-status, .pikat-status-kecil).is-bahaya { background: #FEF2F2; color: var(--pk-bad); }
+:is(.pikat-status, .pikat-status-kecil).is-tunggu { background: #FFFBEB; color: var(--pk-warn); }
+:is(.pikat-status, .pikat-status-kecil).is-jalan { background: #F0F9FF; color: var(--pk-run); }
+:is(.pikat-status, .pikat-status-kecil).is-beres { background: #F0FDF4; color: var(--pk-ok); }
+:is(.pikat-status, .pikat-status-kecil).is-netral { background: #F1F5F9; color: #334155; }
+.pikat-kemajuan ol { display: flex; gap: 4px; list-style: none; margin: 0 0 8px; padding: 0; }
+.pikat-kemajuan li { flex: 1; height: 6px; border-radius: 9999px; background: var(--pk-line); }
+.pikat-kemajuan li.is-done { background: var(--pk-ok); }
+.pikat-kemajuan li.is-current { background: var(--pk-primary); }
+.pikat-kemajuan p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font-size: 14px; color: var(--pk-text-2); }
+.pikat-kemajuan strong { font-weight: 600; color: var(--pk-primary); }
+.pikat-kemajuan p.pikat-kecil { display: block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
+
+.pikat-unit-siswa { display: grid; column-gap: 24px; list-style: none; margin: 0; padding: 0; font-size: 14px; overflow-wrap: anywhere; }
+.pikat-unit-siswa li { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--pk-line); }
+.pikat-unit-siswa li > div { flex: 1 1 0; min-width: 0; font-weight: 500; }
+.pikat-unit-siswa .pikat-nomor { font-size: 12px; font-weight: 400; color: var(--pk-text-2); }
+.pikat-unit-siswa .pikat-foto-unit { flex-shrink: 0; margin-right: 0; }
+.pikat-unit-siswa .fi-badge { flex: 0 1 auto; max-width: 55%; border-radius: 12px; text-align: start; }
+.pikat-unit-siswa :is(.fi-badge, .fi-badge-label) { white-space: normal; overflow: visible; }
+
+/* Lipatan siswa: Lihat rincian, Lihat lainnya, dan kartu yang sudah berakhir */
+.pikat-lipat > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 500; color: var(--pk-primary); cursor: pointer; list-style: none; }
+.pikat-lipat > summary::-webkit-details-marker { display: none; }
+.pikat-lipat[open] > summary .pikat-panah { transform: rotate(180deg); }
+.is-berakhir { gap: 8px; padding-block: 8px; }
+.is-berakhir summary { flex-wrap: wrap; color: var(--pk-text); }
+.pikat-berakhir-isi { display: grid; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.pikat-berakhir-isi strong { font-weight: 600; }
+.pikat-berakhir-isi .pikat-nomor { font-size: 12px; font-weight: 400; color: var(--pk-text-2); }
+.pikat-berakhir-isi .pikat-kecil { font-weight: 400; }
+.pikat-status-kecil { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 12px; }
+.pikat-status-kecil .pikat-ikon { width: 16px; height: 16px; }
+.is-berakhir .pikat-panah { color: var(--pk-primary); }
+.is-berakhir .pikat-ringkasan { padding-block: 8px; }
+.pikat-alasan { font-size: 14px; color: var(--pk-bad); overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .pikat-unit-siswa { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Penahanan: judul perintah, lalu barang yang harus dibawa */
+.pikat-penahanan { display: grid; border-width: 2px; padding: 16px; }
+.pikat-penahanan h2 { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.pikat-penahanan h2 .fi-icon { width: 32px; height: 32px; flex-shrink: 0; }
+.pikat-kunci { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.pikat-penahanan .pikat-lipat > summary { color: inherit; }
+.pikat-bawa { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.pikat-bawa li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #FECACA; border-radius: 8px; background: var(--pk-surface); color: var(--pk-text); }
+.pikat-bawa li > div { flex: 1 1 0; min-width: 0; }
+.pikat-bawa-ikon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 8px; background: #FEE2E2; color: var(--pk-bad); }
+.pikat-bawa-ikon .fi-icon { width: 28px; height: 28px; }
+.pikat-bawa-nama { font-size: 16px; font-weight: 600; }
+.pikat-bawa .pikat-nomor { font-size: 12px; color: var(--pk-text-2); }
+@media (min-width: 1024px) { .pikat-bawa { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Profil */
 .pikat-orang { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }

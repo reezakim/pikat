@@ -117,14 +117,14 @@ class Borrowing extends Model
     }
 
     /**
-     * Kelengkapan yang benar-benar diserahkan beserta hasilnya. Unit dengan isi yang sama digabung.
+     * Catatan kelengkapan tiap unit beserta hasilnya, termasuk yang tidak ikut diserahkan. Unit dengan isi yang sama digabung.
      *
      * @return array<string, string> [nomor unit yang diringkas => kelengkapan]
      */
     public function componentLines(): array
     {
-        return $this->items->toBase()->filter(fn (BorrowingItem $item): bool => $item->componentText() !== null)
-            ->groupBy(fn (BorrowingItem $item): string => $item->componentText())
+        return $this->items->toBase()->filter(fn (BorrowingItem $item): bool => $item->components->isNotEmpty())
+            ->groupBy(fn (BorrowingItem $item): string => $item->components->map->detail()->implode(', '))
             ->mapWithKeys(fn (Collection $same, string $text): array => [Ringkas::nomor($same->pluck('asset.inventory_number')) => $text])->all();
     }
 
@@ -153,6 +153,15 @@ class Borrowing extends Model
     public function studentSummary(): string
     {
         return self::summary($this->itemLines(forStudent: true));
+    }
+
+    /** Judul kartu Pinjaman saya: "2x LAN Tester, 3x Switch". Yang tidak disetujui disebut di shortages(). */
+    public function studentTitle(): string
+    {
+        $lines = $this->itemLines(forStudent: true);
+        $given = array_filter($lines, fn (array $line): bool => $line['unit'] !== 0);
+
+        return implode(', ', array_map(fn (array $line): string => "{$line['jumlah']} {$line['nama']}", $given ?: $lines));
     }
 
     /**

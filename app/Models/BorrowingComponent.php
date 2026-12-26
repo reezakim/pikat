@@ -46,6 +46,12 @@ class BorrowingComponent extends Model
         return in_array($this->verification_status, ComponentStatus::unresolved(), true);
     }
 
+    /** Yang belum ada di Toolman dalam keadaan baik. */
+    public function missingQuantity(): int
+    {
+        return $this->issued_quantity - $this->returned_quantity;
+    }
+
     /** "1 Adaptor" */
     public function label(): string
     {
@@ -57,12 +63,16 @@ class BorrowingComponent extends Model
     {
         return $this->component_name_snapshot
             .($this->verification_status === ComponentStatus::Damaged ? ' rusak' : ' belum kembali')
-            .($this->issued_quantity > 1 ? ' ('.($this->issued_quantity - $this->returned_quantity)." dari {$this->issued_quantity})" : '');
+            .($this->issued_quantity > 1 ? ' ('.$this->missingQuantity()." dari {$this->issued_quantity})" : '');
     }
 
     /** "1 Adaptor", lalu hasilnya setelah dicek. */
     public function detail(): string
     {
+        if ($this->issued_quantity === 0) {
+            return "{$this->component_name_snapshot} tidak ikut diserahkan";
+        }
+
         if ($this->verification_status === ComponentStatus::Pending) {
             return $this->label();
         }
