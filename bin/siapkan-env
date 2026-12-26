@@ -3,8 +3,10 @@
 #
 #   bin/siapkan-env demo         data contoh, http://localhost:8080, tunnel opsional
 #   bin/siapkan-env production   data asli, Cloudflare Tunnel wajib
+#   bin/siapkan-env realtime     nyalakan notifikasi real time di .env yang sudah ada
+#   bin/siapkan-env realtime-mati
 #
-# APP_KEY dan DB_PASSWORD lama dipakai ulang bila .env sudah ada. Nilai rahasia tidak pernah dicetak.
+# APP_KEY, DB_PASSWORD, dan kunci Reverb lama dipakai ulang bila .env sudah ada. Nilai rahasia tidak pernah dicetak.
 set -euo pipefail
 umask 077
 
@@ -16,7 +18,7 @@ gagal() {
 }
 
 pakai() {
-    printf 'Pakai: bin/siapkan-env demo | production\n' >&2
+    printf 'Pakai: bin/siapkan-env demo | production | realtime | realtime-mati\n' >&2
     exit 2
 }
 
@@ -25,10 +27,11 @@ mode=$1
 case $mode in
     demo) template=.env.example ;;
     production) template=.env.production.example ;;
+    realtime | realtime-mati) template= ;;
     *) pakai ;;
 esac
 
-[ -f "$template" ] || gagal "$template tidak ditemukan. Jalankan dari salinan kode PIKAT yang lengkap."
+[ -z "$template" ] || [ -f "$template" ] || gagal "$template tidak ditemukan. Jalankan dari salinan kode PIKAT yang lengkap."
 if [ -e .env ] && [ ! -f .env ]; then
     gagal ".env bukan berkas biasa (docker membuat folder bila .env belum ada saat up). Hapus dulu: rmdir .env"
 fi
@@ -44,6 +47,100 @@ nilai() {
     baris=${baris%\"}
     printf '%s' "$baris"
 }
+
+sandi_acak() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex 24
+    else
+        head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'
+    fi
+}
+
+# Grup 33 adalah www-data di dalam container.
+atur_hak() {
+    if ! { chgrp 33 .env && chmod 640 .env; } 2>/dev/null; then
+        if command -v sudo >/dev/null 2>&1 && sudo chgrp 33 .env && sudo chmod 640 .env; then
+            :
+        else
+            printf 'Peringatan: hak akses .env belum diatur. Jalankan: sudo chgrp 33 .env && sudo chmod 640 .env\n' >&2
+        fi
+    fi
+}
+
+cadangkan() {
+    cadangan=.env.bak-$(date +%Y%m%d-%H%M%S)
+    cp -p .env "$cadangan"
+    printf 'Cadangan: %s (memuat rahasia, hapus bila tidak diperlukan lagi)\n' "$cadangan"
+}
+
+# Mengganti kemunculan terakhir sebuah kunci di .env, yaitu yang dipakai Laravel dan docker compose, atau menambahkannya
+# di akhir. Nilai lewat ENVIRON, supaya tidak tampil di daftar proses dan tidak ditafsirkan awk.
+setel() {
+    local hasil
+    hasil=$(KUNCI=$1 NILAI=$2 awk '
+        { baris[NR] = $0 }
+        $0 ~ "^[[:space:]]*(export[[:space:]]+)?" ENVIRON["KUNCI"] "=" { letak = NR }
+        END {
+            for (i = 1; i <= NR; i++) print (i == letak ? ENVIRON["KUNCI"] "=" ENVIRON["NILAI"] : baris[i])
+            if (! letak) print ENVIRON["KUNCI"] "=" ENVIRON["NILAI"]
+        }' .env)
+    # Berkas yang sama (inode tetap): hak aksesnya tidak berubah, dan bind mount .env membaca isi baru.
+    printf '%s\n' "$hasil" >.env
+}
+
+# Real time (P43): hanya baris miliknya yang berubah. Nilai lain di .env tidak disentuh.
+siapkan_realtime() {
+    local alamat bind profil port
+    [ -f .env ] || gagal ".env belum ada. Jalankan dulu bin/siapkan-env demo atau production."
+    { [ -r .env ] && [ -w .env ]; } || gagal ".env tidak bisa dibaca atau ditulis. Jalankan dengan pengguna pemilik .env."
+    cadangkan
+
+    # Profil compose lain, bila ada, dipertahankan.
+    profil=$(nilai COMPOSE_PROFILES .env | tr ',' '\n' | grep -vx realtime | grep -v '^$' | paste -sd, - || true)
+
+    if [ "$mode" = realtime-mati ]; then
+        setel PIKAT_REALTIME false
+        setel COMPOSE_PROFILES "$profil"
+        printf '\nReal time dimatikan di .env. Terapkan:\n'
+        printf '1. docker compose --profile realtime rm -sf reverb\n'
+        printf '2. docker compose up -d --force-recreate app scheduler\n'
+        return
+    fi
+
+    [ -n "$(nilai REVERB_APP_ID .env)" ] || setel REVERB_APP_ID "$(sandi_acak | cut -c1-12)"
+    [ -n "$(nilai REVERB_APP_KEY .env)" ] || setel REVERB_APP_KEY "$(sandi_acak | cut -c1-32)"
+    [ -n "$(nilai REVERB_APP_SECRET .env)" ] || setel REVERB_APP_SECRET "$(sandi_acak)"
+
+    alamat=$(nilai APP_URL .env)
+    bind=$(nilai APP_PORT .env)
+    if [[ $alamat == https://* ]]; then
+        # Browser lewat proxy https di port 443. Port host hanya untuk pemeriksaan dari server sendiri.
+        port=
+        bind=127.0.0.1:8090
+    else
+        # Tanpa proxy: browser langsung ke port host, di alamat yang sama dengan aplikasinya.
+        port=8090
+        case $bind in
+            *:*) bind=${bind%:*}:8090 ;;
+            *) bind=8090 ;;
+        esac
+    fi
+    [ -n "$(nilai PIKAT_REALTIME_PORT .env)" ] || setel PIKAT_REALTIME_PORT "$port"
+    [ -n "$(nilai REVERB_PORT_HOST .env)" ] || setel REVERB_PORT_HOST "$bind"
+    setel COMPOSE_PROFILES "${profil:+$profil,}realtime"
+    setel PIKAT_REALTIME true
+
+    printf '\nReal time dinyalakan di .env. Kunci Reverb tidak ditampilkan. Terapkan:\n'
+    printf '1. docker compose up -d --build --wait\n'
+    if [[ $alamat == https://* ]]; then
+        printf '2. Di dasbor Cloudflare, tambahkan aturan path /app/* ke reverb:8080. Lihat docs/RUNBOOK.md, Notifikasi real time.\n'
+    fi
+}
+
+if [ -z "$template" ]; then
+    siapkan_realtime
+    exit 0
+fi
 
 tanya_ya_tidak() {
     local jawaban
@@ -120,6 +217,10 @@ if [ -f .env ]; then
     db_password_lama=$(nilai DB_PASSWORD .env)
     [ -n "$app_key_lama" ] && ganti[APP_KEY]=$app_key_lama
     [ -n "$db_password_lama" ] && ganti[DB_PASSWORD]=$db_password_lama
+    for kunci in REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
+        lama=$(nilai "$kunci" .env)
+        [ -z "$lama" ] || ganti[$kunci]=$lama
+    done
 
     # Nama proyek yang sedang dipakai: COMPOSE_PROJECT_NAME, lalu "name:" di berkas prod, lalu nama folder.
     proyek_lama=$(nilai COMPOSE_PROJECT_NAME .env)
@@ -147,9 +248,7 @@ if [ -f .env ]; then
     read -r -p "Ketik ya untuk menimpa .env: " jawaban
     [ "$jawaban" = ya ] || gagal "Dibatalkan. .env tidak diubah."
 
-    cadangan=.env.bak-$(date +%Y%m%d-%H%M%S)
-    cp -p .env "$cadangan"
-    printf 'Cadangan: %s (memuat rahasia, hapus bila tidak diperlukan lagi)\n' "$cadangan"
+    cadangkan
 fi
 
 kunci_acak() {
@@ -157,14 +256,6 @@ kunci_acak() {
         openssl rand -base64 32
     else
         head -c 32 /dev/urandom | base64
-    fi
-}
-
-sandi_acak() {
-    if command -v openssl >/dev/null 2>&1; then
-        openssl rand -hex 24
-    else
-        head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'
     fi
 }
 
@@ -210,14 +301,7 @@ else
     (umask 027 && cat "$sementara" >.env)
 fi
 
-# Grup 33 adalah www-data di dalam container.
-if ! { chgrp 33 .env && chmod 640 .env; } 2>/dev/null; then
-    if command -v sudo >/dev/null 2>&1 && sudo chgrp 33 .env && sudo chmod 640 .env; then
-        :
-    else
-        printf 'Peringatan: hak akses .env belum diatur. Jalankan: sudo chgrp 33 .env && sudo chmod 640 .env\n' >&2
-    fi
-fi
+atur_hak
 printf '\n.env ditulis untuk mode %s.\n' "$mode"
 
 if [ -n "${COMPOSE_PROJECT_NAME:-}${COMPOSE_FILE:-}" ]; then

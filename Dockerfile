@@ -25,6 +25,8 @@ COPY --from=mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensio
 RUN install-php-extensions bcmath exif gd intl opcache pdo_pgsql zip \
     && a2enmod rewrite \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# pcntl untuk reverb:start (SIGINT dan SIGTERM). Lapisan sendiri, supaya ekstensi di atas tetap memakai cache build.
+RUN install-php-extensions pcntl
 
 COPY --from=composer:2.11.3 /usr/bin/composer /usr/bin/composer
 COPY docker/uploads.ini $PHP_INI_DIR/conf.d/zz-pikat-uploads.ini

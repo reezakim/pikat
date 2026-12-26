@@ -2,6 +2,9 @@
 
 ## Belum dirilis
 
+- **Notifikasi dan antrean bisa berubah seketika.** Pengajuan baru langsung muncul di Meja Toolman beserta lonceng dan suaranya, dan persetujuan langsung tampil di Pinjaman saya, tanpa memuat ulang. Bawaannya mati. Nyalakan dengan `bin/siapkan-env realtime`, lihat RUNBOOK. Bila layanannya mati, halaman tetap diperbarui lewat polling seperti sebelumnya.
+- Isian di jendela yang sedang terbuka tidak hilang saat ada kabar baru. Halaman disegarkan setelah jendelanya ditutup.
+- Paket baru `laravel/reverb`, ekstensi PHP `pcntl`, dan container `reverb` (opsional). Tidak ada migrasi. Perlu build ulang.
 - **Laporan kerusakan bisa disertai foto**, paling banyak 3, dari jendela Kelengkapan dan Periksa. Hanya petugas yang bisa membukanya, di menu Tindak lanjut. Lokasi di dalam foto dibuang, dan foto tidak bisa diganti setelah laporan terkirim.
 - Migrasi `2026_12_26_000003` menambah tabel `follow_up_photos`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada foto.
 - **Kelengkapan rusak bisa langsung dilaporkan ke Kaprog** dari jendela Kelengkapan, dengan dugaan penyebab dan keterangan siswa. Unitnya sekaligus tercatat rusak, jadi kerusakan tidak ditulis dua kali, dan siswa tidak tertahan lagi karena itu.

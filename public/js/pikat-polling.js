@@ -9,7 +9,6 @@
     if (window.pikatPolling) {
         return;
     }
-    window.pikatPolling = true;
 
     const sedangMengisi = (komponen) => {
         const aktif = document.activeElement;
@@ -19,13 +18,18 @@
             && komponen?.el?.contains(aktif);
     };
 
+    // Dipakai juga oleh pikat-realtime.js, supaya sinyal menunggu dengan aturan yang sama.
+    const ditahan = (komponen) => document.querySelector('.fi-modal-open') !== null || sedangMengisi(komponen);
+
+    window.pikatPolling = { ditahan };
+
     const pasang = () => window.Livewire.interceptAction(({ action }) => {
         // Lonceng (fi-no-database) tidak ditahan: render ulangnya tidak menyentuh isian halaman.
         if (action.metadata?.type !== 'poll' || action.component?.el?.classList?.contains('fi-no-database')) {
             return;
         }
 
-        if (document.querySelector('.fi-modal-open') !== null || sedangMengisi(action.component)) {
+        if (ditahan(action.component)) {
             action.cancel();
         }
     });

@@ -8,6 +8,8 @@ x-logging: &logging
 services:
   app:
     build: .
+    # Bila container reverb mati, namanya tidak ditemukan. Batasi pencariannya supaya tombol petugas tidak ikut menunggu.
+    dns_opt: ["timeout:1", "attempts:1"]
     restart: unless-stopped
     logging: *logging
     ports:
@@ -33,6 +35,8 @@ services:
   # bisa ditulis app.
   scheduler:
     build: .
+    # Bila container reverb mati, namanya tidak ditemukan. Batasi pencariannya supaya tombol petugas tidak ikut menunggu.
+    dns_opt: ["timeout:1", "attempts:1"]
     restart: unless-stopped
     logging: *logging
     user: www-data
@@ -45,6 +49,33 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  # Server WebSocket untuk notifikasi real time (P43). Hanya menyala dengan COMPOSE_PROFILES=realtime di .env, diatur oleh
+  # bin/siapkan-env realtime. Browser menyambung langsung ke sini, tidak lewat Apache. Tidak menyentuh database:
+  # CACHE_STORE=array, karena Reverb membaca cache tiap 5 detik dan akan berhenti bila databasenya hilang.
+  reverb:
+    profiles: ["realtime"]
+    build: .
+    restart: unless-stopped
+    logging: *logging
+    user: www-data
+    entrypoint: ["php", "artisan"]
+    command: ["reverb:start"]
+    environment:
+      CACHE_STORE: array
+    ports:
+      - "${REVERB_PORT_HOST:-8090}:8080"
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - app-logs:/var/www/html/storage/logs
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   db:
     image: postgres:17.12-alpine

@@ -149,6 +149,45 @@ it('memperingatkan kunci yang ditulis dua kali di .env', function () {
     }
 });
 
+it('gagal bila real time menyala tanpa kunci Reverb', function () {
+    ($this->atur)('demo', ['pikat.realtime.aktif' => true, 'broadcasting.connections.reverb.key' => 'ada',
+        'broadcasting.connections.reverb.secret' => '', 'broadcasting.connections.reverb.app_id' => null]);
+
+    ($this->periksa)()
+        ->expectsOutputToContain('PIKAT_REALTIME=true tetapi REVERB_APP_ID, REVERB_APP_SECRET kosong. Jalankan bin/siapkan-env realtime')
+        ->assertExitCode(1);
+});
+
+it('lulus bila real time menyala dan kuncinya terisi, tanpa mencetak kuncinya', function () {
+    ($this->atur)('demo', ['pikat.realtime.aktif' => true]);
+
+    ($this->periksa)()->doesntExpectOutputToContain('rahasia-tes')->doesntExpectOutputToContain('kunci-publik-tes')
+        ->expectsOutputToContain('pikat:periksa-env lulus')->assertSuccessful();
+});
+
+it('tidak memeriksa kunci Reverb bila real time mati', function () {
+    ($this->atur)('demo', ['pikat.realtime.aktif' => false, 'broadcasting.connections.reverb.key' => '']);
+
+    ($this->periksa)()->doesntExpectOutputToContain('REVERB')->assertSuccessful();
+});
+
+it('memperingatkan real time menyala tanpa profil compose', function (string $profil, bool $diperingatkan) {
+    $folder = sys_get_temp_dir().'/periksa-env-'.bin2hex(random_bytes(4));
+    mkdir($folder);
+    file_put_contents("{$folder}/.env", "PIKAT_REALTIME=true\nCOMPOSE_PROFILES={$profil}\n");
+    $this->app->useEnvironmentPath($folder);
+    ($this->atur)('demo', ['pikat.realtime.aktif' => true]);
+
+    try {
+        $pesan = 'COMPOSE_PROFILES di .env tidak memuat realtime';
+        $hasil = ($this->periksa)();
+        ($diperingatkan ? $hasil->expectsOutputToContain($pesan) : $hasil->doesntExpectOutputToContain($pesan))->assertSuccessful()->run();
+    } finally {
+        unlink("{$folder}/.env");
+        rmdir($folder);
+    }
+})->with(['kosong' => ['', true], 'lain' => ['lain', true], 'realtime' => ['realtime', false], 'bersama lain' => ['lain,realtime', false]]);
+
 it('menjalankan pemeriksaan di entrypoint sebelum migrasi', function () {
     $isi = file_get_contents(base_path('docker/entrypoint.sh'));
 
