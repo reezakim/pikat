@@ -6,15 +6,22 @@ use App\Enums\ConditionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
+use App\Enums\TrackingMode;
+use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
+use App\Filament\Admin\Resources\BorrowingResource\Pages\ListBorrowings;
+use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
 use App\Filament\Admin\Widgets\AntreanDipinjam;
 use App\Filament\Admin\Widgets\AntreanPemeriksaan;
 use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Admin\Widgets\AntreanSiapDiambil;
+use App\Filament\Admin\Widgets\AntreanStokMenipis;
 use App\Filament\Admin\Widgets\AntreanVerifikasi;
+use App\Filament\Support\RincianBarang;
 use App\Models\Asset;
 use App\Models\AssetType;
 use App\Models\Borrowing;
 use App\Models\CatalogItem;
+use App\Models\StockBalance;
 use App\Models\User;
 use App\Services\BorrowingWorkflow;
 use Filament\Actions\Action;
@@ -53,11 +60,11 @@ beforeEach(function () {
 
         return $pinjaman;
     };
-    $this->layar = function (string $layar) {
+    $this->layar = function (string $layar, array $isi = []) {
         Filament::setCurrentPanel('admin');
         $this->actingAs($this->toolman);
 
-        return Livewire::test($layar);
+        return Livewire::test($layar, $isi);
     };
     $this->tinjau = fn (Borrowing $pinjaman) => ($this->layar)(AntreanPersetujuan::class)->mountAction(TestAction::make('tinjau')->table($pinjaman));
     $this->isian = fn (Borrowing $pinjaman, CatalogItem $jenis): int => $pinjaman->items()->where('catalog_item_id', $jenis->id)->min('id');
@@ -320,4 +327,99 @@ it('tidak menambah kueri di antrean verifikasi saat unitnya bertambah', function
     $perlu(8);
 
     expect($buka())->toBe($sedikit);
+});
+
+/* Tahap 2: susunan Meja, pencarian per kata, tabel, dan rincian Pengajuan */
+
+it('mencari per kata di antrean, termasuk nama ringkas dan gabungan nama siswa dengan barang', function (string $cari, bool $ketemu) {
+    $jenis = ($this->jenis)('Switch - DGS-1100-08 - D-Link', 2);
+    $pinjaman = ($this->setujui)(($this->ajukan)([$jenis->id => 1]));
+    $layar = ($this->layar)(AntreanSiapDiambil::class, ['cari' => $cari]);
+
+    $ketemu ? $layar->assertCanSeeTableRecords([$pinjaman]) : $layar->assertCanNotSeeTableRecords([$pinjaman]);
+})->with([
+    ['Switch DGS-1100-08', true], ['switch  d-link', true], ['budi switch', true], ['Budi Obeng', false], ['Switch 100%', false],
+]);
+
+it('mencari per kata di antrean verifikasi dan stok menipis', function () {
+    $jenis = ($this->jenis)('Switch - DGS-1100-08 - D-Link', 0);
+    $unit = Asset::factory()->for($jenis, 'catalogItem')->create(['needs_verification' => true]);
+    ($this->layar)(AntreanVerifikasi::class, ['cari' => 'Switch DGS-1100-08'])->assertCanSeeTableRecords([$unit]);
+    ($this->layar)(AntreanVerifikasi::class, ['cari' => 'Switch Cisco'])->assertCanNotSeeTableRecords([$unit]);
+
+    $kabel = CatalogItem::factory()->create(['name' => 'Kabel - Tanpa model - Belden', 'tracking_mode' => TrackingMode::Quantity, 'unit' => 'meter', 'low_stock_threshold' => 5]);
+    $stok = StockBalance::query()->create(['catalog_item_id' => $kabel->id, 'unit' => 'meter']);
+    ($this->layar)(AntreanStokMenipis::class, ['cari' => 'kabel belden'])->assertCanSeeTableRecords([$stok]);
+    ($this->layar)(AntreanStokMenipis::class, ['cari' => 'kabel obeng'])->assertCanNotSeeTableRecords([$stok]);
+});
+
+it('meringkas antrean kosong dengan polling tetap jalan, dan memunculkannya lagi setelah ada pengajuan baru', function () {
+    $layar = ($this->layar)(AntreanPersetujuan::class)->assertSeeHtml('is-kosong')->assertSeeHtml('pikat-antre-kosong')->assertSeeHtml('wire:poll');
+
+    $pinjaman = ($this->ajukan)([$this->switch->id => 1]);
+    $layar->call('$refresh')->assertDontSeeHtml('is-kosong')->assertDontSeeHtml('pikat-antre-kosong')
+        ->assertSee('Menunggu persetujuan (1)')->assertCanSeeTableRecords([$pinjaman]);
+});
+
+it('mendahulukan unit yang ditunggu siswa di antrean verifikasi dan menyebut jumlahnya', function () {
+    $tutup = ($this->jenis)('Monitor', 0, ['is_borrowable' => false]);
+    $perlu = fn (CatalogItem $jenis, string $nomor, array $data = []): Asset => Asset::factory()->for($jenis, 'catalogItem')->create(['needs_verification' => true, 'inventory_number' => $nomor, ...$data]);
+    $tertutup = $perlu($tutup, 'A-001');
+    $rusak = $perlu($this->switch, 'A-002', ['condition_status' => ConditionStatus::Damaged]);
+    $tetap = $perlu($this->switch, 'A-003', ['operational_status' => OperationalStatus::PermanentPlacement]);
+    $siswa = $perlu($this->switch, 'Z-009');
+
+    ($this->layar)(AntreanVerifikasi::class)->assertSee('Perlu verifikasi (4), 1 teratas untuk siswa')
+        ->assertCanSeeTableRecords([$siswa, $tertutup, $rusak, $tetap], inOrder: true);
+    $siswa->forceFill(['needs_verification' => false])->save();
+    ($this->layar)(AntreanVerifikasi::class)->assertSee('Perlu verifikasi (3)')->assertDontSee('teratas untuk siswa');
+});
+
+it('menyembunyikan kolom yang mengulang, tetapi bisa ditampilkan lagi', function (string $halaman, array $kolom) {
+    $layar = ($this->layar)($halaman);
+    foreach ($kolom as $satu) {
+        $kolomTabel = $layar->instance()->getTable()->getColumn($satu);
+        expect($kolomTabel->isToggleable())->toBeTrue()->and($kolomTabel->isToggledHiddenByDefault())->toBeTrue();
+    }
+})->with([
+    'Pengajuan' => [ListBorrowings::class, ['type']],
+    'Katalog' => [ManageCatalogItems::class, ['type.name', 'manufacturer.name', 'model']],
+    'Aset' => [ManageAssets::class, ['tipe', 'catalogItem.manufacturer.name', 'catalogItem.model', 'catalogItem.specification', 'bisa']],
+]);
+
+it('menampilkan rincian per kelompok tanpa kolom yang seluruhnya kosong', function () {
+    $pinjaman = ($this->ajukan)([$this->switch->id => 3, $this->tester->id => 1]);
+    $tabel = fn (): array => RincianBarang::tabel($pinjaman->fresh(['items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp']));
+
+    expect($tabel())->toHaveCount(2)->and($tabel()[0])->judul->toBe('Switch')->kurang->toBeNull()
+        ->and(array_keys($tabel()[0]['kolom']))->toBe(['unit', 'status'])
+        ->and(array_column($tabel()[0]['baris'], 'unit'))->toBe(['3 unit belum dipilih']);
+
+    // Dua dari tiga Switch diberikan, LAN Tester tidak. Satu Switch kembali rusak.
+    $items = $pinjaman->items()->where('catalog_item_id', $this->switch->id)->orderBy('id')->pluck('id');
+    $unit = $this->switch->assets()->orderBy('inventory_number')->take(2)->get();
+    $this->flow->approve($pinjaman, $this->toolman, [$items[0] => $unit[0]->id, $items[1] => $unit[1]->id], now()->addDay());
+    $this->flow->checkout($pinjaman, $this->toolman);
+    $this->flow->receive($pinjaman, $this->toolman, [$items[0]]);
+    expect(array_keys($tabel()[0]['kolom']))->toBe(['unit', 'status', 'diterima']);
+    $this->flow->inspect($pinjaman->items()->findOrFail($items[0]), $this->toolman, InspectionResult::Damaged, ConditionStatus::Damaged, 'Port 3 mati');
+
+    [$switch, $tester] = $tabel();
+    expect(array_keys($switch['kolom']))->toBe(['unit', 'status', 'diterima', 'diperiksa', 'catatan'])
+        ->and($switch['kurang'])->toBe('diminta 3, disetujui 2')
+        ->and(array_column($switch['baris'], 'unit'))->toBe([$unit[0]->inventory_number, $unit[1]->inventory_number, '1 unit tidak diberikan'])
+        ->and(array_column($tester['baris'], 'unit'))->toBe(['1 unit tidak diberikan']);
+
+    $this->actingAs($this->toolman)->get("/admin/pengajuan/{$pinjaman->id}")->assertOk()
+        ->assertSee(['diminta 3, disetujui 2', $unit[0]->inventory_number, 'Riwayat kerusakan:', 'Port 3 mati', '1 unit tidak diberikan']);
+});
+
+it('tidak menambah kueri di rincian Pengajuan saat unitnya bertambah', function () {
+    $banyak = ($this->jenis)('Obeng', 20);
+    $buka = fn (Borrowing $pinjaman): int => ($this->kueri)(fn () => $this->actingAs($this->toolman)->get("/admin/pengajuan/{$pinjaman->id}")->assertOk()->assertSee('Obeng'));
+    $kecil = ($this->diterima)(($this->ajukan)([$banyak->id => 2]));
+    $besar = ($this->diterima)(($this->ajukan)([$banyak->id => 12], User::factory()->create()));
+    $buka($kecil);
+
+    expect($buka($besar))->toBe($buka($kecil));
 });

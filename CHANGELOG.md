@@ -2,6 +2,10 @@
 
 ## Belum dirilis
 
+- **Meja Toolman lebih pendek.** Antrean kosong menjadi satu baris "Kosong: ..." dan muncul lagi sendiri saat ada isinya. "Perlu verifikasi" pindah ke paling bawah, dan unit yang ditunggu siswa tampil lebih dulu.
+- **Pencarian di Meja Toolman per kata**, jadi "Switch DGS-1100-08" dan "Budi switch" ditemukan.
+- **Tabel Pengajuan, Katalog, Aset, Stok, dan Tindak Lanjut** tidak perlu digulir ke samping. Kolom yang mengulang kolom lain disembunyikan dan bisa ditampilkan lewat pemilih kolom.
+- **Rincian Pengajuan** menjadi satu tabel ringkas per kelompok barang.
 - **Jendela Tinjau per kelompok.** Tiap kelompok menjadi satu bagian lipat dengan hitungan "Dipilih 3 dari 5 yang diminta". Unit yang tidak bisa dipinjamkan dipisah dan dikelompokkan menurut alasannya. Tombol "Pilihkan 5 unit" mencentang unit pertama yang tersedia.
 - **Tidak ada barang yang terlewat saat menyetujui.** Kelompok yang belum dipilih ditolak, kecuali "Tidak diberikan" dicentang.
 - **Baris antrean Meja Toolman** seragam di semua antrean dan mengikuti lebar kotaknya, jadi tombolnya tidak terpotong.

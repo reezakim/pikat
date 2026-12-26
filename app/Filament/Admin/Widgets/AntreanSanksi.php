@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Widgets;
 use App\Filament\Admin\Actions\SanctionActions;
 use App\Models\BorrowingSanction;
 use App\Models\User;
+use App\Support\KataCari;
 use App\Support\Waktu;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,13 +14,17 @@ use Illuminate\Database\Eloquent\Model;
 /** Satu baris per siswa, karena pencabutan berlaku untuk semua sanksinya yang terbuka. */
 class AntreanSanksi extends Antrean
 {
+    protected function sebutan(): string
+    {
+        return 'Sanksi';
+    }
+
     public function table(Table $table): Table
     {
-        $like = '%'.addcslashes(trim((string) $this->cari), '%_\\').'%';
-
         $query = User::query()
             ->whereHas('sanctions', fn (Builder $sanctions) => $sanctions->open())
-            ->where(fn (Builder $query) => $query->where('name', 'ilike', $like)->orWhere('class_name', 'ilike', $like))
+            ->tap(fn (Builder $query) => collect(KataCari::pisah($this->cari))->map(KataCari::pola(...))
+                ->each(fn (string $like) => $query->where(fn (Builder $query) => $query->where('name', 'ilike', $like)->orWhere('class_name', 'ilike', $like))))
             ->with(['sanctions' => fn ($sanctions) => $sanctions->open()->orderBy('id')
                 ->with(['borrowing.items.catalogItem', 'borrowing.items.returnInspection'])])
             ->orderBy('name');

@@ -15,6 +15,11 @@ use Illuminate\Database\Eloquent\Model;
 /** Satu baris per transaksi. Angka di judulnya jumlah unit, karena tiap unit diperiksa. */
 class AntreanPemeriksaan extends Antrean
 {
+    protected function sebutan(): string
+    {
+        return 'Pemeriksaan';
+    }
+
     public function table(Table $table): Table
     {
         $menunggu = fn ($items) => $items->whereIn('item_status', BorrowingItemStatus::awaitingInspection());
@@ -27,7 +32,7 @@ class AntreanPemeriksaan extends Antrean
             ->oldest('menunggu_sejak')->orderBy('id');
         $unit = $menunggu(BorrowingItem::query())->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))->count();
 
-        return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.', $unit)
+        return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.', "({$unit})")
             ->recordActions([BorrowingActions::inspectMany(), BorrowingActions::inspect()]);
     }
 

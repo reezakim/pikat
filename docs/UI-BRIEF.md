@@ -23,6 +23,9 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
   - **Sedang dipinjam** (urut tenggat terdekat, tampilkan tenggat) → tombol "Terima kembali"
   - **Menunggu pemeriksaan** → tombol "Periksa". Satu baris per transaksi; bila unitnya lebih dari satu, tombol utamanya "Periksa sekaligus" dan "Periksa" memilih satu unit, misalnya yang rusak. Angka di judul tetap jumlah unit.
 - Satu tampilan baris untuk semua antrean, tata letaknya mengikuti lebar kotak antrean: foto, nama siswa, kelas, dan nomor transaksi; lalu satu baris per barang ("3x Switch DGS-1100-08 D-Link", nomor unit diringkas), paling banyak 3 lalu "+2 barang lain"; lalu waktu kembali. Tombolnya selalu utuh.
+- Hanya antrean yang ada isinya yang tampil sebagai kotak. Yang kosong menjadi satu baris: "Kosong: Pemeriksaan, Sanksi", dan kembali menjadi kotak sendiri saat ada isinya.
+- **Perlu verifikasi** paling bawah dan selebar halaman. Unit yang bisa langsung dipinjam siswa setelah diverifikasi tampil lebih dulu: "Perlu verifikasi (156), 48 teratas untuk siswa".
+- Pencarian dibaca per kata: "Switch DGS-1100-08" atau "Budi switch".
 - Statusnya adalah judul antreannya, jadi tidak diulang di tiap baris. Yang terlambat merah, dengan ikon dan kata "Terlambat".
 
 ### 2. Layar serah-terima / periksa
@@ -42,6 +45,12 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 
 ### Kaprog (hanya-baca)
 Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak lanjut. Tanpa tombol aksi.
+
+## Tabel petugas (Pengajuan, Katalog, Aset, Stok, Tindak Lanjut)
+
+- Tanpa gulir menyamping di laptop. Di HP tiap baris menjadi satu blok berlabel, dan tautan aksinya setinggi 44 px.
+- Kolom yang mengulang kolom lain disembunyikan, tetapi tetap ada di pemilih kolom: Jenis di Pengajuan; Tipe, Pabrikan, dan Model di Katalog; ditambah Spesifikasi dan Bisa dipinjam di Aset.
+- Rincian Pengajuan: satu tabel per kelompok berisi unit, status, diterima, diperiksa, dan catatan. Kolom yang seluruhnya kosong tidak tampil. Unit yang tidak diberikan cukup satu baris: "2 unit tidak diberikan". Riwayat kerusakan ada di bawah unitnya.
 
 ## Nama dan nomor ringkas
 

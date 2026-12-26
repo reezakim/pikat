@@ -27,6 +27,8 @@ abstract class Antrean extends TableWidget
 
     private const PER_HALAMAN = 10;
 
+    private int $jumlah = 0;
+
     /** @var array<int, string>|null */
     private ?array $namaJenis = null;
 
@@ -45,15 +47,24 @@ abstract class Antrean extends TableWidget
         $this->namaJenis = null;
     }
 
-    /** $hitungan: angka di judul bila bukan jumlah baris. */
-    protected function siapkan(Table $table, Builder $query, string $judul, string $kosong, string $saran, ?int $hitungan = null): Table
+    /** Nama pendek antrean, untuk baris "Kosong: ..." di Meja Toolman. */
+    abstract protected function sebutan(): string;
+
+    /** @return array<string, mixed> */
+    protected function getViewData(): array
     {
-        $jumlah = (clone $query)->count();
+        return ['kosong' => $this->jumlah === 0, 'sebutan' => $this->sebutan()];
+    }
+
+    /** $hitungan: teks sesudah judul bila bukan sekadar jumlah baris. */
+    protected function siapkan(Table $table, Builder $query, string $judul, string $kosong, string $saran, ?string $hitungan = null): Table
+    {
+        $this->jumlah = $jumlah = (clone $query)->count();
         $mencari = filled($this->cari);
 
         return $table
             ->query($query)
-            ->heading("{$judul} (".($hitungan ?? $jumlah).')')
+            ->heading("{$judul} ".($hitungan ?? "({$jumlah})"))
             // Satu halaman tidak perlu bilah halaman di kakinya.
             ->paginated($jumlah > self::PER_HALAMAN ? [self::PER_HALAMAN] : false)
             ->defaultPaginationPageOption(self::PER_HALAMAN)

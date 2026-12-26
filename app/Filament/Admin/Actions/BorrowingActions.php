@@ -343,15 +343,16 @@ class BorrowingActions
         $titles = $record->itemNames(forStudent: true);
 
         return $groups->map(fn (Collection $items, string $key): Section => self::unitPicker(
-            $items, $titles[$items->first()->id], $assets->whereIn('catalog_item_id', $choices[$key]), $key !== $groups->keys()->first(),
+            $items, $titles[$items->first()->id], $assets->whereIn('catalog_item_id', $choices[$key]), $groups->count() > 1, $key !== $groups->keys()->first(),
         ))->values()->all();
     }
 
     /**
      * @param  Collection<int, BorrowingItem>  $items  unit yang diminta dari satu kelompok
      * @param  EloquentCollection<int, Asset>  $units  semua unit kelompok itu, termasuk yang tidak bisa dipinjamkan
+     * @param  bool  $several  ada kelompok lain di pengajuan ini, jadi daftarnya dipendekkan supaya judul berikutnya terlihat
      */
-    private static function unitPicker(Collection $items, string $title, EloquentCollection $units, bool $collapsed): Section
+    private static function unitPicker(Collection $items, string $title, EloquentCollection $units, bool $several, bool $collapsed): Section
     {
         [$ready, $blocked] = $units->partition(fn (Asset $asset): bool => $asset->allocationBlockReason() === null);
         $names = Ringkas::daftarNama($units->pluck('catalogItem'));
@@ -414,7 +415,7 @@ class BorrowingActions
                         'in' => 'Ada unit yang baru saja tidak bisa dipinjamkan lagi. Pilih unit lain.',
                     ])
                     ->afterStateUpdatedJs("if ((\$state ?? []).length) \$set('{$skip}', false)")
-                    ->extraAttributes(['class' => 'pikat-pilih-unit'.($ready->count() > 6 ? ' is-panjang' : '')]),
+                    ->extraAttributes(['class' => 'pikat-pilih-unit'.($ready->count() > ($several ? 4 : 6) ? ' is-panjang' : '')]),
                 View::make('filament.partials.unit-tertahan')
                     ->visible($blocked->isNotEmpty())
                     ->viewData([

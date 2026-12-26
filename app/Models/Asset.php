@@ -99,6 +99,17 @@ class Asset extends Model
             ->where('operational_status', '!=', OperationalStatus::PermanentPlacement);
     }
 
+    /** Unit yang langsung bisa dipinjam siswa begitu tandanya "Perlu verifikasi" dilepas. */
+    #[Scope]
+    protected function openOnceVerified(Builder $query): void
+    {
+        $query->where('assets.is_active', true)
+            ->where('needs_verification', true)
+            ->where('operational_status', OperationalStatus::Ready)
+            ->whereIn('condition_status', [ConditionStatus::Good, ConditionStatus::Fair])
+            ->whereHas('catalogItem', fn (Builder $item) => $item->openForLoan());
+    }
+
     public function hasActiveAllocation(): bool
     {
         return $this->relationLoaded('activeAllocations')

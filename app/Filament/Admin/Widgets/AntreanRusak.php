@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class AntreanRusak extends Antrean
 {
+    protected function sebutan(): string
+    {
+        return 'Rusak';
+    }
+
     public function table(Table $table): Table
     {
         $query = FollowUp::query()

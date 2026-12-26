@@ -134,6 +134,7 @@ class CatalogItemResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
                     ->state(fn (CatalogItem $record): string => FotoBarang::url($record->coverPhoto)),
@@ -141,9 +142,10 @@ class CatalogItemResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search) => $query->matching($search))
                     ->description(fn (CatalogItem $record) => $record->specification)->wrap(),
                 TextColumn::make('category.name')->label('Kategori'),
-                TextColumn::make('type.name')->label('Tipe')->placeholder('Belum bertipe'),
-                TextColumn::make('manufacturer.name')->label('Pabrikan')->placeholder('-'),
-                TextColumn::make('model')->label('Model')->placeholder('-'),
+                // Ketiganya sudah ada di kolom Nama.
+                TextColumn::make('type.name')->label('Tipe')->placeholder('Belum bertipe')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('manufacturer.name')->label('Pabrikan')->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('model')->label('Model')->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('available_count')->label('Tersedia')
                     ->formatStateUsing(fn (CatalogItem $record) => $record->is_consumable
                         ? ($record->stockBalance?->label() ?? 'Belum ada stok')

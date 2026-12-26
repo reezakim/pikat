@@ -53,6 +53,7 @@ class FollowUpResource extends Resource
     {
         return $table
             ->poll(fn ($livewire): ?string => Polling::bila($livewire))
+            ->stackedOnMobile()
             ->columns([
                 TextColumn::make('student.name')->label('Siswa')->searchable()->description(fn (FollowUp $record) => $record->student->class_name),
                 TextColumn::make('barang')->label('Barang')->wrap()

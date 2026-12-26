@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Widgets;
 use App\Filament\Admin\Actions\StockActions;
 use App\Filament\Support\FotoBarang;
 use App\Models\StockBalance;
+use App\Support\KataCari;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,12 +13,15 @@ use Illuminate\Database\Eloquent\Model;
 /** Jenis dengan saldo di ambang atau di bawahnya. Jenis tanpa ambang tidak pernah muncul. */
 class AntreanStokMenipis extends Antrean
 {
+    protected function sebutan(): string
+    {
+        return 'Stok menipis';
+    }
+
     public function table(Table $table): Table
     {
-        $like = '%'.addcslashes(trim((string) $this->cari), '%_\\').'%';
-
         $query = StockBalance::query()->low()
-            ->whereHas('catalogItem', fn (Builder $item) => $item->where('name', 'ilike', $like))
+            ->whereHas('catalogItem', fn (Builder $item) => collect(KataCari::pisah($this->cari))->each(fn (string $kata) => $item->matching($kata)))
             ->with(['catalogItem.category', 'catalogItem.coverPhoto'])
             ->orderBy('quantity')->orderBy('id');
 

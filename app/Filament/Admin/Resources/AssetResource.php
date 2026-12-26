@@ -113,18 +113,21 @@ class AssetResource extends Resource
         $pohon = new PohonLokasi;
 
         return $table
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
                     ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto())),
                 TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable(['inventory_number', 'serial_number'])->sortable()
                     ->extraAttributes(['class' => 'pikat-nomor']),
-                // Jenis lama yang belum bertipe tampil dengan namanya.
-                TextColumn::make('tipe')->label('Tipe')->wrap()
-                    ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name)
+                TextColumn::make('catalogItem.name')->label('Barang')->wrap()
+                    ->description(fn (Asset $record): ?string => $record->catalogItem->specification)
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('catalogItem', fn (Builder $item) => $item->matching($search))),
-                TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap(),
-                TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap(),
-                TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)
+                // Keempatnya sudah ada di kolom Barang. Jenis lama yang belum bertipe tampil dengan namanya.
+                TextColumn::make('tipe')->label('Tipe')->wrap()->toggleable(isToggledHiddenByDefault: true)
+                    ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name),
+                TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)->toggleable(isToggledHiddenByDefault: true)
                     ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
                 TextColumn::make('lokasi')->label('Lokasi')->wrap()->state(fn (Asset $record): string => $pohon->nama($record->location_id)),
                 TextColumn::make('penanda')->label('Penanda')->badge()->placeholder('-')
@@ -133,7 +136,8 @@ class AssetResource extends Resource
                     ->icon(fn (string $state): Heroicon => $state === Asset::MARK_VERIFY ? Heroicon::ExclamationTriangle : Heroicon::MapPin),
                 TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
                 TextColumn::make('condition_status')->label('Kondisi')->badge(),
-                TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()
+                // Mengulang Penanda, Status, dan Kondisi dalam satu kalimat.
+                TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
             ])
             ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')

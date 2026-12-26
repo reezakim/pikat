@@ -7,6 +7,7 @@ use App\Enums\BorrowingStatus;
 use App\Enums\BorrowingType;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
+use App\Support\KataCari;
 use App\Support\Ringkas;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -267,26 +268,23 @@ class Borrowing extends Model
         $query->whereHas('items.returnInspection', fn (Builder $inspection) => $inspection->where('overall_result', InspectionResult::Damaged));
     }
 
+    /** Tiap kata harus cocok di transaksi ini: nomornya, siswanya, atau barangnya. "Budi switch" menemukan switch yang dipinjam Budi. */
     #[Scope]
     protected function search(Builder $query, ?string $term): void
     {
-        $term = trim((string) $term);
+        foreach (KataCari::pisah($term) as $kata) {
+            $like = KataCari::pola($kata);
 
-        if ($term === '') {
-            return;
+            $query->where(fn (Builder $query) => $query
+                ->where('transaction_number', 'ilike', $like)
+                ->orWhereHas('user', fn (Builder $user) => $user->where(fn (Builder $user) => $user
+                    ->where('name', 'ilike', $like)
+                    ->orWhere('class_name', 'ilike', $like)
+                    ->orWhere('student_number', 'ilike', $like)))
+                ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
+                    ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->matching($kata))
+                    ->orWhere('kelompok_snapshot', 'ilike', $like)
+                    ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
         }
-
-        $like = '%'.addcslashes($term, '%_\\').'%';
-
-        $query->where(fn (Builder $query) => $query
-            ->where('transaction_number', 'ilike', $like)
-            ->orWhereHas('user', fn (Builder $user) => $user->where(fn (Builder $user) => $user
-                ->where('name', 'ilike', $like)
-                ->orWhere('class_name', 'ilike', $like)
-                ->orWhere('student_number', 'ilike', $like)))
-            ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
-                ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->where('name', 'ilike', $like))
-                ->orWhere('kelompok_snapshot', 'ilike', $like)
-                ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
     }
 }

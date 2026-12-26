@@ -471,4 +471,12 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Di laptop, daftar "Bisa dipinjamkan" yang lebih dari 6 unit digulir di dalam kotaknya. Di HP tidak | Disetujui pemilik. Judul kelompok berikutnya tetap terlihat, dan gulir bersarang sulit dipakai dengan jari | tidak
 2026-12-26 | Antrean Menunggu pemeriksaan satu baris per transaksi. "Periksa sekaligus" menjadi tombol utama bila unitnya lebih dari satu; "Periksa" tetap ada dan unitnya dipilih di jendelanya, tanpa pilihan awal. Judul menghitung unit | Keputusan pemilik | tidak
 2026-12-26 | Teks tur di langkah periksa menyebut memilih unit bila lebih dari satu | Jendela Periksa kini milik transaksi, bukan unit | tidak
-2026-12-26 | Pencarian tidak diubah. Di Meja, mengetik nama ringkas lengkap ("Switch DGS-1100-08") tidak menemukan apa pun, karena nama di database memakai pemisah " - ". Mengetik model atau nomornya saja tetap berhasil. Katalog siswa mencari per kata, jadi tidak terdampak | Batas tugas: pencarian tidak berubah | ya: apakah pencarian di Meja dibuat per kata
+2026-12-26 | Pencarian tidak diubah. Di Meja, mengetik nama ringkas lengkap ("Switch DGS-1100-08") tidak menemukan apa pun, karena nama di database memakai pemisah " - ". Mengetik model atau nomornya saja tetap berhasil. Katalog siswa mencari per kata, jadi tidak terdampak | Batas tugas: pencarian tidak berubah | tidak: dijawab pemilik, lihat tahap 2
+
+**P41-B: tampilan Toolman, tahap 2**
+
+2026-12-26 | Pencarian di Meja dibaca per kata dengan aturan yang sama seperti katalog siswa (`App\Support\KataCari`). Tiap kata harus cocok, boleh di tempat berbeda: nama siswa, kelas, nomor, atau barang. Pencarian di menu Pengajuan ikut per kata karena memakai kueri yang sama | Keputusan pemilik | tidak
+2026-12-26 | Antrean kosong diringkas lewat CSS. Widget dan tabelnya tetap dirender, hanya disembunyikan | Pollingnya tetap jalan (2026-12-10), antrean berpindah sendiri tanpa memuat ulang halaman, dan jendela aksi di dalamnya sempat menutup setelah pekerjaan terakhir selesai | tidak
+2026-12-26 | "Teratas untuk siswa" berarti unit aktif yang perlu verifikasi, berstatus Tersedia, berkondisi Baik atau Cukup, dan jenisnya dibuka untuk siswa | Unit lain tetap belum bisa dipinjam walaupun sudah diverifikasi | tidak
+2026-12-26 | Di laptop, daftar unit di Tinjau digulir mulai dari 5 unit bila kelompoknya lebih dari satu, dan tingginya mengikuti tinggi layar | Judul dan lencana kelompok kedua harus utuh di 1536x730. Di layar yang lebih tinggi daftarnya lebih panjang | tidak
+2026-12-26 | Tab lokasi di menu Aset turun ke baris kedua di laptop. Di HP deretan tab tetap digeser | Tujuh tab tidak muat satu baris, dan di HP akan memakan setengah layar | tidak

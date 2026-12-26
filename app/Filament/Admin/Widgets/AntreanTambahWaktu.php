@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class AntreanTambahWaktu extends Antrean
 {
+    protected function sebutan(): string
+    {
+        return 'Tambah waktu';
+    }
+
     public function table(Table $table): Table
     {
         $query = DueExtension::query()

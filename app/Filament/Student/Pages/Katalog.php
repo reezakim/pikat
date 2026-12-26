@@ -14,6 +14,7 @@ use App\Services\ConsumableWorkflow;
 use App\Services\LoanGroups;
 use App\Services\SanctionService;
 use App\Support\KartuPinjam;
+use App\Support\KataCari;
 use App\Support\Keranjang;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -265,7 +266,7 @@ class Katalog extends Page
     {
         $minta = $this->tab === 'minta';
         // Tiap kata harus cocok, karena nama turunan memisahkan tipe, model, dan pabrikan.
-        $kata = preg_split('/\s+/', mb_substr(trim($this->cari), 0, 100), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $kata = KataCari::pisah($this->cari);
 
         $cocok = CatalogItem::query()
             ->when($minta, fn (Builder $query) => $query->requestable(), fn (Builder $query) => $query->listed())

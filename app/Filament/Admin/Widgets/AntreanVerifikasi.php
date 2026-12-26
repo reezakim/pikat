@@ -7,6 +7,7 @@ use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Support\FotoBarang;
 use App\Models\Asset;
+use App\Support\KataCari;
 use App\Support\PohonLokasi;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,18 +18,30 @@ class AntreanVerifikasi extends Antrean
 {
     private ?PohonLokasi $pohon = null;
 
+    protected function sebutan(): string
+    {
+        return 'Perlu verifikasi';
+    }
+
     public function table(Table $table): Table
     {
-        $like = '%'.addcslashes(trim((string) $this->cari), '%_\\').'%';
-
         $query = Asset::query()
             ->where('needs_verification', true)->where('assets.is_active', true)
-            ->where(fn (Builder $query) => $query->where('inventory_number', 'ilike', $like)
-                ->orWhereHas('catalogItem', fn (Builder $item) => $item->where('name', 'ilike', $like)))
-            ->with(['photo', 'catalogItem.coverPhoto'])
-            ->orderBy('inventory_number');
+            ->with(['photo', 'catalogItem.coverPhoto']);
 
-        return $this->siapkan($table, $query, 'Perlu verifikasi', 'Tidak ada aset yang perlu diverifikasi', 'Aset impor yang kondisinya belum dipastikan muncul di sini.')
+        foreach (KataCari::pisah($this->cari) as $kata) {
+            $query->where(fn (Builder $query) => $query->where('inventory_number', 'ilike', KataCari::pola($kata))
+                ->orWhereHas('catalogItem', fn (Builder $item) => $item->matching($kata)));
+        }
+
+        // Yang ditunggu siswa lebih dulu: tinggal diverifikasi, lalu langsung bisa dipinjam.
+        $siswa = Asset::query()->openOnceVerified()->select('assets.id');
+        $untukSiswa = (clone $query)->whereIn('assets.id', $siswa)->count();
+        $jumlah = (clone $query)->count();
+        $query->orderByRaw("assets.id in ({$siswa->toSql()}) desc", $siswa->getBindings())->orderBy('inventory_number');
+
+        return $this->siapkan($table, $query, 'Perlu verifikasi', 'Tidak ada aset yang perlu diverifikasi', 'Aset impor yang kondisinya belum dipastikan muncul di sini.',
+            $untukSiswa === 0 ? null : "({$jumlah}), {$untukSiswa} teratas untuk siswa")
             ->recordActions([AssetActions::verifikasi()->button()]);
     }
 

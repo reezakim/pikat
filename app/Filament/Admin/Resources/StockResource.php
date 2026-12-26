@@ -49,6 +49,7 @@ class StockResource extends Resource
         $pohon = new PohonLokasi;
 
         return $table
+            ->stackedOnMobile()
             ->columns([
                 TextColumn::make('catalogItem.name')->label('Barang')->searchable()->wrap()
                     ->formatStateUsing(fn (StockBalance $record): string => Ringkas::nama($record->catalogItem))
