@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+- **Pinjam lebih dari satu unit.** Siswa memilih kelompok barang dan jumlahnya di Katalog. Merek dan model tampil sebagai rincian, tidak dipilih.
+- **Satu kartu per kelompok.** Kelompok diisi dari `izin_siswa.csv` atau di menu Katalog. Jalankan lagi `pikat:izin-siswa` setelah memasang versi ini supaya kelompoknya terisi.
+- **Batas unit per siswa**, bawaan 5 per kelompok, dihitung dari semua pinjaman yang berjalan. Diatur di menu Katalog atau lewat `PIKAT_MAKS_UNIT_PER_JENIS`.
+- **Persetujuan sebagian.** Toolman mencentang unit dari satu daftar per kelompok dan boleh memberi kurang dari yang diminta. Siswa melihat "diminta 5, disetujui 3".
+- **Periksa sekaligus** untuk beberapa unit layak dari satu transaksi.
+- Migrasi `2026_12_25_000001` menghapus aturan satu unit per barang di database. Migrasi turun berhenti bila ada siswa yang memegang dua unit sejenis.
 - **Jenis barang baru tertutup untuk siswa** sampai dibuka. Berlaku untuk impor aset, impor stok, menu Katalog, dan menu Stok. Jenis yang sudah ada tidak berubah.
 - **`pikat:izin-siswa`** membuka jenis yang ada di CSV dan menutup semua jenis lain. Menu Katalog mendapat kolom dan filter "Boleh siswa" serta aksi massal Buka dan Tutup untuk siswa.
 - **`pikat:impor-aset --perbarui --status`** memindahkan unit antara Tersedia dan Terpasang tetap mengikuti CSV.

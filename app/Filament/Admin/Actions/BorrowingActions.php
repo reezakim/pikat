@@ -15,6 +15,7 @@ use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
+use App\Services\LoanGroups;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Radio;
@@ -26,6 +27,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
@@ -70,15 +72,20 @@ class BorrowingActions
 
                 $allocations = [];
 
-                foreach ($record->items as $item) {
-                    $allocations[$item->id] = (int) ($data["unit_{$item->id}"] ?? 0);
+                // Baris yang tidak kebagian unit berarti tidak diberikan.
+                foreach (self::requestedGroups($record) as $items) {
+                    foreach (array_values($data["unit_{$items->first()->id}"] ?? []) as $index => $unit) {
+                        $allocations[$items[$index]->id] = (int) $unit;
+                    }
                 }
 
                 Jalankan::aksi(
                     $action,
                     fn () => $workflow->approve($record, auth()->user(), $allocations, Carbon::parse($data['approved_due_at'], 'UTC')),
                     'Pengajuan disetujui',
-                    'Unit sudah dialokasikan. Serahkan saat siswa datang mengambil.',
+                    count($allocations) === $record->items->count()
+                        ? 'Unit sudah dialokasikan. Serahkan saat siswa datang mengambil.'
+                        : 'Disetujui '.count($allocations)." dari {$record->items->count()} unit yang diminta. Serahkan saat siswa datang mengambil.",
                 );
             });
     }
@@ -224,6 +231,44 @@ class BorrowingActions
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
     }
 
+    /** Beberapa unit layak dari satu transaksi. Record-nya salah satu BorrowingItem yang menunggu diperiksa. */
+    public static function inspectMany(): Action
+    {
+        return Action::make('periksaSekaligus')
+            ->label('Periksa sekaligus')
+            ->icon(Heroicon::ClipboardDocumentCheck)
+            ->button()
+            ->outlined()
+            ->visible(fn (BorrowingItem $record): bool => Gate::allows('process', Borrowing::class) && count(self::receivedOptions($record)) > 1)
+            ->modalHeading('Periksa sekaligus')
+            ->modalDescription('Hanya untuk unit yang layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu lewat Periksa.')
+            ->modalWidth(Width::Large)
+            ->fillForm(fn (BorrowingItem $record): array => ['items' => array_keys(self::receivedOptions($record))])
+            ->schema([
+                CheckboxList::make('items')
+                    ->label('Unit yang layak')
+                    ->options(fn (BorrowingItem $record): array => self::receivedOptions($record))
+                    ->required()
+                    ->validationMessages(['required' => 'Pilih minimal satu unit yang diperiksa.'])
+                    ->helperText('Hapus centang pada unit yang rusak atau kondisinya berbeda.'),
+                Radio::make('condition')
+                    ->label('Kondisi fisik sekarang')
+                    ->options(collect([ConditionStatus::Good, ConditionStatus::Fair])
+                        ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
+                    ->required()
+                    ->validationMessages(['required' => 'Pilih kondisinya.']),
+                Textarea::make('notes')->label('Catatan (opsional)')->maxLength(1000)->rows(2),
+            ])
+            ->modalSubmitActionLabel('Selesai periksa')
+            ->action(fn (Action $action, BorrowingItem $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+                $action,
+                fn () => $workflow->inspectMany($record->borrowing, auth()->user(), $data['items'], ConditionStatus::from($data['condition']), $data['notes'] ?? null),
+                'Pemeriksaan selesai',
+                count($data['items']).' unit kembali tersedia.',
+            ))
+            ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
+    }
+
     private static function base(string $name, BorrowingStatus $status): Action
     {
         return Action::make($name)
@@ -239,38 +284,52 @@ class BorrowingActions
             });
     }
 
-    /** @return array<int, Radio> */
+    /**
+     * Item per kelompok barang. Isian unitnya bernama unit_{id item pertama}.
+     *
+     * @return Collection<string, Collection<int, BorrowingItem>>
+     */
+    private static function requestedGroups(Borrowing $record): Collection
+    {
+        return $record->items->toBase()->groupBy(fn (BorrowingItem $item): string => $item->groupKey());
+    }
+
+    /** @return array<int, CheckboxList> satu daftar per kelompok barang */
     private static function unitPickers(Borrowing $record): array
     {
+        $choices = app(LoanGroups::class)->choices($record->items);
         $assets = Asset::query()
-            ->whereIn('catalog_item_id', $record->items->pluck('catalog_item_id'))
-            ->with(['location', 'activeAllocations'])
+            ->whereIn('catalog_item_id', array_merge(...array_values($choices)))
+            ->with(['location', 'activeAllocations', 'catalogItem.manufacturer'])
             ->orderBy('inventory_number')
             ->get()
             // Unit layak di atas, unit tidak layak di bawah beserta alasannya.
-            ->sortBy(fn (Asset $asset) => $asset->allocationBlockReason() === null ? 0 : 1)
-            ->groupBy('catalog_item_id');
+            ->sortBy(fn (Asset $asset) => $asset->allocationBlockReason() === null ? 0 : 1);
 
-        $sequence = [];
-
-        return $record->items->map(function (BorrowingItem $item) use ($assets, $record, &$sequence): Radio {
-            $units = $assets->get($item->catalog_item_id, collect());
+        return self::requestedGroups($record)->map(function (Collection $items, string $key) use ($assets, $choices): CheckboxList {
+            $units = $assets->whereIn('catalog_item_id', $choices[$key]);
             $blocked = $units->mapWithKeys(fn (Asset $asset) => [$asset->id => $asset->allocationBlockReason()])->filter();
-            $total = $record->items->where('catalog_item_id', $item->catalog_item_id)->count();
-            $number = $sequence[$item->catalog_item_id] = ($sequence[$item->catalog_item_id] ?? 0) + 1;
+            $wanted = $items->count();
 
-            return Radio::make("unit_{$item->id}")
-                ->label('Pilih unit '.$item->catalogItem->name.($total > 1 ? " ({$number} dari {$total})" : ''))
+            return CheckboxList::make("unit_{$items->first()->id}")
+                ->label("{$items->first()->studentName()}: ".($wanted === 1 ? 'pilih 1 unit' : "pilih sampai {$wanted} unit"))
+                ->helperText($wanted === 1
+                    ? 'Tidak dicentang berarti barang ini tidak diberikan.'
+                    : "Diminta {$wanted} unit. Yang tidak dicentang berarti tidak diberikan.")
                 ->options($units->mapWithKeys(fn (Asset $asset) => [
                     $asset->id => "{$asset->inventory_number}, kondisi {$asset->condition_status->getLabel()}",
                 ])->all())
                 ->descriptions($units->mapWithKeys(fn (Asset $asset) => [
-                    $asset->id => $blocked->get($asset->id) ?? $asset->location->name,
+                    $asset->id => $asset->catalogItem->fullName().'. '.($blocked->get($asset->id) ?? $asset->location->name),
                 ])->all())
                 ->disableOptionWhen(fn (string $value): bool => $blocked->has((int) $value))
-                ->required()
-                ->validationMessages(['required' => 'Pilih satu unit.']);
-        })->all();
+                ->searchable($units->count() > 8)
+                ->searchPrompt('Cari nomor, merek, atau model')
+                ->noSearchResultsMessage('Tidak ada unit yang cocok.')
+                ->maxItems($wanted)
+                ->validationMessages(['max' => "Paling banyak {$wanted} unit, sesuai yang diminta."])
+                ->extraAttributes(['class' => 'pikat-pilih-unit']);
+        })->values()->all();
     }
 
     /** @return array<int, TextInput> */
@@ -319,6 +378,14 @@ class BorrowingActions
     {
         return $record->items
             ->where('item_status', BorrowingItemStatus::Issued)
+            ->mapWithKeys(fn (BorrowingItem $item) => [$item->id => $item->unitLabel()])->all();
+    }
+
+    /** @return array<int, string> unit setransaksi yang sudah diterima dan belum diperiksa */
+    private static function receivedOptions(BorrowingItem $record): array
+    {
+        return $record->borrowing->items
+            ->whereIn('item_status', [BorrowingItemStatus::ReturnReceived, BorrowingItemStatus::InspectionPending])
             ->mapWithKeys(fn (BorrowingItem $item) => [$item->id => $item->unitLabel()])->all();
     }
 

@@ -34,10 +34,18 @@
 - BR-031: Siswa dapat memiliki beberapa transaksi aktif.
 - BR-032: Setiap transaksi dapat berisi beberapa item.
 - BR-033: Setiap pengajuan diperiksa Toolman.
-- BR-034: Penolakan harus mencantumkan alasan.
+- BR-034: Penolakan harus mencantumkan alasan. Pengecualian: sisa unit pada persetujuan sebagian (BR-039c) ditolak tanpa alasan tertulis.
 - BR-035: Tenggat yang berlaku adalah tenggat yang disetujui Toolman (`approved_due_at`).
 - BR-036: Pengajuan baru tidak dapat dibuat oleh siswa dengan restriction aktif.
 - BR-037: Siswa dapat meminta perpanjangan; perubahan tenggat hanya berlaku setelah disetujui Toolman.
+- BR-038: Siswa memilih kelompok barang dan jumlahnya, bukan unit atau mereknya. Jenis terbuka dengan `kelompok_siswa` yang sama adalah satu pilihan. Tanpa kelompok, satu jenis satu pilihan.
+- BR-038a: Toolman boleh memberi unit dari jenis mana pun di kelompok yang sama. Jenis yang ditutup tidak bisa dipilih, kecuali jenis itu sudah tercatat di pengajuan sebelum ditutup.
+- BR-038b: Nama kelompok disalin ke transaksi saat diajukan, jadi perubahan kelompok tidak mengubah riwayat.
+- BR-038c: Batas jam pinjam sebuah kelompok adalah yang paling awal di antara jenis terbukanya.
+- BR-039: Satu siswa memegang paling banyak 5 unit per kelompok. Yang dihitung: unit diajukan, disetujui, dan dipinjam di semua transaksinya, ditambah yang sedang diajukan.
+- BR-039a: "Maksimal unit per siswa" di Katalog mengalahkan angka 5. Dalam satu kelompok yang berlaku adalah angka terkecil di antara jenis yang terisi. Angka 5 hanya dipakai bila semua jenis di kelompok itu kosong.
+- BR-039b: Satu pengajuan paling banyak 20 unit.
+- BR-039c: Toolman boleh menyetujui kurang dari yang diminta. Baris sisanya berstatus Ditolak tanpa aset. Bila tidak ada satu pun yang diberikan, Toolman harus memakai Tolak dengan alasan.
 
 ## 5. Checkout
 
@@ -53,6 +61,7 @@
 - BR-052: Komponen yang belum ditemukan diberi status `pending_verification`; jangan langsung dinyatakan hilang.
 - BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
 - BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
+- BR-054a: Beberapa unit dari satu transaksi boleh diperiksa sekaligus hanya bila semuanya layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu.
 - BR-055: Pemeriksaan internal yang tertunda bukan keterlambatan siswa jika barang diserahkan tepat waktu.
 - BR-056: Transaksi hanya selesai jika semua item telah diselesaikan, dikembalikan, dikonsumsi sesuai aturan, atau memiliki resolusi yang disetujui Toolman.
 

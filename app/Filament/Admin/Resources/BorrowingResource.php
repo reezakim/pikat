@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BorrowingItemStatus;
 use App\Filament\Admin\Filters\BorrowingFilters;
 use App\Filament\Admin\Resources\BorrowingResource\Pages;
 use App\Models\Borrowing;
@@ -104,8 +105,9 @@ class BorrowingResource extends Resource
                     TextEntry::make('decision_note')->label('Alasan penolakan')->placeholder('-'),
                 ]),
             RepeatableEntry::make('items')->label('Barang')->columnSpanFull()->columns(['sm' => 2])->schema([
-                TextEntry::make('catalogItem.name')->label('Barang'),
-                TextEntry::make('asset.inventory_number')->label('Unit')->placeholder('Belum dipilih')->extraAttributes(['class' => 'pikat-nomor'])
+                TextEntry::make('barang')->label('Barang')->state(fn (BorrowingItem $record): string => $record->staffName()),
+                TextEntry::make('asset.inventory_number')->label('Unit')
+                    ->placeholder(fn (BorrowingItem $record): string => $record->item_status === BorrowingItemStatus::Rejected ? 'Tidak diberikan' : 'Belum dipilih')->extraAttributes(['class' => 'pikat-nomor'])
                     ->hidden(fn (BorrowingItem $record): bool => $record->isRequest()),
                 TextEntry::make('jumlah')->label('Jumlah')->state(fn (BorrowingItem $record): string => ucfirst($record->quantityDetail()))
                     ->visible(fn (BorrowingItem $record): bool => $record->isRequest()),

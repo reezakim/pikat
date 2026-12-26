@@ -19,7 +19,7 @@ class PermintaanDiserahkan extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return "{$this->pinjaman->itemSummary()} sudah diserahkan kepadamu dan tidak perlu dikembalikan.";
+        return "{$this->pinjaman->studentSummary()} sudah diserahkan kepadamu dan tidak perlu dikembalikan.";
     }
 
     public function tautan(): string

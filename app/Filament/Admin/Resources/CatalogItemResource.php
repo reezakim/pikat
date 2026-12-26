@@ -111,11 +111,16 @@ class CatalogItemResource extends Resource
                 ->formatStateUsing(fn (?string $state): ?string => filled($state) ? substr($state, 0, 5) : null)
                 ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null)
                 ->helperText('Kosongkan bila tanpa batas. Lewat jam ini siswa tetap bisa mengajukan, Toolman yang memutuskan.'),
-            TextInput::make('max_per_request')->label('Maksimal per permintaan')
-                ->visible(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+            TextInput::make('kelompok_siswa')->label('Kelompok di katalog siswa')->maxLength(100)
+                ->hidden(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
+                ->datalist(fn (): array => CatalogItem::query()->whereNotNull('kelompok_siswa')->distinct()->orderBy('kelompok_siswa')->pluck('kelompok_siswa')->all())
+                ->helperText('Jenis dengan kelompok yang sama tampil sebagai satu kartu, dan Toolman boleh memberi unit dari jenis mana pun di dalamnya. Kosongkan untuk kartu sendiri.'),
+            TextInput::make('max_per_request')->label(fn (?CatalogItem $record): string => $record?->is_consumable ? 'Maksimal per permintaan' : 'Maksimal unit per siswa')
                 ->numeric()->integer()->minValue(1)->maxValue(CatalogItem::MAX_PER_REQUEST)
-                ->suffix(fn (?CatalogItem $record): ?string => $record?->stockBalance?->unit)
-                ->helperText('Kosongkan bila tanpa batas.'),
+                ->suffix(fn (?CatalogItem $record): ?string => $record?->is_consumable ? $record->stockBalance?->unit : 'unit')
+                ->helperText(fn (?CatalogItem $record): string => $record?->is_consumable
+                    ? 'Kosongkan bila tanpa batas.'
+                    : 'Dihitung dari semua pinjaman siswa itu yang belum kembali. Dalam satu kelompok, angka terkecil yang terisi yang berlaku. Bila semuanya kosong: '.config('pikat.maks_unit_per_jenis').'.'),
             TextInput::make('low_stock_threshold')->label('Ambang stok menipis')
                 ->visible(fn (?CatalogItem $record): bool => (bool) $record?->is_consumable)
                 ->numeric()->integer()->minValue(0)->maxValue(StockService::MAX)

@@ -12,14 +12,15 @@ Akun dibuat oleh petugas. Tidak ada pendaftaran mandiri.
 
 | Peran | Masuk lewat | Yang bisa dilakukan |
 |---|---|---|
-| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang sekaligus, meminta barang habis pakai, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
+| **Siswa** | `/siswa` | Melihat katalog dan ketersediaan, mengajukan pinjaman beberapa barang dan beberapa unit sekaligus, meminta barang habis pakai, meminta tambah tenggat, melihat pinjamannya sendiri, menerima pesan tentang kerusakan, mengubah nama, NIS, dan foto profilnya |
 | **Toolman** | `/admin` | Menyetujui atau menolak pengajuan, memilih unit, serah-terima, menerima kembali, memeriksa, memutuskan tambah tenggat, mencabut sanksi, meneruskan laporan kerusakan, mengelola aset, katalog, stok, dan akun siswa |
 | **Kaprog** | `/admin` | Melihat ringkasan, grafik, daftar aset, stok, dan profil siswa (hanya baca), serta menindaklanjuti kerusakan dan mengirim pesan ke siswa |
 | **Admin** | `/admin` | Semua wewenang Toolman, mengelola akun semua peran, ringkasan dan grafik, serta menindaklanjuti kerusakan |
 
 Aturan yang dijaga di server, bukan hanya di tampilan:
 
-- Satu unit tidak bisa dialokasikan ke dua transaksi aktif, dan satu siswa memegang paling banyak satu unit per barang.
+- Satu unit tidak bisa dialokasikan ke dua transaksi aktif.
+- Siswa memilih kelompok barang dan jumlahnya, Toolman memilih unitnya dan boleh memberi sebagian. Satu siswa memegang paling banyak 5 unit per kelompok barang di semua transaksinya. Angkanya diatur lewat "Maksimal unit per siswa" di menu Katalog, atau `PIKAT_MAKS_UNIT_PER_JENIS` di `.env` untuk kelompok yang belum diisi.
 - Stok barang habis pakai tidak pernah negatif, dan setiap perubahannya tercatat sebagai pergerakan yang tidak bisa diubah.
 - Aset yang diterima kembali belum tersedia sebelum pemeriksaan selesai.
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
@@ -156,7 +157,7 @@ Satu galat membatalkan semuanya. Tiap `source_reference` hanya dikenakan sekali,
 
 ### Izin siswa
 
-Jenis barang baru tertutup untuk siswa sampai dibuka lewat menu Katalog atau `pikat:izin-siswa`. Perintah itu membuka jenis yang ada di CSV dan menutup semua jenis lain.
+Jenis barang baru tertutup untuk siswa sampai dibuka lewat menu Katalog atau `pikat:izin-siswa`. Perintah itu membuka jenis yang ada di CSV, menutup semua jenis lain, serta mengisi kelompok dan batas unitnya. `maks_unit` yang kosong tidak mengubah batas yang sudah diatur.
 
 ```bash
 docker compose exec -T -u www-data app php artisan pikat:izin-siswa - --dry-run < izin_siswa.csv

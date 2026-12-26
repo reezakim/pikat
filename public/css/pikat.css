@@ -128,6 +128,9 @@
 .fi-fo-radio > .fi-fo-radio-label:has(.fi-radio-input:disabled) > .fi-fo-radio-label-text { color: var(--pk-text-2); font-weight: 400; }
 .fi-fo-radio > .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description { color: var(--pk-bad); }
 .fi-radio-input:disabled { background: #E2E8F0; }
+.pikat-pilih-unit label:has(.fi-checkbox-input:disabled) .fi-fo-checkbox-list-option-label { color: var(--pk-text-2); font-weight: 400; }
+.pikat-pilih-unit label:has(.fi-checkbox-input:disabled) .fi-fo-checkbox-list-option-description { color: var(--pk-bad); }
+.pikat-pilih-unit .fi-checkbox-input:disabled { background: #E2E8F0; }
 
 /* Ubin angka */
 .fi-wi-stats-overview-stat-value { font-size: 32px !important; font-weight: 600; line-height: 1.25; }
@@ -136,7 +139,6 @@
 /* Katalog siswa */
 .pikat-saring { display: grid; gap: 16px; }
 @media (min-width: 768px) { .pikat-saring { display: flex; flex-wrap: wrap; } .pikat-saring .pikat-cari { flex: 1 1 240px; } .pikat-saring .pikat-kategori { flex: 0 0 220px; } }
-.pikat-judul-tipe { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
 .pikat-keranjang { position: sticky; top: 64px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--pk-surface); border: 1px solid var(--pk-line); border-radius: 8px; font-size: 14px; }
 .pikat-keranjang > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .pikat-kartu-daftar { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); list-style: none; margin: 0; padding: 0; }
@@ -144,6 +146,20 @@
 .pikat-kartu h2, .pikat-pinjaman h2 { font-size: 16px; font-weight: 600; margin: 4px 0; }
 .pikat-spek { font-size: 14px; color: var(--pk-text-2); overflow-wrap: anywhere; }
 .pikat-kartu-bawah { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+
+.pikat-jumlah { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-surface); }
+.pikat-jumlah button { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--pk-primary); cursor: pointer; }
+.pikat-jumlah button:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-jumlah button[aria-disabled="true"] { color: var(--pk-text-2); opacity: 0.5; cursor: not-allowed; }
+.pikat-jumlah span { min-width: 56px; text-align: center; font-size: 14px; font-weight: 600; }
+.pikat-isi-keranjang { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 4px; }
+/* Pengatur jumlah tidak muat di samping labelnya di layar ponsel. */
+@media (max-width: 639px) { .pikat-ringkasan > div:has(.pikat-isi-keranjang) { grid-template-columns: 1fr; } }
+.pikat-rincian { font-size: 14px; color: var(--pk-text-2); overflow-wrap: anywhere; }
+.pikat-rincian summary { min-height: 44px; display: flex; align-items: center; color: var(--pk-primary); font-weight: 500; cursor: pointer; }
+.pikat-rincian summary::before { content: "+"; width: 16px; }
+.pikat-rincian[open] summary::before { content: "-"; }
+.pikat-rincian ul { margin: 0 0 8px; padding-left: 16px; list-style: disc; }
 
 .pikat-peminjam { display: grid; gap: 4px; justify-items: start; }
 .pikat-peminjam ul { margin: 0; padding-left: 16px; list-style: disc; font-size: 14px; color: var(--pk-text-2); overflow-wrap: anywhere; }

@@ -445,3 +445,17 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-25 | Kotak centang di kepala tiap tipe di menu Katalog memakai satu kueri untuk semua tipe | Aksi massal baru membuat Toolman juga mendapat kotak centang; bawaan Filament menjalankan satu kueri per tipe | tidak
 2026-12-25 | Data demo: Kabel UTP 610 meter dan Connector RJ45 500 pcs, tanpa keterangan kemasan. Contoh permintaannya 12 meter dan 20 pcs. Teks tur dan misi tidak menyebut rol atau bungkus, jadi tidak diubah | Bunyi tugas | tidak
 2026-12-25 | Latihan jalur sekolah di stack sementara: v8 ke v9 menghasilkan 2 unit baru, 196 unit Tersedia pada jenis terbuka, 51 di antaranya perlu verifikasi. Stok lama tiruan memakai lokasi R.Toolman karena lokasi R.Bahan tidak ada di data aset | `stok_siswa_v1.csv` tidak ada di server dev | ya: pastikan versi CSV yang dipakai server sekolah
+
+**P41: pinjam beberapa unit, satu kartu per kelompok**
+
+2026-12-25 | Siswa memilih kelompok dan jumlah, Toolman memilih unit. Menggantikan P9 "satu unit per barang" | Keputusan pemilik | tidak
+2026-12-25 | Tetap satu baris `borrowing_items` per unit. Hanya index `borrowing_items_one_per_borrower_unique` yang dihapus; batasnya dijaga layanan setelah baris `users` dikunci | Tiap unit tetap punya nomor inventaris, pemeriksaan, dan kasus kerusakannya sendiri | tidak
+2026-12-25 | `maks_unit` kosong berarti tidak diubah, untuk `pinjam` dan `minta` | Keputusan pemilik: batas yang diatur Toolman tidak boleh terhapus tiap kali `pikat:izin-siswa` dijalankan | tidak
+2026-12-25 | Batas kelompok adalah angka terkecil di antara jenis yang terisi. Bawaan 5 hanya bila semuanya kosong | Keputusan pemilik: bila yang kosong dihitung 5, menaikkan batas satu jenis tidak berpengaruh | tidak
+2026-12-25 | Jenis yang ditutup setelah siswa mengajukan tetap bisa dipilih Toolman bila sudah tercatat di pengajuan itu. Jenis tertutup lain di kelompoknya tidak | P40 menjamin pengajuan berjalan tetap diproses; disetujui pemilik | tidak
+2026-12-25 | Sisa unit pada persetujuan sebagian ditolak tanpa alasan tertulis, dan satu kelompok boleh tidak diberi sama sekali asalkan ada unit lain yang disetujui | Sama dengan jumlah 0 di alur Minta. Pengecualian BR-034, disetujui pemilik | tidak
+2026-12-25 | Sebelum disetujui, Toolman melihat nama kelompok dan jumlah. Sesudahnya nama lengkap dan nomor inventaris | Jenis yang tercatat saat diajukan hanya pengisi sementara | tidak
+2026-12-25 | Judul per tipe di tab Pinjam dihapus, kartu diurutkan menurut nama | Satu kelompok bisa berisi beberapa tipe, dan hampir setiap kartu akan berdiri sendiri di bawah judulnya | tidak
+2026-12-25 | Satu jenis yang cocok dengan dua kelompok di `izin_siswa.csv` adalah galat | Menebak kelompoknya bisa salah tanpa terlihat | tidak
+2026-12-25 | Lencana lewat batas jam untuk barang berkelompok tertulis "Setelah batas jam" tanpa jamnya | Jam batasnya bisa berasal dari jenis lain di kelompok itu | tidak
+2026-12-25 | Saat unit dipindah ke jenis baru lewat `--perbarui`, kelompok dan batasnya ikut disalin | Tanpa itu, kartunya terpecah setelah aset dirapikan | tidak

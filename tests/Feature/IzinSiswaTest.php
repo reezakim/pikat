@@ -101,11 +101,12 @@ it('membuka yang cocok, menutup yang lain, dan mencatat satu audit', function ()
         ->toContain("Ditutup: Switch - SG95 - Cisco (id {$this->switchLain->id})")
         ->toContain('| 2 dari 2 unit bisa dipinjam')->toContain('| tersedia 100 pcs')
         ->toContain('Unit berstatus Tersedia pada jenis yang terbuka: 3, 0 di antaranya perlu verifikasi. Bisa dipinjam sekarang: 3.')
-        ->toContain('Kolom kelompok, maks_unit, dan kelengkapan sudah diperiksa bentuknya, tetapi belum disimpan.')
+        ->toContain("Diatur: Switch - DES-1008 - D-Link (id {$this->switch->id}) | kelompok Switch | maksimal 2")
+        ->toContain('maks_unit yang kosong tidak mengubah batas yang sudah diatur.')
         ->toContain('Ringkasan: 3 dibuka, 2 ditutup, 0 tidak berubah.')->not->toContain('PERINGATAN');
 
     $audit = AuditLog::where('action', 'catalog.student_access')->sole();
-    expect($audit->after_data)->toMatchArray(['opened' => 3, 'closed' => 2, 'unchanged' => 0])
+    expect($audit->after_data)->toMatchArray(['opened' => 3, 'closed' => 2, 'updated' => 2, 'unchanged' => 0])
         ->and($audit->after_data['actor'])->toStartWith('konsol');
 });
 

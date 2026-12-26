@@ -32,7 +32,7 @@ class StudentAccess
      * Yang cocok dengan berkas dibuka, semua jenis lain ditutup. Pratinjau menjalankan langkah yang sama tanpa menulis.
      *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
-     * @return array{rows: list<array<string, mixed>>, failed: bool, opened: list<string>, closed: list<string>, unchanged: int, open: list<array<string, mixed>>}
+     * @return array{rows: list<array<string, mixed>>, failed: bool, opened: list<string>, closed: list<string>, updated: list<string>, unchanged: int, open: list<array<string, mixed>>}
      */
     public function run(array $rows, string $actor, bool $dryRun): array
     {
@@ -98,35 +98,78 @@ class StudentAccess
                 return [...$entry, 'reason' => 'tidak cocok dengan jenis aktif mana pun'];
             }
 
+            $clash = $matches->first(fn (CatalogItem $item): bool => isset($wanted[$item->id]) && Kunci::dari($wanted[$item->id]['kelompok']) !== Kunci::dari($values['kelompok']));
+
+            if ($clash !== null) {
+                return [...$entry, 'reason' => "{$clash->fullName()} sudah masuk kelompok {$wanted[$clash->id]['kelompok']} di baris {$wanted[$clash->id]['line']}"];
+            }
+
             // Jenis pinjaman tanpa unit aktif tetap ditutup, karena katalog siswa menampilkan jenis yang belum punya unit.
             $open = $matches->filter(fn (CatalogItem $item): bool => $item->is_consumable || $item->active_count > 0);
-            $wanted += array_fill_keys($open->modelKeys(), true);
+
+            foreach ($open as $item) {
+                // Baris lain bisa mencakup jenis yang sama. Batas yang terisi menang, dan yang terkecil dipakai.
+                $limits = array_filter([$wanted[$item->id]['maks'] ?? null, (int) $values['maks_unit'] ?: null]);
+                $wanted[$item->id] = ['line' => $row['line'], 'kelompok' => $values['kelompok'], 'maks' => $limits === [] ? null : min($limits)];
+            }
 
             return [...$entry, 'opened' => $open->count(), 'empty' => $matches->count() - $open->count()];
         }, $rows);
 
         $opened = $items->filter(fn (CatalogItem $item): bool => isset($wanted[$item->id]) && ! $item->is_borrowable);
         $closed = $items->filter(fn (CatalogItem $item): bool => ! isset($wanted[$item->id]) && $item->is_borrowable);
+        $updated = $items->map(fn (CatalogItem $item): array => ['item' => $item, 'changes' => isset($wanted[$item->id]) ? $this->settings($item, $wanted[$item->id]) : []])
+            ->filter(fn (array $row): bool => $row['changes'] !== []);
         $report = [
             'rows' => $plan,
             'failed' => array_filter(array_column($plan, 'reason'), fn (?string $reason): bool => $reason !== null) !== [],
             'opened' => $opened->map($this->describe(...))->values()->all(),
             'closed' => $closed->map($this->describe(...))->values()->all(),
+            'updated' => $updated->map(fn (array $row): string => $this->describe($row['item']).$this->describeSettings($row['changes']))->values()->all(),
             'unchanged' => $items->count() - $opened->count() - $closed->count(),
             'open' => $items->filter(fn (CatalogItem $item): bool => isset($wanted[$item->id]))->map($this->availability(...))->values()->all(),
         ];
 
-        if ($report['failed'] || ($opened->isEmpty() && $closed->isEmpty())) {
+        if ($report['failed'] || ($opened->isEmpty() && $closed->isEmpty() && $updated->isEmpty())) {
             return $report;
         }
 
         CatalogItem::query()->whereKey($opened->modelKeys())->update(['is_borrowable' => true]);
         CatalogItem::query()->whereKey($closed->modelKeys())->update(['is_borrowable' => false]);
+        $updated->each(fn (array $row) => CatalogItem::query()->whereKey($row['item']->id)->update($row['changes']));
         $this->audit->record('catalog.student_access', 'catalog_items', null, null, [
-            'actor' => $actor, 'opened' => $opened->count(), 'closed' => $closed->count(), 'unchanged' => $report['unchanged'],
+            'actor' => $actor, 'opened' => $opened->count(), 'closed' => $closed->count(), 'updated' => $updated->count(), 'unchanged' => $report['unchanged'],
         ]);
 
         return $report;
+    }
+
+    /**
+     * Kelompok hanya untuk barang pinjaman. maks_unit kosong berarti batas yang sudah diatur petugas tidak diubah.
+     *
+     * @param  array{line: int, kelompok: string, maks: ?int}  $wanted
+     * @return array<string, int|string> kolom yang berbeda
+     */
+    private function settings(CatalogItem $item, array $wanted): array
+    {
+        $changes = [];
+
+        if (! $item->is_consumable && $item->kelompok_siswa !== $wanted['kelompok']) {
+            $changes['kelompok_siswa'] = $wanted['kelompok'];
+        }
+
+        if ($wanted['maks'] !== null && $item->max_per_request !== $wanted['maks']) {
+            $changes['max_per_request'] = $wanted['maks'];
+        }
+
+        return $changes;
+    }
+
+    /** @param  array<string, int|string>  $changes */
+    private function describeSettings(array $changes): string
+    {
+        return (isset($changes['kelompok_siswa']) ? " | kelompok {$changes['kelompok_siswa']}" : '')
+            .(isset($changes['max_per_request']) ? " | maksimal {$changes['max_per_request']}" : '');
     }
 
     /** @return Collection<int, CatalogItem> */
@@ -175,6 +218,7 @@ class StudentAccess
             mb_strlen($values['kelompok']) > 100 => 'kelompok lebih dari 100 karakter',
             ! in_array(Kunci::dari($values['izin']), [self::LOAN, self::REQUEST], true) => 'izin harus pinjam atau minta',
             $values['maks_unit'] !== '' && preg_match('/\A[1-9][0-9]{0,4}\z/', $values['maks_unit']) !== 1 => 'maks_unit harus bilangan bulat mulai dari 1, atau kosong',
+            (int) $values['maks_unit'] > CatalogItem::MAX_PER_REQUEST => 'maks_unit paling besar '.CatalogItem::MAX_PER_REQUEST,
             ! $this->validParts($values['kelengkapan']) => 'kelengkapan harus seperti "1 Adaptor; 1 Kabel USB", "-", atau kosong',
             default => null,
         };

@@ -116,6 +116,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - FR-06.5 Siswa dapat melihat status dan detail pengajuan miliknya.
 - FR-06.6 Siswa dapat meminta perpanjangan sebelum tenggat; persetujuan perpanjangan dilakukan Toolman.
 - FR-06.7 Beberapa transaksi aktif per siswa diperbolehkan, sepanjang tidak melanggar restriction dan ketersediaan.
+- FR-06.8 Siswa memilih kelompok barang dan jumlahnya. Unit fisiknya dipilih Toolman saat menyetujui.
 
 ### FR-07 Approval
 - FR-07.1 Toolman dapat menyetujui atau menolak pengajuan.
@@ -123,6 +124,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - FR-07.3 Persetujuan mencatat aktor, waktu, dan tenggat yang disetujui.
 - FR-07.4 Persetujuan tidak berarti barang sudah diserahkan.
 - FR-07.5 Ketersediaan harus diperiksa ulang saat approval dan checkout untuk mencegah race condition.
+- FR-07.6 Toolman dapat menyetujui sebagian unit yang diminta. Siswa melihat jumlah yang diminta dan yang disetujui.
 
 ### FR-08 Checkout / Handover
 - FR-08.1 Toolman mencatat barang yang benar-benar diserahkan.
@@ -140,6 +142,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - FR-09.6 Bahan habis pakai tidak diwajibkan kembali.
 - FR-09.7 Barang kuantitas yang reusable mencatat jumlah keluar dan jumlah kembali.
 - FR-09.8 Hasil pemeriksaan, petugas, waktu, dan catatan harus tersimpan.
+- FR-09.9 Beberapa unit layak dari satu transaksi dapat diperiksa sekaligus. Hasilnya tetap tersimpan per unit.
 
 ### FR-10 Overdue & Restriction
 - FR-10.1 Sistem mendeteksi transaksi yang melewati `approved_due_at` dan masih memiliki kewajiban pengembalian yang belum selesai.
@@ -205,7 +208,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 ## 9. Asumsi dan hal yang belum ditetapkan
 - Format final Inventory Number perlu disahkan sebelum import produksi.
 - Daftar kategori, lokasi, manufacturer, dan kondisi harus divalidasi terhadap sumber inventaris sekolah.
-- Batas kuantitas maksimum per transaksi belum ditetapkan.
+- Batas kuantitas (ditetapkan 25 Desember 2026): paling banyak 5 unit per kelompok barang per siswa di semua transaksi yang berjalan, bisa diubah per jenis atau lewat `PIKAT_MAKS_UNIT_PER_JENIS`, dan paling banyak 20 unit per pengajuan. Batas bahan habis pakai diatur per bahan. Rincian: BR-039 sampai BR-039b.
 - Kebijakan apakah siswa boleh mengajukan perpanjangan lebih dari sekali belum ditetapkan.
 - Kaprog pada MVP berperan sebagai viewer laporan; perubahan kewenangan memerlukan revisi dokumen.
 - Satuan stok harus konsisten per katalog barang.

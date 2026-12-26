@@ -76,7 +76,7 @@ enum BorrowingItemStatus: string implements HasColor, HasIcon, HasLabel
     }
 
     /**
-     * Status yang berarti siswa memegang barang ini. Harus sama dengan borrowing_items_one_per_borrower_unique.
+     * Status yang berarti siswa memegang barang ini, jadi ikut dihitung dalam batas unit per siswa.
      *
      * @return array<int, string>
      */

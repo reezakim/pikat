@@ -118,6 +118,8 @@ Akun siswa dibuat manual. Jangan membuat public registration route untuk siswa p
 - `tracking_mode`: `individual` atau `quantity`
 - `unit` nullable; wajib untuk quantity
 - `is_borrowable`
+- `kelompok_siswa` nullable. Jenis terbuka dengan nama kelompok yang sama tampil sebagai satu kartu di katalog siswa
+- `max_per_request` nullable: batas per permintaan untuk bahan, batas unit per siswa untuk barang pinjaman
 - `is_consumable`
 - `is_returnable`
 - `is_active`
@@ -213,14 +215,16 @@ Beberapa transaksi aktif per siswa diperbolehkan.
 - `quantity_returned` default 0
 - `quantity_consumed` default 0
 - `unit_snapshot`
+- `kelompok_snapshot` nullable, nama kelompok saat diajukan
 - `item_status`: `requested`, `approved`, `issued`, `return_received`, `inspection_pending`, `completed`, `follow_up`, `rejected`, `cancelled`
 - timestamps
 
 Constraint aplikasi/database:
-- Individual: quantity per baris = 1. `asset_id` boleh kosong saat `requested` (siswa meminta item katalog, bukan unit tertentu); Toolman mengalokasikan unit saat approval. `asset_id` wajib terisi mulai `approved`.
+- Individual: quantity per baris = 1. `asset_id` boleh kosong saat `requested` (siswa meminta item katalog, bukan unit tertentu); Toolman mengalokasikan unit saat approval. `asset_id` wajib terisi mulai `approved`. Siswa yang meminta 5 unit mendapat 5 baris. Baris yang tidak diberikan menjadi `rejected` tanpa `asset_id`. `catalog_item_id` mengikuti unit yang dipilih, selama masih satu kelompok.
 - Quantity: `asset_id` null.
 - `quantity_returned + quantity_consumed` tidak boleh melebihi `quantity_issued`.
 - Satu asset tidak boleh memiliki lebih dari satu allocation/checkout aktif. Terapkan dengan partial unique index pada `borrowing_items(asset_id)` untuk baris dengan `asset_id` tidak null dan `item_status` in (`approved`, `issued`, `return_received`, `inspection_pending`), ditambah row lock saat alokasi.
+- Batas unit per siswa dijaga aplikasi setelah baris `users` dikunci. Index unik satu unit per barang per siswa dihapus oleh migrasi `2026_12_25_000001`.
 
 ### `borrowing_components`
 - `id`

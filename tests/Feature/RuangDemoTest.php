@@ -1,3 +1,8 @@
+
+                                                         
+  The configuration file [/dev/null] is not valid JSON.  
+                                                         
+
 <?php
 
 use App\Enums\BorrowingStatus;
@@ -36,6 +41,7 @@ use App\Services\ConsumableWorkflow;
 use App\Services\DemoStockSource;
 use App\Services\DueExtensionService;
 use App\Services\FollowUps;
+use App\Services\LoanGroups;
 use App\Services\RuangDemo;
 use App\Services\SanctionService;
 use App\Services\StockService;
@@ -316,9 +322,10 @@ describe('gerbang menyala', function () {
 
             $this->actingAs($a->toolman);
             $this->alur->checkout($pinjaman, $a->toolman);
-            expect(app(CatalogStatus::class)->borrowers([$unit->catalog_item_id]))->toHaveKey($unit->catalog_item_id);
+            $peminjam = fn (): array => app(CatalogStatus::class)->borrowers(app(LoanGroups::class)->cards()->only(["jenis:{$unit->catalog_item_id}"]));
+            expect($peminjam())->toHaveKey("jenis:{$unit->catalog_item_id}");
             $this->actingAs($b->siswa);
-            expect(app(CatalogStatus::class)->borrowers([$unit->catalog_item_id]))->toBe([])
+            expect($peminjam())->toBe([])
                 ->and(CatalogItem::query()->withCardCounts()->find($unit->catalog_item_id)->issued_count)->toBe(1);
         });
 

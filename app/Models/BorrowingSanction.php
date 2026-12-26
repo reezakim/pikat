@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Closure;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -85,15 +86,30 @@ class BorrowingSanction extends Model
         };
     }
 
-    /** Penyebab, misal "Laptop ACER (PJM-20261201-0001)". */
+    /** Penyebab untuk petugas, misal "Laptop ACER (PJM-20261201-0001)". */
     public function cause(): string
+    {
+        return $this->causeNamed(fn (BorrowingItem $item): string => $item->staffName(), $this->borrowing->itemSummary(...));
+    }
+
+    /** Penyebab untuk siswa, memakai nama kelompok. */
+    public function studentCause(): string
+    {
+        return $this->causeNamed(fn (BorrowingItem $item): string => $item->studentName(), $this->borrowing->studentSummary(...));
+    }
+
+    /**
+     * @param  Closure(BorrowingItem): string  $name
+     * @param  Closure(): string  $fallback
+     */
+    private function causeNamed(Closure $name, Closure $fallback): string
     {
         $late = $this->borrowing->items->filter(fn (BorrowingItem $item): bool => $item->returnInspection?->received_at !== null
             && $this->borrowing->approved_due_at !== null
             && $item->returnInspection->received_at->gt($this->borrowing->approved_due_at));
 
-        $names = $late->map(fn (BorrowingItem $item): string => $item->catalogItem->name)->unique()->implode(', ');
+        $names = $late->map($name)->unique()->implode(', ');
 
-        return ($names !== '' ? $names : $this->borrowing->itemSummary())." ({$this->borrowing->transaction_number})";
+        return ($names !== '' ? $names : $fallback())." ({$this->borrowing->transaction_number})";
     }
 }

@@ -27,12 +27,13 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 ### 2. Layar serah-terima / periksa
 - Ringkasan di atas: siapa, apa, kapan tenggat.
 - Pilih unit (hanya yang layak, unit tidak layak tampil abu-abu dengan alasannya: "Rusak berat", "Terpasang tetap").
+- Satu daftar centang per kelompok, "pilih sampai N unit". Boleh memilih kurang dari yang diminta.
 - Satu tombol besar di bawah. Hasil tampil sebagai pesan berhasil yang jelas.
 
 ### 3. Katalog siswa
 - Pencarian + filter kategori.
-- Kartu barang: nama, spesifikasi singkat, "Tersedia: N unit".
-- Tombol "Pinjam", keranjang kecil, lalu formulir singkat (tujuan, tenggat yang diminta).
+- Satu kartu per kelompok barang: nama kelompok, "Tersedia N dari M unit", rincian merek dan model bisa dibuka.
+- Tombol "Pinjam", lalu tombol kurang dan tambah untuk jumlahnya, keranjang kecil, lalu formulir singkat (tujuan, tenggat yang diminta).
 - Halaman "Pinjaman saya" dengan lini masa: Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai.
 
 ### Kaprog (hanya-baca)

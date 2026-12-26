@@ -21,7 +21,7 @@
             {{-- Tur demo menyorot pinjaman milik ceritanya, bukan yang terbaru. --}}
             <header @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('status-pinjaman', $transaksi->id)) data-tour="{{ $penanda['data-tour'] }}" @endif>
                 <div>
-                    <h2>{{ $transaksi->itemSummary() }}</h2>
+                    <h2>{{ $transaksi->studentSummary() }}</h2>
                     <p class="pikat-nomor">{{ $transaksi->transaction_number }}</p>
                 </div>
                 <x-filament::badge :color="$transaksi->status->getColor()" :icon="$transaksi->status->getIcon()">{{ $transaksi->status->getLabel() }}</x-filament::badge>
@@ -64,12 +64,22 @@
                 @if ($transaksi->rejection_reason)
                     <div><dt>Alasan ditolak</dt><dd>{{ $transaksi->rejection_reason }}</dd></div>
                 @endif
+                @if ($transaksi->shortages() !== [])
+                    <div>
+                        <dt>Jumlah</dt>
+                        <dd>
+                            @foreach ($transaksi->shortages() as $kurang)
+                                <span class="pikat-baris">{{ $kurang }}</span>
+                            @endforeach
+                        </dd>
+                    </div>
+                @endif
                 @if ($transaksi->items->pluck('asset')->filter()->isNotEmpty())
                     <div>
                         <dt>Unit</dt>
                         <dd>
-                            @foreach ($transaksi->items as $item)
-                                <span class="pikat-baris">@if ($item->asset)<img class="pikat-foto-unit" src="{{ \App\Filament\Support\FotoBarang::url($item->asset->displayPhoto()) }}" alt="Foto {{ $item->asset->inventory_number }}" loading="lazy">@endif <span class="pikat-nomor">{{ $item->asset?->inventory_number }}</span> {{ $item->item_status->getLabel() }}</span>
+                            @foreach ($transaksi->items->whereNotNull('asset') as $item)
+                                <span class="pikat-baris"><img class="pikat-foto-unit" src="{{ \App\Filament\Support\FotoBarang::url($item->asset->displayPhoto()) }}" alt="Foto {{ $item->asset->inventory_number }}" loading="lazy"> <span class="pikat-nomor">{{ $item->asset->inventory_number }}</span> {{ $item->item_status->getLabel() }}</span>
                             @endforeach
                         </dd>
                     </div>

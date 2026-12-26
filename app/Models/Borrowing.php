@@ -8,11 +8,13 @@ use App\Enums\BorrowingType;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Borrowing extends Model
 {
@@ -101,16 +103,62 @@ class Borrowing extends Model
         }]);
     }
 
-    /** Ringkasan barang, misal "2 x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
+    /**
+     * Unit yang masih berlaku: semua selama belum ada keputusan, lalu hanya yang disetujui.
+     *
+     * @return Collection<int, BorrowingItem>
+     */
+    public function grantedItems(): Collection
+    {
+        $undecided = in_array($this->status, [BorrowingStatus::PendingApproval, BorrowingStatus::Rejected, BorrowingStatus::Cancelled], true);
+
+        return $undecided ? $this->items : $this->items->reject(fn (BorrowingItem $item): bool => $item->item_status === BorrowingItemStatus::Rejected);
+    }
+
+    /** Pinjaman yang disetujui sebagian, misal ["Tablet: diminta 5, disetujui 3"]. */
+    public function shortages(): array
+    {
+        if ($this->isRequest()) {
+            return [];
+        }
+
+        $granted = $this->grantedItems()->countBy(fn (BorrowingItem $item): string => $item->groupKey());
+
+        return $this->items->groupBy(fn (BorrowingItem $item): string => $item->groupKey())
+            ->filter(fn (Collection $items, string $key): bool => $items->count() > ($granted[$key] ?? 0))
+            ->map(fn (Collection $items, string $key): string => "{$items->first()->studentName()}: diminta {$items->count()}, disetujui ".($granted[$key] ?? 0))
+            ->values()->all();
+    }
+
+    /** Ringkasan untuk petugas, misal "2 x Laptop ACER, Projector" atau "3 roll Kabel UTP". */
     public function itemSummary(): string
+    {
+        return $this->summary(fn (BorrowingItem $item): string => $item->staffName());
+    }
+
+    /** Ringkasan untuk siswa, memakai nama kelompok. */
+    public function studentSummary(): string
+    {
+        return $this->summary(fn (BorrowingItem $item): string => $item->studentName());
+    }
+
+    /** @param  Closure(BorrowingItem): string  $name */
+    private function summary(Closure $name): string
     {
         if ($this->isRequest()) {
             return $this->items->map(fn (BorrowingItem $item): string => "{$item->quantityLabel()} {$item->catalogItem->name}")->implode(', ');
         }
 
-        return $this->items
-            ->groupBy('catalog_item_id')
-            ->map(fn ($items) => ($items->count() > 1 ? $items->count().' x ' : '').$items->first()->catalogItem->name)
+        $granted = $this->grantedItems();
+
+        return $this->items->groupBy(fn (BorrowingItem $item): string => $item->groupKey())
+            ->map(function (Collection $items) use ($granted, $name): string {
+                $given = $items->intersect($granted);
+                $names = ($given->isEmpty() ? $items->take(1) : $given)->groupBy($name)
+                    ->map(fn (Collection $same, string $label): string => ($same->count() > 1 ? $same->count().' x ' : '').$label)->implode(', ');
+
+                return $names.($given->count() === $items->count() ? '' : " (diminta {$items->count()}, disetujui {$given->count()})");
+            })
             ->implode(', ');
     }
 
@@ -203,6 +251,7 @@ class Borrowing extends Model
                 ->orWhere('student_number', 'ilike', $like)))
             ->orWhereHas('items', fn (Builder $items) => $items->where(fn (Builder $items) => $items
                 ->whereHas('catalogItem', fn (Builder $catalog) => $catalog->where('name', 'ilike', $like))
+                ->orWhere('kelompok_snapshot', 'ilike', $like)
                 ->orWhereHas('asset', fn (Builder $asset) => $asset->where('inventory_number', 'ilike', $like)))));
     }
 }

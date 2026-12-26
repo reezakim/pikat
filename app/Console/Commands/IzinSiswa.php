@@ -65,7 +65,7 @@ class IzinSiswa extends Command
     /** @param  array<string, mixed>  $report */
     private function reportChanges(array $report): void
     {
-        foreach (['opened' => 'Dibuka', 'closed' => 'Ditutup'] as $key => $label) {
+        foreach (['opened' => 'Dibuka', 'closed' => 'Ditutup', 'updated' => 'Diatur'] as $key => $label) {
             foreach ($report[$key] as $name) {
                 $this->note("{$label}: {$name}");
             }
@@ -84,7 +84,7 @@ class IzinSiswa extends Command
         $loans = array_filter($report['open'], fn (array $item): bool => $item['loan']);
         $this->note('Unit berstatus Tersedia pada jenis yang terbuka: '.array_sum(array_column($loans, 'ready'))
             .', '.array_sum(array_column($loans, 'ready_verify')).' di antaranya perlu verifikasi. Bisa dipinjam sekarang: '.array_sum(array_column($loans, 'available')).'.');
-        $this->note('Kolom kelompok, maks_unit, dan kelengkapan sudah diperiksa bentuknya, tetapi belum disimpan.');
-        $this->note('Ringkasan: '.count($report['opened']).' dibuka, '.count($report['closed'])." ditutup, {$report['unchanged']} tidak berubah.");
+        $this->note('maks_unit yang kosong tidak mengubah batas yang sudah diatur. Kolom kelengkapan sudah diperiksa bentuknya, tetapi belum disimpan.');
+        $this->note('Ringkasan: '.count($report['opened']).' dibuka, '.count($report['closed'])." ditutup, {$report['unchanged']} tidak berubah. Kelompok atau batas diatur: ".count($report['updated']).' jenis.');
     }
 }

@@ -18,7 +18,7 @@ class AntreanPemeriksaan extends Antrean
         $query = BorrowingItem::query()
             ->whereIn('item_status', [BorrowingItemStatus::ReturnReceived, BorrowingItemStatus::InspectionPending])
             ->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))
-            ->with(['borrowing.user', 'borrowing.items.catalogItem', 'catalogItem', 'asset', 'returnInspection'])
+            ->with(['borrowing.user', 'borrowing.items.catalogItem', 'borrowing.items.asset', 'catalogItem', 'asset', 'returnInspection'])
             ->oldest('updated_at');
 
         return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.')
@@ -39,6 +39,6 @@ class AntreanPemeriksaan extends Antrean
                     ->wrap(),
                 TextColumn::make('item_status'),
             ))
-            ->recordActions([BorrowingActions::inspect()]);
+            ->recordActions([BorrowingActions::inspect(), BorrowingActions::inspectMany()]);
     }
 }

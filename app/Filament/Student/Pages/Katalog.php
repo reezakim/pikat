@@ -11,7 +11,9 @@ use App\Models\Category;
 use App\Services\BorrowingWorkflow;
 use App\Services\CatalogStatus;
 use App\Services\ConsumableWorkflow;
+use App\Services\LoanGroups;
 use App\Services\SanctionService;
+use App\Support\KartuPinjam;
 use App\Support\Keranjang;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -24,7 +26,9 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Session;
 use Livewire\WithPagination;
@@ -32,6 +36,8 @@ use Livewire\WithPagination;
 class Katalog extends Page
 {
     use WithPagination;
+
+    private const PER_HALAMAN = 12;
 
     protected static ?string $title = 'Katalog';
 
@@ -59,8 +65,8 @@ class Katalog extends Page
     public string $tipe = '';
 
     /**
-     * @var array<int, int> [catalog_item_id => 1]. Dikunci: hanya tambah() dan hapus() yang mengubahnya.
-     *                      Tetap dibaca lewat Keranjang::bersihkan(), dan diperiksa ulang di server saat diajukan.
+     * @var array<int, int> [catalog_item_id => jumlah unit], id mana pun dari kelompoknya. Dikunci: hanya tambah(),
+     *                      kurang(), dan hapus() yang mengubahnya. Tetap dibaca lewat Keranjang::bersihkan(), dan diperiksa ulang di server saat diajukan.
      */
     #[Locked]
     #[Session]
@@ -70,6 +76,12 @@ class Katalog extends Page
     #[Locked]
     #[Session]
     public array $keranjangMinta = [];
+
+    /** Dibaca sekali per permintaan. Private, jadi tidak ikut dikirim Livewire ke browser. */
+    private ?SupportCollection $kartu = null;
+
+    /** @var ?array<string, array{jumlah: int, nomor: list<string>}> */
+    private ?array $dipegang = null;
 
     public function pilihTab(string $tab): void
     {
@@ -95,17 +107,17 @@ class Katalog extends Page
         $this->resetPage();
     }
 
-    /** Satu barang paling banyak satu unit. Barang yang sudah dipegang tidak bisa dimasukkan. */
+    /** Satu unit lagi dari kartu ini, sampai unit tersedia atau sisa jatah siswa habis. */
     public function tambah(int $id): void
     {
-        $item = CatalogItem::query()->listed()->withAvailableCount()->find($id);
+        $kartu = $this->kartuDari($id);
 
-        if ($item === null || $item->available_count < 1 || isset($this->dipegang()[$id])) {
+        if ($kartu === null || ($this->isiKeranjang()[$kartu->kunci] ?? 0) >= $this->batasTambah($kartu)) {
             return;
         }
 
-        if (! isset($this->keranjang[$id]) && Keranjang::penuh($this->keranjang)) {
-            $this->beriTahuPenuh();
+        if (Keranjang::penuh($this->keranjang)) {
+            $this->beriTahuPenuh('unit');
 
             return;
         }
@@ -117,12 +129,22 @@ class Katalog extends Page
             return;
         }
 
-        $this->keranjang = Keranjang::bersihkan($this->keranjang + [$id => 1]);
+        $this->ubahJumlah($kartu, 1);
+    }
+
+    /** Satu unit kurang. Pada jumlah 1, kartunya keluar dari keranjang. */
+    public function kurang(int $id): void
+    {
+        if ($kartu = $this->kartuDari($id)) {
+            $this->ubahJumlah($kartu, -1);
+        }
     }
 
     public function hapus(int $id): void
     {
-        unset($this->keranjang[$id]);
+        if ($kartu = $this->kartuDari($id)) {
+            $this->ubahJumlah($kartu, -Keranjang::MAKS_BARANG);
+        }
     }
 
     /** Menekan Minta juga memulai sanksi yang menunggu. */
@@ -135,7 +157,7 @@ class Katalog extends Page
         }
 
         if (! isset($this->keranjangMinta[$id]) && Keranjang::penuh($this->keranjangMinta)) {
-            $this->beriTahuPenuh();
+            $this->beriTahuPenuh('barang');
 
             return;
         }
@@ -201,7 +223,7 @@ class Katalog extends Page
             ->disabled(Keranjang::bersihkan($this->keranjang) === [])
             ->modalHeading('Ajukan pinjaman')
             ->modalWidth(Width::Large)
-            ->modalContent(fn () => view('filament.student.isi-keranjang', ['barang' => $this->barangKeranjang()]))
+            ->modalContent(fn () => view('filament.student.isi-keranjang', ['isi' => $this->barisKeranjang()]))
             ->schema([
                 Textarea::make('purpose')->label('Tujuan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)
                     ->validationMessages(['required' => 'Tulis untuk apa barang ini dipinjam.'])
@@ -212,12 +234,13 @@ class Katalog extends Page
                     ->visible(fn (): bool => $this->lewatBatas()->isNotEmpty())
                     ->accepted()
                     ->validationMessages(['accepted' => 'Centang "Ajukan tetap" bila tetap ingin mengajukan.'])
-                    ->helperText(fn (): string => $this->lewatBatas()->map(fn (CatalogItem $item): string => $item->cutoffWarning())->implode(' ')
+                    ->helperText(fn (): string => $this->lewatBatas()->map(fn (KartuPinjam $kartu): string => $kartu->peringatanBatasJam())->implode(' ')
                         .' Pengajuanmu tetap dikirim, tapi bisa ditolak.'),
             ])
             ->modalSubmitActionLabel(fn (): string => $this->lewatBatas()->isNotEmpty() ? 'Ajukan tetap' : 'Ajukan')
             ->action(function (Action $action, array $data, BorrowingWorkflow $workflow): void {
-                $jumlah = Keranjang::bersihkan($this->keranjang);
+                // Hanya barang yang tampil di jendela. Yang sudah tidak dapat dipinjam ikut hilang dari keranjang.
+                $jumlah = $this->barisKeranjang()->mapWithKeys(fn (array $baris): array => [$baris['kartu']->id() => $baris['jumlah']])->all();
 
                 Jalankan::aksi(
                     $action,
@@ -244,52 +267,107 @@ class Katalog extends Page
         // Tiap kata harus cocok, karena nama turunan memisahkan tipe, model, dan pabrikan.
         $kata = preg_split('/\s+/', mb_substr(trim($this->cari), 0, 100), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        $barang = CatalogItem::query()
-            ->when($minta, fn (Builder $query) => $query->requestable()->withStock(), fn (Builder $query) => $query->listed()->withCardCounts())
-            ->with(['category', 'type', 'manufacturer', 'coverPhoto'])
+        $cocok = CatalogItem::query()
+            ->when($minta, fn (Builder $query) => $query->requestable(), fn (Builder $query) => $query->listed())
             ->tap(fn (Builder $query) => collect($kata)->each(fn (string $satu) => $query->matching($satu)))
             ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
-            ->when(ctype_digit($this->tipe), fn (Builder $query) => $query->where('type_id', (int) $this->tipe))
-            ->orderByType()
-            ->orderBy('name')
-            ->paginate(12);
+            ->when(ctype_digit($this->tipe), fn (Builder $query) => $query->where('type_id', (int) $this->tipe));
+
+        $barang = $minta
+            ? $cocok->withStock()->with(['category', 'type', 'manufacturer', 'coverPhoto'])->orderByType()->orderBy('name')->paginate(self::PER_HALAMAN)
+            : $this->halamanKartu($cocok->pluck('id')->all());
 
         return [
             'barang' => $barang,
-            // Satu bagian per tipe di halaman ini. Kunci 0 untuk jenis tanpa tipe.
-            'kelompok' => $barang->getCollection()->groupBy(fn (CatalogItem $item): int => $item->type_id ?? 0),
             'sanksi' => app(SanctionService::class)->state(auth()->user()),
-            'dipegang' => $this->dipegang(),
+            'dipegang' => $minta ? [] : $this->dipegang(),
             // Teks siap tampil, bukan properti Livewire, supaya data siswa lain tidak ikut tersimpan di browser.
-            'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->pluck('id')->all()),
+            'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->getCollection()),
+            'isiKeranjang' => $minta ? [] : $this->isiKeranjang(),
             'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())->orderBy('name')->pluck('name', 'id'),
             'daftarTipe' => AssetType::query()->with('category')
                 ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
                 ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed())
                 ->orderBy('name')->orderBy('id')->get()
                 ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
-            'totalKeranjang' => count(Keranjang::bersihkan($this->keranjang)),
+            'totalKeranjang' => array_sum($this->isiKeranjang()),
             'totalMinta' => count(Keranjang::bersihkan($this->keranjangMinta)),
         ];
     }
 
-    private function beriTahuPenuh(): void
+    private function beriTahuPenuh(string $satuan): void
     {
         Notification::make()->title('Keranjang penuh')
-            ->body('Paling banyak '.Keranjang::MAKS_BARANG.' barang sekali ajukan. Ajukan dulu, lalu pilih lagi.')
+            ->body('Paling banyak '.Keranjang::MAKS_BARANG." {$satuan} sekali ajukan. Ajukan dulu, lalu pilih lagi.")
             ->warning()->send();
     }
 
-    /** @return array<int, string> [catalog_item_id => nomor transaksi] */
-    private function dipegang(): array
+    /**
+     * Kartu yang salah satu jenisnya cocok dengan pencarian. Isi kartunya tetap seluruh kelompok.
+     *
+     * @param  array<int, int>  $cocok
+     * @return LengthAwarePaginator<int, KartuPinjam>
+     */
+    private function halamanKartu(array $cocok): LengthAwarePaginator
     {
-        return app(CatalogStatus::class)->heldBy(auth()->user());
+        $kartu = $this->kartu()->filter(fn (KartuPinjam $satu): bool => array_intersect($satu->jenis->modelKeys(), $cocok) !== []);
+        $halaman = max(1, (int) $this->getPage());
+
+        return new LengthAwarePaginator($kartu->forPage($halaman, self::PER_HALAMAN), $kartu->count(), self::PER_HALAMAN, $halaman);
     }
 
-    /** @return Collection<int, CatalogItem> */
-    private function lewatBatas(): Collection
+    /** @return SupportCollection<string, KartuPinjam> */
+    private function kartu(): SupportCollection
     {
-        return $this->barangKeranjang()->filter(fn (CatalogItem $item): bool => $item->isAfterCutoff(now()));
+        return $this->kartu ??= app(LoanGroups::class)->cards();
+    }
+
+    private function kartuDari(int $id): ?KartuPinjam
+    {
+        $kunci = array_key_first(app(LoanGroups::class)->combine([$id => 1], $this->kartu())['jumlah']);
+
+        return $kunci === null ? null : $this->kartu()->get($kunci);
+    }
+
+    /** @return array<string, int> [kunci kartu => jumlah unit] */
+    private function isiKeranjang(): array
+    {
+        return app(LoanGroups::class)->combine(Keranjang::bersihkan($this->keranjang), $this->kartu())['jumlah'];
+    }
+
+    /** Ditulis ulang per kartu, jadi isi lama yang memuat dua jenis dari satu kelompok ikut digabung. */
+    private function ubahJumlah(KartuPinjam $kartu, int $selisih): void
+    {
+        $isi = $this->isiKeranjang();
+        $isi[$kartu->kunci] = max(0, ($isi[$kartu->kunci] ?? 0) + $selisih);
+
+        $this->keranjang = Keranjang::bersihkan(collect($isi)->mapWithKeys(fn (int $jumlah, string $kunci): array => [$this->kartu()[$kunci]->id() => $jumlah])->all());
+    }
+
+    /** Jumlah terbanyak di keranjang untuk kartu ini: unit tersedia atau sisa jatah, mana yang lebih kecil. */
+    private function batasTambah(KartuPinjam $kartu): int
+    {
+        return max(0, min($kartu->tersedia(), $kartu->batas - ($this->dipegang()[$kartu->kunci]['jumlah'] ?? 0)));
+    }
+
+    /** @return SupportCollection<int, array{kartu: KartuPinjam, jumlah: int, batas: int}> */
+    private function barisKeranjang(): SupportCollection
+    {
+        return collect($this->isiKeranjang())->map(fn (int $jumlah, string $kunci): array => [
+            'kartu' => $this->kartu()[$kunci], 'jumlah' => $jumlah, 'batas' => $this->batasTambah($this->kartu()[$kunci]),
+        ])->values();
+    }
+
+    /** @return array<string, array{jumlah: int, nomor: list<string>}> [kunci kartu => yang diajukan, disetujui, atau dipinjam] */
+    private function dipegang(): array
+    {
+        return $this->dipegang ??= app(LoanGroups::class)->heldBy(auth()->user());
+    }
+
+    /** @return SupportCollection<string, KartuPinjam> */
+    private function lewatBatas(): SupportCollection
+    {
+        return $this->kartu()->only(array_keys($this->isiKeranjang()))->filter(fn (KartuPinjam $kartu): bool => $kartu->lewatBatasJam(now()));
     }
 
     private function isianJumlah(CatalogItem $item): TextInput
@@ -314,11 +392,5 @@ class Katalog extends Page
     private function barangMinta(): Collection
     {
         return CatalogItem::query()->requestable()->withStock()->whereKey(array_keys(Keranjang::bersihkan($this->keranjangMinta)))->orderBy('name')->get();
-    }
-
-    /** @return Collection<int, CatalogItem> */
-    private function barangKeranjang(): Collection
-    {
-        return CatalogItem::query()->listed()->whereKey(array_keys(Keranjang::bersihkan($this->keranjang)))->orderBy('name')->get();
     }
 }

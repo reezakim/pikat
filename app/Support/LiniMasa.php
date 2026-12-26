@@ -22,7 +22,7 @@ class LiniMasa
 
         $labels = $borrowing->isRequest()
             ? ['Diajukan', 'Disetujui', 'Diserahkan']
-            : ['Diajukan', 'Disetujui', 'Dipinjam', 'Dikembalikan', 'Selesai'];
+            : ['Diajukan', self::disetujui($borrowing), 'Dipinjam', 'Dikembalikan', 'Selesai'];
 
         $current = match ($borrowing->status) {
             BorrowingStatus::PendingApproval => 0,
@@ -43,5 +43,14 @@ class LiniMasa
         }
 
         return $steps;
+    }
+
+    /** "Disetujui 3 dari 5 unit" bila disetujui sebagian. */
+    private static function disetujui(Borrowing $borrowing): string
+    {
+        $diminta = $borrowing->items->count();
+        $diberikan = $borrowing->grantedItems()->count();
+
+        return $diberikan === $diminta ? 'Disetujui' : "Disetujui {$diberikan} dari {$diminta} unit";
     }
 }

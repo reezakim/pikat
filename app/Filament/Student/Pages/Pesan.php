@@ -52,7 +52,7 @@ class Pesan extends Page
     {
         return [
             'pesan' => FollowUpMessage::query()->forStudent(auth()->user())
-                ->with(['sender', 'followUp.asset.catalogItem', 'followUp.borrowingItem'])
+                ->with(['sender', 'followUp.borrowingItem.catalogItem'])
                 ->latest('id')->paginate(10),
         ];
     }

@@ -19,7 +19,7 @@ class BorrowingItem extends Model
 
     protected $fillable = [
         'borrowing_id', 'catalog_item_id', 'tracking_mode_snapshot', 'asset_id', 'quantity_requested', 'quantity_approved',
-        'quantity_issued', 'quantity_returned', 'quantity_consumed', 'unit_snapshot', 'unit_note_snapshot', 'item_status', 'after_cutoff',
+        'quantity_issued', 'quantity_returned', 'quantity_consumed', 'unit_snapshot', 'unit_note_snapshot', 'item_status', 'after_cutoff', 'kelompok_snapshot',
     ];
 
     protected $attributes = ['borrowing_type' => self::TYPE_LOAN, 'after_cutoff' => false];
@@ -104,15 +104,35 @@ class BorrowingItem extends Model
         return $this->quantity_approved === null ? $requested : "{$requested}, diberikan ".$this->quantityText($this->quantity_approved);
     }
 
-    /** Lencana "Setelah 13.00", atau null bila diajukan sebelum batas jam. */
+    /** Lencana "Setelah 13.00", atau null bila diajukan sebelum batas jam. Jam kelompok bisa berasal dari jenis lain. */
     public function cutoffLabel(): ?string
     {
-        return $this->after_cutoff ? 'Setelah '.($this->catalogItem->cutoffLabel() ?? 'batas jam') : null;
+        $time = $this->kelompok_snapshot === null ? $this->catalogItem->cutoffLabel() : null;
+
+        return $this->after_cutoff ? 'Setelah '.($time ?? 'batas jam') : null;
+    }
+
+    /** Nama untuk siswa: kelompok saat diajukan, atau nama jenisnya bila tanpa kelompok. */
+    public function studentName(): string
+    {
+        return $this->kelompok_snapshot ?? $this->catalogItem->name;
+    }
+
+    /** Nama untuk petugas. Jenis yang tercatat baru pasti setelah unitnya dipilih. */
+    public function staffName(): string
+    {
+        return $this->asset_id === null ? $this->studentName() : $this->catalogItem->name;
+    }
+
+    /** Baris dengan kunci yang sama diajukan dari satu kartu. */
+    public function groupKey(): string
+    {
+        return CatalogItem::groupKey($this->kelompok_snapshot, $this->catalog_item_id);
     }
 
     /** Nama barang dengan nomor unit bila sudah dialokasikan. */
     public function unitLabel(): string
     {
-        return $this->catalogItem->name.($this->asset ? " ({$this->asset->inventory_number})" : '');
+        return $this->staffName().($this->asset ? " ({$this->asset->inventory_number})" : '');
     }
 }

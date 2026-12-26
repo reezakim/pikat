@@ -15,14 +15,16 @@ use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
-use App\Models\CatalogItem;
 use App\Models\User;
 use App\Notifications\PengajuanBaru;
 use App\Notifications\PengajuanDisetujui;
 use App\Notifications\PengajuanDitolak;
+use App\Support\KartuPinjam;
+use App\Support\Keranjang;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -36,16 +38,16 @@ class BorrowingWorkflow
 {
     public function __construct(
         private AuditLogger $audit,
-        private CatalogStatus $status,
+        private LoanGroups $groups,
         private SanctionService $sanctions,
         private FollowUps $followUps,
         private Pemberitahuan $kabar,
     ) {}
 
     /**
-     * Satu siswa paling banyak memegang satu unit per barang. Lewat batas jam hanya butuh konfirmasi.
+     * Jumlahnya dibatasi per siswa untuk tiap kelompok barang. Lewat batas jam hanya butuh konfirmasi.
      *
-     * @param  array<int, int>  $quantities  [catalog_item_id => jumlah unit]
+     * @param  array<int, int>  $quantities  [catalog_item_id => jumlah unit], id mana pun dari kelompoknya
      */
     public function request(
         User $student,
@@ -73,57 +75,45 @@ class BorrowingWorkflow
         // Di luar transaksi pengajuan: waktu mulai sanksi harus tersimpan walau pengajuannya ditolak.
         $this->sanctions->refuseIfBlocked($student);
 
-        try {
-            return $this->createRequest($student, $purpose, $dueAt, $quantities, $confirmAfterCutoff);
-        } catch (UniqueConstraintViolationException $exception) {
-            // Indeks unik menangkap permintaan yang lolos bersamaan.
-            if (! str_contains($exception->getMessage(), 'borrowing_items_one_per_borrower_unique')) {
-                throw $exception;
-            }
-
-            $this->refuseHeld($student, CatalogItem::query()->whereKey(array_keys($quantities))->get());
-
-            throw new WorkflowException('Barang ini baru saja kamu ajukan. Maksimal 1 unit per barang.');
-        }
+        return $this->createRequest($student, $purpose, $dueAt, $quantities, $confirmAfterCutoff);
     }
 
     /** @param  array<int, int>  $quantities */
     private function createRequest(User $student, string $purpose, CarbonInterface $dueAt, array $quantities, bool $confirmAfterCutoff): Borrowing
     {
         return DB::transaction(function () use ($student, $purpose, $dueAt, $quantities, $confirmAfterCutoff): Borrowing {
-            // Dua klik cepat dari siswa yang sama diproses bergantian.
+            // Dua klik cepat dari siswa yang sama diproses bergantian. Batas per siswa hanya dijaga oleh kunci ini,
+            // jadi yang sedang dipegang harus dibaca sesudahnya.
             User::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $catalog = CatalogItem::query()->listed()->withAvailableCount()
-                ->whereKey(array_keys($quantities))->get()->keyBy('id');
+            $cards = $this->groups->cards();
+            ['jumlah' => $wanted, 'hilang' => $missing] = $this->groups->combine($quantities, $cards);
 
-            foreach ($quantities as $id => $quantity) {
-                $item = $catalog->get($id) ?? throw new WorkflowException('Ada barang yang sudah tidak dapat dipinjam. Muat ulang katalog.');
-
-                if ($quantity < 1) {
-                    throw new WorkflowException("Jumlah {$item->name} minimal 1.");
-                }
-
-                if ($quantity > 1) {
-                    throw new WorkflowException("Maksimal 1 {$item->name} per siswa. Hapus dari keranjang, lalu pilih lagi.");
-                }
+            if ($missing !== []) {
+                throw new WorkflowException('Ada barang yang sudah tidak dapat dipinjam. Muat ulang katalog.');
             }
 
-            $this->refuseHeld($student, $catalog);
+            if (min($quantities) < 1) {
+                throw new WorkflowException('Jumlah tiap barang minimal 1.');
+            }
 
-            foreach ($quantities as $id => $quantity) {
-                $item = $catalog[$id];
+            if (array_sum($quantities) > Keranjang::MAKS_BARANG) {
+                throw new WorkflowException('Paling banyak '.Keranjang::MAKS_BARANG.' unit sekali ajukan. Kurangi jumlahnya, lalu ajukan sisanya nanti.');
+            }
 
-                if ($quantity > $item->available_count) {
-                    throw new WorkflowException("{$item->name} hanya tersedia {$item->available_count} unit.");
+            $this->refuseAboveLimit($student, $wanted, $cards);
+
+            foreach ($wanted as $key => $quantity) {
+                if ($quantity > $cards[$key]->tersedia()) {
+                    throw new WorkflowException("{$cards[$key]->nama} hanya tersedia {$cards[$key]->tersedia()} unit.");
                 }
             }
 
             $requestedAt = now();
-            $late = $catalog->filter(fn (CatalogItem $item): bool => $item->isAfterCutoff($requestedAt));
+            $late = $cards->only(array_keys($wanted))->filter(fn (KartuPinjam $card): bool => $card->lewatBatasJam($requestedAt));
 
             if ($late->isNotEmpty() && ! $confirmAfterCutoff) {
-                throw new WorkflowException($late->map(fn (CatalogItem $item): string => $item->cutoffWarning())->implode(' ')
+                throw new WorkflowException($late->map(fn (KartuPinjam $card): string => $card->peringatanBatasJam())->implode(' ')
                     .' Centang "Ajukan tetap" bila tetap ingin mengajukan.');
             }
 
@@ -139,22 +129,35 @@ class BorrowingWorkflow
             $date = now(config('pikat.display_timezone'))->format('Ymd');
             $borrowing->update(['transaction_number' => sprintf('PJM-%s-%04d', $date, $borrowing->id)]);
 
-            foreach ($quantities as $id => $quantity) {
-                $borrowing->items()->create([
-                    'catalog_item_id' => $id,
-                    'tracking_mode_snapshot' => $catalog[$id]->tracking_mode,
-                    'quantity_requested' => $quantity,
-                    'unit_snapshot' => $catalog[$id]->unit,
-                    'item_status' => BorrowingItemStatus::Requested,
-                    'after_cutoff' => $late->has($id),
-                ]);
+            $assigned = [];
+
+            foreach ($wanted as $key => $quantity) {
+                $card = $cards[$key];
+
+                // Jenisnya sementara, sampai Toolman memilih unit dari kelompok yang sama. Satu baris per unit.
+                foreach ($card->bagi($quantity) as $id => $share) {
+                    $assigned[$id] = $share;
+                    $kind = $card->jenis->find($id);
+
+                    for ($unit = 0; $unit < $share; $unit++) {
+                        $borrowing->items()->create([
+                            'catalog_item_id' => $id,
+                            'kelompok_snapshot' => $card->kelompok,
+                            'tracking_mode_snapshot' => $kind->tracking_mode,
+                            'quantity_requested' => 1,
+                            'unit_snapshot' => $kind->unit,
+                            'item_status' => BorrowingItemStatus::Requested,
+                            'after_cutoff' => $late->has($key),
+                        ]);
+                    }
+                }
             }
 
             $this->audit->record('borrowing.requested', $borrowing, $student, null, [
                 'transaction_number' => $borrowing->transaction_number,
                 'status' => $borrowing->status->value,
-                'items' => $quantities,
-                'after_cutoff' => $late->keys()->all(),
+                'items' => $assigned,
+                'after_cutoff' => $late->pluck('nama')->values()->all(),
             ]);
 
             $this->kabar->kePeran(RoleName::Toolman, new PengajuanBaru($borrowing), $student);
@@ -164,7 +167,7 @@ class BorrowingWorkflow
     }
 
     /**
-     * Menyetujui seluruh transaksi. Aset belum menjadi "dipinjam" (BR-024).
+     * Menyetujui unit yang dipilih. Baris tanpa unit berarti tidak diberikan. Aset belum menjadi "dipinjam" (BR-024).
      *
      * @param  array<int, int>  $allocations  [borrowing_item_id => asset_id]
      */
@@ -183,24 +186,30 @@ class BorrowingWorkflow
 
                 $items = $borrowing->items()->lockForUpdate()->get();
 
-                foreach ($items as $item) {
-                    if (empty($allocations[$item->id])) {
-                        throw new WorkflowException('Pilih unit untuk setiap barang sebelum menyetujui.');
-                    }
-                }
+                $chosen = $items->filter(fn (BorrowingItem $item): bool => ! empty($allocations[$item->id]))
+                    ->mapWithKeys(fn (BorrowingItem $item): array => [$item->id => (int) $allocations[$item->id]]);
 
-                $chosen = $items->map(fn (BorrowingItem $item) => (int) $allocations[$item->id]);
+                if ($chosen->isEmpty()) {
+                    throw new WorkflowException('Belum ada unit yang dipilih. Pilih minimal satu unit, atau gunakan Tolak dan tulis alasannya.');
+                }
 
                 if ($chosen->duplicates()->isNotEmpty()) {
                     throw new WorkflowException('Satu unit tidak boleh dipilih dua kali.');
                 }
 
-                $assets = $this->lockAssets($chosen->all());
+                $choices = $this->groups->choices($items);
+                $assets = $this->lockAssets($chosen->values()->all());
 
                 foreach ($items as $item) {
-                    $asset = $assets->get((int) $allocations[$item->id]);
+                    if (! $chosen->has($item->id)) {
+                        $item->update(['item_status' => BorrowingItemStatus::Rejected]);
 
-                    if ($asset === null || $asset->catalog_item_id !== $item->catalog_item_id) {
+                        continue;
+                    }
+
+                    $asset = $assets->get($chosen[$item->id]);
+
+                    if ($asset === null || ! in_array($asset->catalog_item_id, $choices[$item->groupKey()], true)) {
                         throw new WorkflowException('Unit yang dipilih tidak sesuai dengan barang yang diminta.');
                     }
 
@@ -208,7 +217,7 @@ class BorrowingWorkflow
                         throw new WorkflowException("{$asset->inventory_number}: {$reason}");
                     }
 
-                    $item->update(['asset_id' => $asset->id, 'item_status' => BorrowingItemStatus::Approved]);
+                    $item->update(['asset_id' => $asset->id, 'catalog_item_id' => $asset->catalog_item_id, 'item_status' => BorrowingItemStatus::Approved]);
                 }
 
                 $borrowing->update([
@@ -226,6 +235,8 @@ class BorrowingWorkflow
 
                 $this->auditStatus('borrowing.approved', $borrowing, $actor, BorrowingStatus::PendingApproval, [
                     'approved_due_at' => $approvedDueAt->toIso8601String(),
+                    'requested' => $items->count(),
+                    'approved' => $chosen->count(),
                     'assets' => $assets->pluck('inventory_number')->values()->all(),
                 ]);
 
@@ -276,7 +287,8 @@ class BorrowingWorkflow
             $borrowing = $this->lock($borrowing, BorrowingStatus::Approved, 'Transaksi ini tidak sedang menunggu diambil.');
             $this->refuseRequest($borrowing);
 
-            $items = $borrowing->items()->lockForUpdate()->get();
+            // Baris yang ditolak saat disetujui sebagian tidak punya aset.
+            $items = $borrowing->items()->where('item_status', BorrowingItemStatus::Approved)->lockForUpdate()->get();
             $assets = $this->lockAssets($items->pluck('asset_id')->all());
 
             foreach ($items as $item) {
@@ -431,15 +443,56 @@ class BorrowingWorkflow
         });
     }
 
-    /** @param  Collection<int, CatalogItem>  $items */
-    private function refuseHeld(User $student, Collection $items): void
+    /**
+     * Beberapa unit dari satu transaksi yang semuanya layak dengan kondisi sama. Unit rusak tetap lewat inspect().
+     *
+     * @param  array<int, int|string>  $itemIds
+     */
+    public function inspectMany(Borrowing $borrowing, User $actor, array $itemIds, ConditionStatus $condition, ?string $notes = null): int
     {
-        $held = $this->status->heldBy($student);
+        $this->authorizeProcessing($actor);
 
-        foreach ($items as $item) {
-            if (isset($held[$item->id])) {
-                throw new WorkflowException("Kamu masih meminjam {$item->name} ({$held[$item->id]}). Kembalikan dulu sebelum meminjam lagi.");
+        $itemIds = array_values(array_unique(array_map('intval', $itemIds)));
+
+        if ($itemIds === []) {
+            throw new WorkflowException('Pilih minimal satu unit yang diperiksa.');
+        }
+
+        return DB::transaction(function () use ($borrowing, $actor, $itemIds, $condition, $notes): int {
+            Borrowing::query()->lockForUpdate()->findOrFail($borrowing->id);
+            // Urut aset, sama dengan urutan kunci di alur lain.
+            $items = $borrowing->items()->whereKey($itemIds)->reorder('asset_id')->get();
+
+            if ($items->count() !== count($itemIds)) {
+                throw new WorkflowException('Ada unit yang bukan dari transaksi ini. Muat ulang halaman.');
             }
+
+            $items->each(fn (BorrowingItem $item) => $this->inspect($item, $actor, InspectionResult::Passed, $condition, $notes));
+
+            return $items->count();
+        });
+    }
+
+    /**
+     * @param  array<string, int>  $wanted  [kunci kartu => jumlah]
+     * @param  SupportCollection<string, KartuPinjam>  $cards
+     */
+    private function refuseAboveLimit(User $student, array $wanted, SupportCollection $cards): void
+    {
+        $held = $this->groups->heldBy($student);
+
+        foreach ($wanted as $key => $quantity) {
+            $card = $cards[$key];
+            $already = $held[$key]['jumlah'] ?? 0;
+
+            if ($already + $quantity <= $card->batas) {
+                continue;
+            }
+
+            throw new WorkflowException("Maksimal {$card->batas} unit {$card->nama} per siswa. ".($already === 0
+                ? "Kamu mengajukan {$quantity} unit."
+                : "Kamu sudah mengajukan atau meminjam {$already} unit (".implode(', ', $held[$key]['nomor']).'), jadi '
+                    .($already < $card->batas ? 'paling banyak '.($card->batas - $already).' unit lagi.' : 'kembalikan dulu sebelum meminjam lagi.')));
         }
     }
 

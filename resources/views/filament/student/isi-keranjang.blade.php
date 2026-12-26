@@ -2,9 +2,14 @@
     <div>
         <dt>Barang</dt>
         <dd>
-            @foreach ($barang as $item)
-                <span class="pikat-baris">{{ $item->name }}</span>
-            @endforeach
+            @forelse ($isi as ['kartu' => $kartu, 'jumlah' => $jumlah, 'batas' => $batas])
+                <div class="pikat-isi-keranjang" wire:key="isi-{{ $kartu->id() }}">
+                    <span>{{ $kartu->nama }}</span>
+                    @include('filament.student.pengatur-jumlah')
+                </div>
+            @empty
+                <span class="pikat-baris">Keranjang kosong. Tutup jendela ini, lalu pilih barang.</span>
+            @endforelse
         </dd>
     </div>
 </dl>

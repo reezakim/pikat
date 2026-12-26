@@ -172,7 +172,7 @@ class SanctionService
             ->where('item_status', BorrowingItemStatus::Issued)
             ->whereHas('borrowing', fn ($query) => $query->where('approved_due_at', '<', now()))
             ->with('catalogItem')->orderBy('id')->get()
-            ->map(fn (BorrowingItem $item): string => $item->catalogItem->name)->unique()->implode(', ');
+            ->map(fn (BorrowingItem $item): string => $item->studentName())->unique()->implode(', ');
 
         return $names === ''
             ? null
@@ -206,7 +206,7 @@ class SanctionService
     /** @param  Collection<int, BorrowingSanction>  $sanctions */
     private function causes(Collection $sanctions): string
     {
-        return $sanctions->map(fn (BorrowingSanction $sanction): string => $sanction->cause())->implode(', ');
+        return $sanctions->map(fn (BorrowingSanction $sanction): string => $sanction->studentCause())->implode(', ');
     }
 
     /** @return array<int, string> */

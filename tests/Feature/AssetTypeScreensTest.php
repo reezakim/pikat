@@ -102,9 +102,9 @@ it('mencari nomor inventaris di menu Aset', function () {
     expect(($this->tampil)(Livewire::test(ManageAssets::class)->searchTable($this->c->inventory_number)))->toBe(($this->id)('c'));
 });
 
-it('menyaring dan mengelompokkan katalog siswa per tipe', function () {
+it('menyaring dan mengurutkan katalog siswa per nama', function () {
     $halaman = ($this->siswa)()
-        ->assertSeeInOrder(['Access Point', 'EAP110', 'EAP225', 'IP Cam', 'C6N', 'Lainnya', 'Barang lama'])
+        ->assertSeeInOrder(['Model: EAP110', 'Model: EAP225', 'Barang lama', 'Model: C6N'])
         ->assertSee(['Pabrikan: TP-Link', 'Model: EAP110']);
 
     $halaman->set('kategori', (string) $this->jaringan->id)->assertSee('Model: EAP110')->assertDontSee('Model: C6N')->assertDontSee('Barang lama');

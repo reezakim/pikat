@@ -66,19 +66,29 @@
 
         <x-filament::pagination :paginator="$barang" />
     @else
-        @foreach ($kelompok as $idTipe => $isi)
-        @if ($kelompok->count() > 1 || $idTipe !== 0)
-            <p class="pikat-judul-tipe" role="heading" aria-level="2">{{ $isi->first()->type->name ?? 'Lainnya' }}</p>
-        @endif
-        <ul class="pikat-kartu-daftar" wire:key="tipe-{{ $idTipe }}">
-            @foreach ($isi as $item)
-                @php($dipilih = isset($keranjang[$item->id]))
-                @php($nomor = $dipegang[$item->id] ?? null)
-                <li class="pikat-kartu" wire:key="barang-{{ $item->id }}">
+        <ul class="pikat-kartu-daftar">
+            @foreach ($barang as $kartu)
+                @php($jumlah = $isiKeranjang[$kartu->kunci] ?? 0)
+                @php($pegang = $dipegang[$kartu->kunci] ?? null)
+                @php($jatah = max(0, $kartu->batas - ($pegang['jumlah'] ?? 0)))
+                @php($item = $kartu->jenis->first())
+                <li class="pikat-kartu" wire:key="kartu-{{ $kartu->id() }}">
                     <div>
-                        <img class="pikat-foto-kartu" src="{{ \App\Filament\Support\FotoBarang::url($item->coverPhoto) }}" alt="{{ $item->name }}" loading="lazy">
+                        <img class="pikat-foto-kartu" src="{{ \App\Filament\Support\FotoBarang::url($kartu->foto()) }}" alt="{{ $kartu->nama }}" loading="lazy">
                         <p class="pikat-kecil">{{ $item->category->name }}</p>
-                        @if ($item->type)
+                        @if ($kartu->kelompok !== null)
+                            <h2>{{ $kartu->nama }}</h2>
+                            {{-- wire:ignore.self: rincian yang dibuka tidak tertutup lagi oleh polling. --}}
+                            <details class="pikat-rincian" wire:ignore.self>
+                                <summary>Merek dan model</summary>
+                                <ul>
+                                    @foreach ($kartu->jenis as $jenis)
+                                        <li>{{ $jenis->fullName() }}: {{ $jenis->available_count }} dari {{ $jenis->total_count }} unit</li>
+                                    @endforeach
+                                </ul>
+                                <p>Toolman yang memilih unitnya.</p>
+                            </details>
+                        @elseif ($item->type)
                             <h2>{{ $item->type->name }}</h2>
                             <p class="pikat-spek">Pabrikan: {{ $item->manufacturer->name ?? 'Tidak diketahui' }}</p>
                             <p class="pikat-spek">Model: {{ $item->model ?? 'Tidak diketahui' }}</p>
@@ -89,42 +99,42 @@
                         @endif
                     </div>
                     <div class="pikat-peminjam">
-                        @if ($item->available_count > 0)
-                            <x-filament::badge color="success" icon="heroicon-m-check-circle">Tersedia {{ $item->available_count }} dari {{ $item->total_count }} unit</x-filament::badge>
+                        @if ($kartu->tersedia() > 0)
+                            <x-filament::badge color="success" icon="heroicon-m-check-circle">Tersedia {{ $kartu->tersedia() }} dari {{ $kartu->total() }} unit</x-filament::badge>
                         @else
-                            <x-filament::badge color="gray" icon="heroicon-m-no-symbol">Tersedia 0 dari {{ $item->total_count }} unit</x-filament::badge>
+                            <x-filament::badge color="gray" icon="heroicon-m-no-symbol">Tersedia 0 dari {{ $kartu->total() }} unit</x-filament::badge>
                         @endif
-                        <p class="pikat-kecil">Sedang dipinjam: {{ $item->issued_count }}</p>
-                        @if (filled($peminjam[$item->id] ?? []))
+                        <p class="pikat-kecil">Sedang dipinjam: {{ $kartu->dipinjam() }}. Maksimal {{ $kartu->batas }} unit per siswa.</p>
+                        @if (filled($peminjam[$kartu->kunci] ?? []))
                             <ul>
-                                @foreach ($peminjam[$item->id] as $teks)
+                                @foreach ($peminjam[$kartu->kunci] as $teks)
                                     <li>{{ $teks }}</li>
                                 @endforeach
                             </ul>
                         @endif
-                        @if ($item->borrow_cutoff_time)
-                            <p class="pikat-kecil">Dipinjamkan sampai {{ $item->cutoffLabel() }} WIB. Lewat jam itu masih bisa diajukan, Toolman yang memutuskan.</p>
+                        @if ($kartu->labelBatasJam())
+                            <p class="pikat-kecil">Dipinjamkan sampai {{ $kartu->labelBatasJam() }} WIB. Lewat jam itu masih bisa diajukan, Toolman yang memutuskan.</p>
+                        @endif
+                        @if ($pegang)
+                            <x-filament::badge color="info" icon="heroicon-m-clipboard-document-list">Kamu ajukan atau pinjam: {{ $pegang['jumlah'] }} unit</x-filament::badge>
+                            <p class="pikat-nomor pikat-kecil">{{ implode(', ', $pegang['nomor']) }}</p>
                         @endif
                     </div>
                     <div class="pikat-kartu-bawah">
-                        @if ($nomor !== null)
-                            <x-filament::button color="gray" outlined disabled>Sudah kamu pinjam</x-filament::button>
-                            <span class="pikat-nomor pikat-kecil">{{ $nomor }}</span>
-                        @endif
-                        @if ($dipilih)
-                            <x-filament::badge color="info" icon="heroicon-m-shopping-bag">Di keranjang</x-filament::badge>
-                            <x-filament::button wire:click="hapus({{ $item->id }})" color="gray" outlined>Hapus dari keranjang</x-filament::button>
-                        @elseif ($nomor === null && $item->available_count > 0)
-                            <x-filament::button wire:click="tambah({{ $item->id }})" outlined :data-tour="\App\Filament\Support\TurDemo::nilai('aksi-pinjam')">Pinjam</x-filament::button>
+                        @if ($jumlah > 0)
+                            @include('filament.student.pengatur-jumlah', ['batas' => min($kartu->tersedia(), $jatah)])
+                            <x-filament::button wire:click="hapus({{ $kartu->id() }})" color="gray" outlined>Hapus dari keranjang</x-filament::button>
+                        @elseif ($kartu->tersedia() > 0 && $jatah > 0)
+                            <x-filament::button wire:click="tambah({{ $kartu->id() }})" outlined :data-tour="\App\Filament\Support\TurDemo::nilai('aksi-pinjam')">Pinjam</x-filament::button>
+                        @elseif ($jatah === 0)
+                            <p class="pikat-kecil">Jatahmu untuk barang ini sudah penuh. Kembalikan dulu untuk meminjam lagi.</p>
+                        @else
+                            <p class="pikat-kecil">Semua unit sedang dipakai atau belum layak dipinjam.</p>
                         @endif
                     </div>
-                    @if ($item->available_count === 0)
-                        <p class="pikat-kecil">Semua unit sedang dipakai atau belum layak dipinjam.</p>
-                    @endif
                 </li>
             @endforeach
         </ul>
-        @endforeach
 
         <x-filament::pagination :paginator="$barang" />
     @endif

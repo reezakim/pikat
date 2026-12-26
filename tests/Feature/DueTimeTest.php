@@ -145,7 +145,7 @@ it('memakai isian yang sama saat Toolman menyetujui', function () {
         ->assertSet('mountedActions.0.data.approved_due_at', '2026-12-01 16:00:00')
         ->mountAction(($this->tombol)('tambahSetengahJam', 'approved_due_at'))
         ->assertSet('mountedActions.0.data.approved_due_at', '2026-12-01 16:30:00')
-        ->fillForm(["unit_{$item->id}" => $this->asset->id])
+        ->fillForm(["unit_{$item->id}" => [$this->asset->id]])
         ->callMountedAction()
         ->assertHasNoFormErrors();
 

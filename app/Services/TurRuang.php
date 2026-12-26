@@ -146,7 +146,8 @@ class TurRuang
 
         if ($status === BorrowingStatus::PendingApproval) {
             // Unit dipakai bersama: ruang lain bisa lebih dulu mengambil unit terakhirnya.
-            $habis = $pinjaman->items->contains(fn (BorrowingItem $item): bool => ! Asset::query()->allocatable()->where('catalog_item_id', $item->catalog_item_id)->exists());
+            $habis = collect(app(LoanGroups::class)->choices($pinjaman->items))
+                ->contains(fn (array $jenis): bool => ! Asset::query()->allocatable()->whereIn('catalog_item_id', $jenis)->exists());
 
             return $habis ? [...$fakta, 'kehabisan'] : $fakta;
         }
