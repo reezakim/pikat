@@ -30,6 +30,22 @@
                 <div><dt>Yang rusak</dt><dd>{{ $kasus->borrowingItem->damagedParts() }}</dd></div>
             @endif
             <div><dt>Catatan Toolman</dt><dd>{{ $kasus->damage_notes }}</dd></div>
+            @if ($kasus->photos->isNotEmpty())
+                <div>
+                    <dt>Foto kerusakan</dt>
+                    <dd>
+                        <ul class="pikat-foto-kerusakan">
+                            @foreach ($kasus->photos as $foto)
+                                <li>
+                                    <a href="{{ $foto->url() }}" target="_blank" rel="noopener">
+                                        <img src="{{ $foto->url() }}" loading="lazy" alt="Foto kerusakan {{ $loop->iteration }} dari {{ $loop->count }}, buka ukuran penuh">
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </dd>
+                </div>
+            @endif
             @if ($kasus->suspected_cause)
                 <div><dt>Dugaan penyebab</dt><dd>{{ $kasus->suspected_cause->getLabel() }}</dd></div>
                 <div><dt>Keterangan siswa</dt><dd>{{ $kasus->student_statement ?? 'Tidak ada' }}</dd></div>

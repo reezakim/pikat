@@ -39,7 +39,7 @@ class ViewFollowUp extends Page
         return [
             'kasus' => FollowUp::query()
                 ->with([
-                    'student', 'forwarder', 'resolver', 'messages.sender', 'asset.photo', 'asset.catalogItem.coverPhoto',
+                    'student', 'forwarder', 'resolver', 'messages.sender', 'photos', 'asset.photo', 'asset.catalogItem.coverPhoto',
                     'borrowingItem.borrowing', 'borrowingItem.components',
                 ])
                 ->findOrFail($this->getRecord()->getKey()),

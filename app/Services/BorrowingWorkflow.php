@@ -27,6 +27,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -406,6 +407,7 @@ class BorrowingWorkflow
         InspectionResult $result,
         ConditionStatus $condition,
         ?string $notes = null,
+        array $photos = [],
     ): BorrowingItem {
         $this->authorizeProcessing($actor);
 
@@ -423,7 +425,11 @@ class BorrowingWorkflow
             throw new WorkflowException('Catatan kerusakan wajib diisi supaya bisa ditindaklanjuti.');
         }
 
-        return DB::transaction(function () use ($item, $actor, $result, $condition, $notes): BorrowingItem {
+        if ($result === InspectionResult::Passed && $photos !== []) {
+            throw new WorkflowException('Foto kerusakan hanya untuk hasil rusak.');
+        }
+
+        return DB::transaction(function () use ($item, $actor, $result, $condition, $notes, $photos): BorrowingItem {
             $borrowing = Borrowing::query()->lockForUpdate()->findOrFail($item->borrowing_id);
             $before = $borrowing->status;
             $item = BorrowingItem::query()->lockForUpdate()->findOrFail($item->id);
@@ -454,7 +460,7 @@ class BorrowingWorkflow
             $item->update(['item_status' => $passed ? BorrowingItemStatus::Completed : BorrowingItemStatus::FollowUp]);
 
             if (! $passed) {
-                $this->followUps->open($item, $asset, $actor, (string) $notes);
+                $this->followUps->open($item, $asset, $actor, (string) $notes, $photos);
             }
 
             $borrowing->refreshStatus();
@@ -474,8 +480,9 @@ class BorrowingWorkflow
      * dan kasusnya langsung diteruskan. Semuanya atau tidak sama sekali.
      *
      * @param  array<int, int|string>  $componentIds  semua kelengkapan rusak dari satu unit
+     * @param  array<int, UploadedFile>  $photos
      */
-    public function reportDamage(Borrowing $borrowing, User $actor, array $componentIds, ?DamageCause $cause, ?string $notes, ?string $statement = null): FollowUp
+    public function reportDamage(Borrowing $borrowing, User $actor, array $componentIds, ?DamageCause $cause, ?string $notes, ?string $statement = null, array $photos = []): FollowUp
     {
         $this->authorizeProcessing($actor);
 
@@ -489,7 +496,7 @@ class BorrowingWorkflow
             throw new WorkflowException('Dugaan penyebab wajib dipilih.');
         }
 
-        return DB::transaction(function () use ($borrowing, $actor, $componentIds, $cause, $notes, $statement): FollowUp {
+        return DB::transaction(function () use ($borrowing, $actor, $componentIds, $cause, $notes, $statement, $photos): FollowUp {
             $borrowing = Borrowing::query()->lockForUpdate()->findOrFail($borrowing->id);
             $items = $borrowing->items()->whereHas('components', fn (Builder $components) => $components->whereKey($componentIds))->lockForUpdate()->get();
 
@@ -499,7 +506,7 @@ class BorrowingWorkflow
 
             $item = $items->first() ?? throw new WorkflowException('Ada kelengkapan yang sudah diselesaikan. Muat ulang halaman.');
             $components = $this->components->confirmDamage($borrowing, $item, $this->lockAssets([$item->asset_id])->first(), $actor, $componentIds);
-            $this->inspect($item, $actor, InspectionResult::Damaged, ConditionStatus::Damaged, $notes);
+            $this->inspect($item, $actor, InspectionResult::Damaged, ConditionStatus::Damaged, $notes, $photos);
             $followUp = $this->followUps->forward(FollowUp::query()->where('borrowing_item_id', $item->id)->sole(), $actor, null, $cause, $statement);
             $this->components->notifySettled($borrowing, $components, $actor);
 

@@ -20,6 +20,7 @@ use App\Models\DemoRoom;
 use App\Models\DueExtension;
 use App\Models\FollowUp;
 use App\Models\FollowUpMessage;
+use App\Models\FollowUpPhoto;
 use App\Models\Inspection;
 use App\Models\Role;
 use App\Models\StockBalance;
@@ -44,6 +45,7 @@ use App\Support\Demo\RuangScope;
 use Filament\Facades\Filament;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -101,6 +103,7 @@ describe('gerbang mati', function () {
 describe('gerbang menyala', function () {
     beforeEach(function () {
         $this->freezeSecond();
+        Storage::fake('local');
         $this->seed();
         User::query()->update(['must_change_password' => false]);
         $this->admin = User::firstWhere('username', 'admin');
@@ -136,7 +139,7 @@ describe('gerbang menyala', function () {
             app(DueExtensionService::class)->reject(DueExtension::query()->where('borrowing_id', $pinjaman->id)->sole(), $ruang->toolman, 'dipakai kelas lain');
             $this->travel(4)->hours();
             $this->alur->receive($pinjaman, $ruang->toolman, [$item->id]);
-            $this->alur->inspect($item, $ruang->toolman, InspectionResult::Damaged, ConditionStatus::Damaged, 'port rusak');
+            $this->alur->inspect($item, $ruang->toolman, InspectionResult::Damaged, ConditionStatus::Damaged, 'port rusak', [UploadedFile::fake()->image('port.jpg', 40, 30)]);
             $kasus = FollowUp::query()->where('borrowing_item_id', $item->id)->sole();
             app(FollowUps::class)->forward($kasus, $ruang->toolman, 'mohon dicek');
             $this->actingAs($ruang->kaprog);
@@ -246,7 +249,7 @@ describe('gerbang menyala', function () {
             $b = ($this->ruang)('10.0.0.2');
             ($this->lengkap)($b);
 
-            $model = [Borrowing::class, BorrowingItem::class, Approval::class, DueExtension::class, BorrowingSanction::class, Inspection::class, FollowUp::class, FollowUpMessage::class];
+            $model = [Borrowing::class, BorrowingItem::class, Approval::class, DueExtension::class, BorrowingSanction::class, Inspection::class, FollowUp::class, FollowUpMessage::class, FollowUpPhoto::class];
             auth()->logout();
             $semua = collect($model)->mapWithKeys(fn (string $kelas) => [$kelas => $kelas::query()->pluck('id')->all()]);
 
@@ -290,6 +293,11 @@ describe('gerbang menyala', function () {
             $this->get("/admin/pengajuan/{$milikB->id}")->assertOk();
             $this->get("/admin/pengajuan/{$milikA->id}")->assertNotFound();
             $this->get("/media/avatar/{$a->siswa->id}")->assertNotFound();
+
+            ($this->lengkap)($a);
+            $foto = FollowUpPhoto::query()->withoutGlobalScopes()->sole()->url();
+            $this->actingAs($a->kaprog)->get($foto)->assertOk();
+            $this->actingAs($b->toolman)->get($foto)->assertNotFound();
 
             Filament::setCurrentPanel('admin');
             Livewire::test(ListBorrowings::class)->assertCanSeeTableRecords([$milikB])->assertCanNotSeeTableRecords([$milikA]);
@@ -491,6 +499,7 @@ describe('gerbang menyala', function () {
             app(StockService::class)->add($saldo->fresh(), $a->toolman, 3);
             DB::table('photos')->insert(['disk' => 'public', 'path' => 'photos/demo.jpg', 'uploaded_by' => $a->toolman->id]);
             $survei = SurveyResponse::create(['sumber' => 'demo', 'peran_akun' => 'toolman', 'user_id' => $a->toolman->id, 'identitas' => ['nama' => 'Rina'], 'jawaban' => [], 'created_at' => now()]);
+            Storage::disk('local')->assertExists($foto = FollowUpPhoto::query()->sole()->path);
             expect($rusak->fresh()->operational_status)->toBe(OperationalStatus::Maintenance)
                 ->and($dipinjam->fresh()->operational_status)->toBe(OperationalStatus::Borrowed);
 
@@ -508,7 +517,8 @@ describe('gerbang menyala', function () {
                 ->and(User::query()->where('demo_room_id', $b->id)->count())->toBe(3)
                 ->and(User::query()->count())->toBe($biasa + 3)
                 ->and(Borrowing::query()->pluck('id')->all())->toBe([$milikB->id])
-                ->and([FollowUp::count(), FollowUpMessage::count(), BorrowingSanction::count(), DueExtension::count()])->toBe([0, 0, 0, 0])
+                ->and([FollowUp::count(), FollowUpMessage::count(), FollowUpPhoto::count(), BorrowingSanction::count(), DueExtension::count()])->toBe([0, 0, 0, 0, 0])
+                ->and(Storage::disk('local')->exists($foto))->toBeFalse()
                 ->and(DatabaseNotification::whereNotIn('notifiable_id', User::query()->pluck('id'))->count())->toBe(0)
                 ->and($rusak->fresh()->operational_status)->toBe(OperationalStatus::Ready)
                 ->and($rusak->fresh()->condition_status)->toBe($rusak->condition_status === ConditionStatus::Damaged ? ConditionStatus::Good : $rusak->condition_status)

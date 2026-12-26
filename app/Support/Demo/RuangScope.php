@@ -11,6 +11,7 @@ use App\Models\BorrowingSanction;
 use App\Models\DueExtension;
 use App\Models\FollowUp;
 use App\Models\FollowUpMessage;
+use App\Models\FollowUpPhoto;
 use App\Models\Inspection;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -51,6 +52,7 @@ final class RuangScope implements Scope
         BorrowingComponent::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],
         Inspection::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],
         FollowUpMessage::class => ['follow_up_id', 'follow_ups', 'student_id'],
+        FollowUpPhoto::class => ['follow_up_id', 'follow_ups', 'student_id'],
         StockMovement::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],
     ];
 

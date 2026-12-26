@@ -3,6 +3,7 @@
 use App\Filament\Support\MisiDemo;
 use App\Filament\Support\Pengenalan;
 use App\Http\Controllers\AvatarController;
+use App\Http\Controllers\FollowUpPhotoController;
 use App\Http\Controllers\PengenalanController;
 use App\Http\Controllers\RuangDemoController;
 use App\Http\Controllers\TurDemoController;
@@ -14,6 +15,11 @@ Route::get('/media/avatar/{user}', AvatarController::class)
     ->whereNumber('user')
     ->middleware('auth')
     ->name('media.avatar');
+
+Route::get('/media/kerusakan/{photo}', FollowUpPhotoController::class)
+    ->whereNumber('photo')
+    ->middleware('auth')
+    ->name('media.kerusakan');
 
 // Pengenalan siswa (P37). Tanpa PIKAT_PENGENALAN rutenya tidak ada sama sekali.
 if (Pengenalan::aktif()) {

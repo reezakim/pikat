@@ -17,8 +17,11 @@ use App\Models\User;
 use App\Notifications\KerusakanDiteruskan;
 use App\Notifications\PesanBaru;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Kerusakan dan tindak lanjut. Tidak ada data yang dihapus.
@@ -27,10 +30,21 @@ use Illuminate\Support\Facades\Gate;
  */
 class FollowUps
 {
-    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar, private LoanComponents $components) {}
+    /** Privat: berkasnya hanya keluar lewat FollowUpPhotoController. */
+    public const PHOTO_DISK = 'local';
 
-    /** Dipanggil inspect() saat hasilnya rusak, di dalam transaksinya. Aman diulang. */
-    public function open(BorrowingItem $item, Asset $asset, User $actor, string $notes): FollowUp
+    public const MAX_PHOTOS = 3;
+
+    private const PHOTO_SIDE = 1600;
+
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar, private LoanComponents $components, private ImageProcessor $images) {}
+
+    /**
+     * Dipanggil inspect() saat hasilnya rusak, di dalam transaksinya. Aman diulang.
+     *
+     * @param  array<int, UploadedFile>  $photos
+     */
+    public function open(BorrowingItem $item, Asset $asset, User $actor, string $notes, array $photos = []): FollowUp
     {
         $followUp = FollowUp::query()->firstOrCreate(['borrowing_item_id' => $item->id], [
             'asset_id' => $asset->id,
@@ -42,7 +56,12 @@ class FollowUps
         ]);
 
         if ($followUp->wasRecentlyCreated) {
-            $this->audit->record('followup.opened', $followUp, $actor, null, ['asset' => $asset->inventory_number, 'borrowing_item_id' => $item->id]);
+            $this->storePhotos($followUp, $photos);
+            $this->audit->record('followup.opened', $followUp, $actor, null, [
+                'asset' => $asset->inventory_number,
+                'borrowing_item_id' => $item->id,
+                ...($photos === [] ? [] : ['photos' => count($photos)]),
+            ]);
         }
 
         return $followUp;
@@ -170,6 +189,32 @@ class FollowUps
         Gate::forUser($student)->authorize('read', $message);
 
         FollowUpMessage::query()->whereKey($message->id)->unread()->update(['read_at' => now()]);
+    }
+
+    /**
+     * Foto hanya masuk saat kasusnya dibuat. Tidak ada jalan menambah, mengganti, atau menghapusnya sesudah itu.
+     *
+     * @param  array<int, UploadedFile>  $files
+     */
+    private function storePhotos(FollowUp $followUp, array $files): void
+    {
+        if (count($files) > self::MAX_PHOTOS) {
+            throw new WorkflowException('Foto kerusakan paling banyak '.self::MAX_PHOTOS.'.');
+        }
+
+        $disk = Storage::disk(self::PHOTO_DISK);
+
+        foreach ($files as $file) {
+            $jpeg = $this->images->toJpeg($file, self::PHOTO_SIDE);
+            $path = 'kerusakan/'.Str::lower(Str::random(40)).'.jpg';
+            DB::afterRollBack(fn () => $disk->delete($path));
+
+            if (! $disk->put($path, $jpeg)) {
+                throw new WorkflowException('Foto gagal disimpan. Coba lagi.');
+            }
+
+            $followUp->photos()->create(['path' => $path]);
+        }
     }
 
     private function unresolved(int $assetId): Builder

@@ -2,6 +2,8 @@
 
 ## Belum dirilis
 
+- **Laporan kerusakan bisa disertai foto**, paling banyak 3, dari jendela Kelengkapan dan Periksa. Hanya petugas yang bisa membukanya, di menu Tindak lanjut. Lokasi di dalam foto dibuang, dan foto tidak bisa diganti setelah laporan terkirim.
+- Migrasi `2026_12_26_000003` menambah tabel `follow_up_photos`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada foto.
 - **Kelengkapan rusak bisa langsung dilaporkan ke Kaprog** dari jendela Kelengkapan, dengan dugaan penyebab dan keterangan siswa. Unitnya sekaligus tercatat rusak, jadi kerusakan tidak ditulis dua kali, dan siswa tidak tertahan lagi karena itu.
 - **Saat aset dicatat layak lagi**, petugas menyatakan apakah kelengkapan yang rusak sudah ada penggantinya. Serahkan berikutnya mengikuti jawabannya.
 - Migrasi `2026_12_26_000002` menambah kolom di `follow_ups` dan `borrowing_components`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada laporan kelengkapan rusak.

@@ -14,10 +14,12 @@ use App\Models\BorrowingSanction;
 use App\Models\DueExtension;
 use App\Models\FollowUp;
 use App\Models\FollowUpMessage;
+use App\Models\FollowUpPhoto;
 use App\Models\Inspection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Menghapus transaksi demo beserta turunannya (pikat:demo-reset dan pikat:bersihkan-demo). Dipanggil dari konsol,
@@ -49,6 +51,10 @@ class HapusTransaksiDemo
 
         $cases = FollowUp::query()->whereIn('borrowing_item_id', $items)->pluck('id');
         FollowUpMessage::query()->whereIn('follow_up_id', $cases)->delete();
+        $photos = FollowUpPhoto::query()->whereIn('follow_up_id', $cases);
+        $files = (clone $photos)->pluck('path')->all();
+        $photos->delete();
+        DB::afterCommit(fn () => Storage::disk(FollowUps::PHOTO_DISK)->delete($files));
         FollowUp::query()->whereKey($cases)->delete();
         DueExtension::query()->whereIn('borrowing_id', $ids)->delete();
         BorrowingSanction::query()->whereIn('borrowing_id', $ids)->delete();

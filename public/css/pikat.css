@@ -250,6 +250,9 @@
 
 /* Tindak lanjut dan pesan */
 .pikat-foto-aset { width: 160px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--pk-line); background: var(--pk-page); }
+.pikat-foto-kerusakan { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.pikat-foto-kerusakan a { display: block; border-radius: 6px; }
+.pikat-foto-kerusakan img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--pk-line); background: var(--pk-page); }
 .pikat-isi-pesan { white-space: pre-line; overflow-wrap: anywhere; }
 .pikat-spanduk a { color: inherit; font-weight: 600; text-decoration: underline; }
 

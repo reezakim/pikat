@@ -62,6 +62,11 @@ class FollowUp extends Model
         return $this->hasMany(FollowUpMessage::class)->orderBy('id');
     }
 
+    public function photos(): HasMany
+    {
+        return $this->hasMany(FollowUpPhoto::class)->orderBy('id');
+    }
+
     /** Di ruang demo, petugas di luar ruang (misalnya Admin) tidak terbaca (P35). */
     private function namaPenyelesai(): string
     {

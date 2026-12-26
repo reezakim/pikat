@@ -8,6 +8,7 @@ use App\Enums\ComponentStatus;
 use App\Enums\ConditionStatus;
 use App\Enums\DamageCause;
 use App\Enums\InspectionResult;
+use App\Filament\Support\FotoBarang;
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
 use App\Filament\Support\TurDemo;
@@ -18,6 +19,7 @@ use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
+use App\Services\FollowUps;
 use App\Services\LoanComponents;
 use App\Services\LoanGroups;
 use App\Support\Ringkas;
@@ -25,6 +27,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -271,19 +274,23 @@ class BorrowingActions
                         ->validationMessages(['required' => 'Catatan kerusakan wajib diisi.'])
                         ->maxLength(1000)
                         ->rows(3),
+                    self::damagePhotos(),
                 ])->visibleJs("\$get('hasil') === 'rusak'"),
             ])
             ->modalSubmitActionLabel('Selesaikan')
-            ->action(fn (Action $action, Borrowing $record, array $data, LoanComponents $components, BorrowingWorkflow $workflow) => Jalankan::aksi(
-                $action,
-                fn () => match ($data['hasil']) {
-                    'rusak' => $workflow->reportDamage($record, auth()->user(), $data['components'], DamageCause::tryFrom((string) ($data['cause'] ?? '')), $data['damage_notes'] ?? null, $data['statement'] ?? null),
-                    'tutup' => $components->close($record, auth()->user(), $data['components'], $data['reason'] ?? null),
-                    default => $components->receiveLate($record, auth()->user(), $data['components']),
-                },
-                ['rusak' => 'Dilaporkan ke Kaprog', 'tutup' => 'Kelengkapan ditutup'][$data['hasil']] ?? 'Kelengkapan diterima',
-                $data['hasil'] === 'rusak' ? 'Unitnya masuk perbaikan. Kasusnya ada di menu Tindak lanjut.' : 'Unit yang kelengkapannya sudah selesai bisa diperiksa.',
-            ))
+            ->action(function (Action $action, Borrowing $record, array $data, LoanComponents $components, BorrowingWorkflow $workflow): void {
+                Jalankan::aksi(
+                    $action,
+                    fn () => match ($data['hasil']) {
+                        'rusak' => $workflow->reportDamage($record, auth()->user(), $data['components'], DamageCause::tryFrom((string) ($data['cause'] ?? '')), $data['damage_notes'] ?? null, $data['statement'] ?? null, array_values($data['photos'] ?? [])),
+                        'tutup' => $components->close($record, auth()->user(), $data['components'], $data['reason'] ?? null),
+                        default => $components->receiveLate($record, auth()->user(), $data['components']),
+                    },
+                    ['rusak' => 'Dilaporkan ke Kaprog', 'tutup' => 'Kelengkapan ditutup'][$data['hasil']] ?? 'Kelengkapan diterima',
+                    $data['hasil'] === 'rusak' ? 'Unitnya masuk perbaikan. Kasusnya ada di menu Tindak lanjut.' : 'Unit yang kelengkapannya sudah selesai bisa diperiksa.',
+                );
+                FotoBarang::buangSementara($data['photos'] ?? null);
+            })
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
     }
 
@@ -356,6 +363,8 @@ class BorrowingActions
                         ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null)
                     ->maxLength(1000)
                     ->rows(3),
+                // Tetap ikut terkirim saat disembunyikan lagi, supaya berkas sementaranya bisa dibuang.
+                self::damagePhotos()->visible(fn (Get $get): bool => self::isDamaged($get('result')))->dehydratedWhenHidden(),
             ])
             ->modalSubmitActionLabel('Selesai periksa')
             ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
@@ -364,14 +373,23 @@ class BorrowingActions
 
                 Jalankan::aksi(
                     $action,
-                    fn () => $workflow->inspect($item, auth()->user(), $result, ConditionStatus::from($data['condition']), $data['notes'] ?? null),
+                    fn () => $workflow->inspect($item, auth()->user(), $result, ConditionStatus::from($data['condition']), $data['notes'] ?? null, $result === InspectionResult::Damaged ? array_values($data['photos'] ?? []) : []),
                     'Pemeriksaan selesai',
                     $result === InspectionResult::Passed
                         ? "{$item->asset->inventory_number} kembali tersedia."
                         : "{$item->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.",
                 );
+                FotoBarang::buangSementara($data['photos'] ?? null);
             })
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
+    }
+
+    private static function damagePhotos(): FileUpload
+    {
+        return FotoBarang::isian('photos', 'Foto kerusakan (opsional)')->multiple()->maxFiles(FollowUps::MAX_PHOTOS)
+            ->helperText('Foto barangnya saja, jangan wajah siswa. Paling banyak '.FollowUps::MAX_PHOTOS.' foto, masing-masing maksimal 5 MB.')
+            // Kunci "max" dipakai untuk jumlah dan ukuran sekaligus.
+            ->validationMessages(['max' => 'Paling banyak '.FollowUps::MAX_PHOTOS.' foto, masing-masing maksimal 5 MB.']);
     }
 
     /** Beberapa unit layak dari satu transaksi. */

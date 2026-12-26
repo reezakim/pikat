@@ -520,3 +520,11 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Kasus dari laporan ini tidak lewat antrean "Rusak, belum diteruskan" | Langsung diteruskan. Toolman membacanya di menu Tindak lanjut | tidak
 2026-12-26 | Pengganti ditanyakan di formulir Aset, wajib, tanpa pilihan awal. Kasus yang ditutup tanpa perbaikan tidak menanyakannya | Asetnya layak lagi lewat formulir itu, dan kasusnya tertutup di sana | tidak
 2026-12-26 | Isi dugaan penyebab masuk audit log, keterangan siswa tidak | Keterangan siswa bisa berisi hal pribadi | tidak
+
+**Foto kerusakan**
+
+2026-12-26 | Foto kerusakan punya tabel sendiri dan disk privat, tidak memakai `photos` | Disetujui pemilik. Foto barang ada di disk public dan bisa dibuka siapa pun yang punya alamatnya | tidak
+2026-12-26 | Izinnya mengikuti izin membuka kasus. Kaprog baru melihat fotonya setelah kasusnya diteruskan | Tidak ada aturan izin kedua yang bisa berbeda | tidak
+2026-12-26 | Foto disimpan `FollowUps::open()` saat kasusnya dibuat, dan tidak ada fungsi menambah, mengganti, atau menghapusnya | Keputusan pemilik. Foto menyusul belum dibuat | ya
+2026-12-26 | Foto kerusakan ikut terhapus di `pikat:reset-bersih --simpan-aset` | Foto itu milik kasusnya, bukan asetnya | tidak
+2026-12-26 | Jumlah foto masuk audit log, alamat berkasnya tidak | Sama dengan foto profil | tidak

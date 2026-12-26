@@ -147,6 +147,7 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - FR-09.4 Kelengkapan yang belum kembali dicatat sebagai `pending_verification`, bukan otomatis hilang. Unitnya belum bisa diperiksa sampai Toolman menerima susulannya atau menutupnya dengan alasan.
 - FR-09.4a Kelengkapan yang rusak dapat dilaporkan ke Kaprog dalam satu langkah, beserta dugaan penyebab (wajib) dan keterangan siswa (opsional). Keduanya hanya terlihat oleh petugas.
 - FR-09.4b Saat unitnya dicatat layak lagi, sistem menanyakan apakah kelengkapan yang rusak sudah ada penggantinya, dan memakainya sebagai jumlah awal penyerahan berikutnya.
+- FR-09.4c Laporan kerusakan dapat disertai paling banyak 3 foto (opsional), dari jendela Kelengkapan maupun Periksa. Fotonya hanya terlihat oleh petugas dan tidak bisa diganti atau dihapus lewat layar setelah laporan terkirim.
 - FR-09.5 Item yang membutuhkan pemeriksaan tetap berstatus belum siap sampai pemeriksaan selesai.
 - FR-09.6 Bahan habis pakai tidak diwajibkan kembali.
 - FR-09.7 Barang kuantitas yang reusable mencatat jumlah keluar dan jumlah kembali.

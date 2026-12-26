@@ -68,6 +68,7 @@
 - BR-052d: Kelengkapan yang rusak juga bisa dilaporkan ke Kaprog. Dalam satu langkah, kelengkapannya tertutup, unitnya selesai diperiksa dengan hasil rusak, dan satu kasus Tindak Lanjut diteruskan. Dugaan penyebab wajib dipilih; keterangan siswa opsional. Satu laporan untuk satu unit, berisi semua kelengkapannya yang rusak. Ditolak bila kelengkapan lain di unit itu belum kembali.
 - BR-052e: Dugaan penyebab, keterangan siswa, dan catatan kerusakan hanya untuk petugas. Tidak ditampilkan ke siswa dan tidak menimbulkan denda, sanksi, atau kewajiban mengganti (BR-067).
 - BR-052f: Saat aset yang kelengkapannya dilaporkan rusak dicatat layak lagi, petugas menyatakan apakah penggantinya sudah ada. Bila belum, Serahkan berikutnya mulai dari jumlah yang masih baik.
+- BR-052g: Foto kerusakan opsional, paling banyak 3 per kasus, dan hanya memuat barangnya, bukan wajah siswa. Yang bisa membukanya hanya petugas yang boleh membuka kasusnya. Fotonya masuk bersama laporan dan tidak berubah sesudahnya. Lokasi dan metadata lain dibuang.
 - BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
 - BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
 - BR-054a: Beberapa unit dari satu transaksi boleh diperiksa sekaligus hanya bila semuanya layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu.

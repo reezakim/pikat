@@ -40,6 +40,7 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 - Menunggu pemeriksaan: unit yang tertahan berlencana "Adaptor belum kembali: PIKAT-PERA-063", dan tombolnya "Kelengkapan". Periksa dan Periksa sekaligus menyebut yang tertahan.
 - Selesaikan kelengkapan: "Terima susulan", "Tutup tanpa kelengkapan", dan "Rusak, laporkan ke Kaprog". Yang ketiga hanya muncul bila semua yang dicentang rusak. Isiannya: dugaan penyebab tanpa pilihan awal, keterangan siswa, dan catatan kerusakan yang sudah terisi dari Terima kembali.
 - Halaman Tindak lanjut menampilkan "Yang rusak", "Dugaan penyebab", dan "Keterangan siswa".
+- "Foto kerusakan (opsional)" ada di "Rusak, laporkan ke Kaprog" dan di Periksa dengan hasil rusak. Bantuannya: "Foto barangnya saja, jangan wajah siswa." Di Tindak lanjut tampil sebagai gambar kecil yang membuka ukuran penuh. Tanpa foto, barisnya tidak tampil. Tidak pernah tampil di layar siswa.
 - Formulir Aset menanyakan "Unit remote yang rusak, sudah ada penggantinya?" saat kondisinya diubah menjadi Baik atau Kurang baik.
 - Periksa sekaligus: unit yang diterima dengan catatan tidak tercentang dari awal.
 - Tombol utama menempel di bawah, terlihat tanpa menggulir. Hasil tampil sebagai pesan berhasil yang jelas.

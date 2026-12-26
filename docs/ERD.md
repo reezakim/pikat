@@ -250,6 +250,15 @@ Kasus kerusakan, paling banyak satu per `borrowing_item_id` (unik). Kolom untuk 
 
 Keduanya hanya untuk petugas. Migrasi turun `2026_12_26_000002` berhenti bila sudah ada kelengkapan `damaged_confirmed`.
 
+### `follow_up_photos`
+Foto kerusakan per kasus, paling banyak 3 (diperiksa layanan `FollowUps`).
+- `id`
+- `follow_up_id`
+- `path` unik, di disk privat `local`, folder `kerusakan/`
+- `created_at`
+
+Tidak ada kolom pengunggah: pelakunya sama dengan `inspections.inspected_by` dan audit `followup.opened`. Berkasnya hanya keluar lewat `/media/kerusakan/{id}`. Migrasi turun `2026_12_26_000003` berhenti bila sudah ada foto.
+
 ### `approvals`
 - `id`
 - `borrowing_id` FK
