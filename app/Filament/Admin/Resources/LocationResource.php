@@ -13,6 +13,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -47,6 +48,17 @@ class LocationResource extends Resource
             TextInput::make('code')->label('Kode')->unique(ignoreRecord: true)->maxLength(50),
             Textarea::make('description')->label('Keterangan')->rows(2),
             Toggle::make('is_active')->label('Aktif')->default(true)->helperText('Matikan untuk mengarsipkan.'),
+            Section::make('Data untuk rekap sekolah')
+                ->description('Dipakai di Rekap KIR/KIA. Boleh dikosongkan.')
+                ->collapsed()
+                ->schema([
+                    TextInput::make('nama_resmi')->label('Nama ruangan resmi')->maxLength(255)
+                        ->helperText('Tertulis di RUANGAN. Kosong = memakai nama lokasi.'),
+                    TextInput::make('nama_area')->label('Nama area')->maxLength(255)
+                        ->helperText('Tertulis di AREA pada KIA. Isi hanya bila berbeda dari nama ruangan.'),
+                    TextInput::make('luas_area')->label('Luas area')->maxLength(255)
+                        ->helperText('Tertulis di LUAS AREA pada KIA, misal 8 x 9 meter.'),
+                ]),
         ]);
     }
 

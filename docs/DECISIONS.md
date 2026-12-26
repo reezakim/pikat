@@ -551,3 +551,16 @@ Keputusan awal proyek dicatat di bawah.
 
 2026-12-26 | Image dipin: php:8.4.29-apache dan composer:2.11.4, menggantikan versi keduanya di baris 2026-12-06. Image lain tetap | Pembaruan keamanan bersama 32 paket Composer. Tidak ada versi mayor yang naik | tidak
 2026-12-26 | Catatan 2026-12-09 bahwa `TRUSTED_PROXIES=*` hanya memercayai penyambung langsung baru benar sejak PIKAT memakai laravel/framework 13.49.0 (perbaikannya masuk di 13.45.0). Di 13.44.1 `*` memercayai seluruh rantai X-Forwarded-For. Dikunci dengan tes | Diuji di kedua versi dengan `X-Forwarded-For: 1.2.3.4, 203.0.113.9`: versi lama membaca 1.2.3.4, versi baru 203.0.113.9. Sebelum diperbarui, IP di demo bisa dipalsukan pengunjung | tidak
+
+**P45: rekap KIR dan KIA**
+
+2026-12-26 | `openspout/openspout` ^4.33 menjadi dependensi langsung untuk menulis .xlsx | Sudah ada di `composer.lock` (4.33.1, dibawa Filament), jadi tidak ada paket baru. PhpSpreadsheet dan pembuat PDF tidak dipasang | tidak
+2026-12-26 | Kolom No. Kode Barang, Harga, Suplier, dan Sumber Dana sengaja kosong. No. Seri diisi hanya untuk baris berisi satu unit | PIKAT tidak menyimpan datanya. Nomor inventaris PIKAT bukan kode barang pemerintah | ya: bila sekolah punya datanya
+2026-12-26 | Yang dihitung semua aset aktif di lokasi itu sendiri, apa pun status operasionalnya. Lokasi induk tidak menjumlahkan turunannya | Barang yang dipinjam atau rusak tetap milik ruangannya, dan tidak ada unit yang terhitung dua kali | tidak
+2026-12-26 | Baris diurutkan menurut kelompok, kategori, nama, pabrikan, lalu model. Yang masih sama mengikuti id aset terkecil | Hasilnya sama dengan urutan di contoh rekap sekolah | tidak
+2026-12-26 | Unit yang belum diperiksa masuk Jumlah, lalu disebut di Keterangan (KIR) atau di akhir Spesifikasi (KIA), juga di baris JUMLAH | Formatnya hanya punya B, KB, dan RB. Tanpa catatan ini jumlahnya tampak salah | tidak
+2026-12-26 | Nama dan NIP penanda tangan hanya di database, tidak di kode, config, tes, atau dokumen. Audit log mencatat nama, sedangkan NIP hanya "diubah" | Repo ini publik, dan NIP adalah data pribadi | tidak
+2026-12-26 | Akun ruang demo tidak bisa mengatur penanda tangan | Isinya dipakai bersama, jadi ketikan satu pengunjung akan terlihat semua orang | tidak
+2026-12-26 | `rekap_penanda_tangan` dipertahankan `pikat:reset-bersih` | Itu pengaturan sekolah, bukan data operasional | tidak
+2026-12-26 | Unduhan rekap tidak dicatat di audit log | `AuditLogger` hanya dipakai untuk perubahan data, tidak untuk aksi baca | tidak
+2026-12-26 | Blok tanda tangan bisa terbelah di antara dua halaman | openspout tidak bisa mengatur pemisah halaman. Cara menggesernya ada di PENGOPERASIAN | tidak

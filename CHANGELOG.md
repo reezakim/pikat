@@ -2,6 +2,10 @@
 
 ## Belum dirilis
 
+- **Rekap KIR dan KIA siap cetak** di menu Aset, tombol "Rekap KIR/KIA". Satu berkas Excel berisi sepasang lembar per ruangan dengan format sekolah, untuk semua ruangan atau satu ruangan. Bisa diunduh Toolman, Kaprog, dan Admin.
+- **Penanda tangan rekap** diisi Toolman atau Admin lewat "Atur penanda tangan" di menu Aset. Selama kosong, rekap mencetak titik-titik.
+- **Nama resmi, nama area, dan luas area** bisa diisi per lokasi di menu Lokasi, bagian "Data untuk rekap sekolah".
+- Migrasi `2026_12_26_000004` menambah tiga kolom di `locations`, dan `2026_12_26_000005` menambah tabel `rekap_penanda_tangan`. Data lama tidak berubah. Migrasi turun berhenti bila isinya sudah ada. Perlu build ulang.
 - **Paket yang punya celah keamanan diperbarui**, termasuk Laravel 13.49.0 dan PHP 8.4.29. `composer audit` turun dari 52 peringatan menjadi 0. Di demo lewat Cloudflare, alamat IP pengunjung tidak bisa dipalsukan lagi, jadi batas login dan audit log memakai IP yang benar. Perlu build ulang. Tidak ada migrasi.
 - **Notifikasi dan antrean bisa berubah seketika.** Pengajuan baru langsung muncul di Meja Toolman beserta lonceng dan suaranya, dan persetujuan langsung tampil di Pinjaman saya, tanpa memuat ulang. Bawaannya mati. Nyalakan dengan `bin/siapkan-env realtime`, lihat RUNBOOK. Bila layanannya mati, halaman tetap diperbarui lewat polling seperti sebelumnya.
 - Isian di jendela yang sedang terbuka tidak hilang saat ada kabar baru. Halaman disegarkan setelah jendelanya ditutup.

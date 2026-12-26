@@ -111,6 +111,23 @@ docker compose exec -T -u www-data app php artisan pikat:impor-aset - --buat-kat
 
 Satu galat membatalkan semuanya, dan tiap `source_reference` + `unit_ke` hanya dibuat sekali. Kolom, contoh baris, dan cara memperbarui aset yang sudah diimpor: [docs/IMPOR-ASET.md](IMPOR-ASET.md).
 
+### Rekap KIR dan KIA
+
+Menu **Aset**, tombol **Rekap KIR/KIA**, pilih "Semua ruangan" atau satu ruangan, lalu **Unduh**. Hasilnya satu berkas Excel berisi sepasang lembar (KIR dan KIA) untuk tiap ruangan yang punya aset aktif langsung di dalamnya. Bisa dipakai Toolman, Kaprog, dan Admin, dan tidak mengubah data.
+
+Sebelum mencetak pertama kali:
+
+1. Menu **Aset**, tombol **Atur penanda tangan** (Toolman atau Admin): isi nama dan NIP. Yang kosong dicetak sebagai titik-titik. Nama dan NIP hanya disimpan di database. Jangan menulisnya di kode atau dokumen, karena repo ini publik.
+2. Menu **Lokasi**, tombol **Ubah**, bagian **Data untuk rekap sekolah**: isi nama ruangan resmi, nama area, dan luas area bila perlu.
+
+Mencetak dari Excel:
+
+- Kertas A4 mendatar, lebar satu halaman, dan kepala tabel yang berulang sudah diatur. Untuk mencetak semua ruangan, pilih **File > Print > Print Entire Workbook**.
+- Tanggal dan bulan di atas tanda tangan ditulis tangan. Kode barang, harga, suplier, dan sumber dana dikosongkan karena tidak ada datanya di PIKAT.
+- Bila blok tanda tangan terbelah di dua halaman: buka **View > Page Break Preview**, lalu seret garis batas halaman ke atas baris JUMLAH. Baris JUMLAH dan tanda tangannya pindah bersama ke halaman berikutnya.
+
+Berkas hasil unduhan jangan dimasukkan ke repo.
+
 ### Impor stok barang habis pakai
 
 Kolom: `nama, merek, spesifikasi, banyak, satuan, keterangan_kemasan, tahun, kategori, lokasi, source_reference`. Semua judul wajib ada. Merek, spesifikasi, keterangan kemasan, tahun, dan lokasi boleh kosong. Kategori, merek, dan lokasi harus sudah ada di menu Data, dengan lokasi ditulis lengkap (`Induk > Anak`).

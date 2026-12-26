@@ -60,6 +60,7 @@ beforeEach(function () {
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(), 'type' => 'tes', 'notifiable_type' => User::class, 'notifiable_id' => $this->kaprog->id, 'data' => '{}',
     ]);
+    DB::table('rekap_penanda_tangan')->insert(['peran' => 'waka_sarpras', 'nama' => 'Budi Karangan']);
     DB::table('cache_locks')->insert(['key' => 'kunci', 'owner' => 'x', 'expiration' => 0]);
 
     foreach ([$this->admin, $this->siswa] as $akun) {

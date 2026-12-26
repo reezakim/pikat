@@ -92,6 +92,9 @@ Akun siswa dibuat manual. Jangan membuat public registration route untuk siswa p
 - `code` nullable, unique jika digunakan
 - `description` nullable
 - `is_active`
+- `nama_resmi` nullable, tertulis di RUANGAN pada rekap KIR. Kosong berarti memakai `name`
+- `nama_area` nullable, tertulis di AREA pada rekap KIA. Kosong berarti sama dengan nama ruangan
+- `luas_area` nullable, teks bebas
 - timestamps
 
 ### `asset_types`
@@ -326,6 +329,14 @@ Hanya Toolman dapat melepas restriction. Simpan histori; jangan menghapus record
 - `started_at` nullable
 - `resolved_at` nullable
 - `resolution_notes` nullable
+- timestamps
+
+### `rekap_penanda_tangan`
+Penanda tangan rekap KIR dan KIA. Tidak berelasi dengan tabel lain, dan dipertahankan oleh `pikat:reset-bersih`.
+- `id`
+- `peran` unique: `kepala_sekolah`, `waka_sarpras`, `kepala_unit_kerja`
+- `nama` nullable
+- `nip` nullable, 18 angka tanpa spasi, disimpan sebagai teks
 - timestamps
 
 ### `audit_logs`
