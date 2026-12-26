@@ -27,9 +27,10 @@ class FreshReset
     /**
      * Baris Admin di users tidak disentuh, baris lainnya dihapus dengan DELETE.
      * demo_rooms dirujuk users, jadi ikut dikosongkan dengan DELETE setelah akunnya, bukan TRUNCATE (P35).
+     * Penanda tangan rekap adalah pengaturan sekolah, bukan data operasional, jadi dipertahankan.
      * Masukan survei bukan data operasional: dipertahankan, user_id-nya menjadi null bila akunnya terhapus.
      */
-    public const KEPT = ['migrations', 'roles', 'users', 'demo_rooms', 'survey_responses'];
+    public const KEPT = ['migrations', 'roles', 'users', 'demo_rooms', 'survey_responses', 'rekap_penanda_tangan'];
 
     /** @var array<string, list<string>> */
     public const DELETED = [

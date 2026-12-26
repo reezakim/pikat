@@ -49,6 +49,24 @@ return [
     // Disimpan bersama setiap respons survei, supaya masukan bisa dikaitkan dengan versi yang dicoba.
     'versi' => env('PIKAT_VERSI', 'v2'),
 
+    // Rekap KIR dan KIA (menu Aset). Nama dan NIP penanda tangan tidak ditaruh di sini: repo ini publik, jadi keduanya hanya
+    // ada di tabel rekap_penanda_tangan.
+    'rekap' => [
+        'propinsi' => 'JAWA BARAT',
+        'kabupaten' => 'BANDUNG',
+        'unit' => 'DINAS PENDIDIKAN',
+        'satuan_kerja' => 'SMK NEGERI 1 KATAPANG',
+        // Sama untuk semua ruangan.
+        'kode_lokasi' => '12 10 01 08 01 .. .. 05',
+        'kota' => 'Katapang',
+        'unit_kerja' => 'TEKNIK KOMPUTER JARINGAN',
+        'kode_dokumen' => 'IK - SAR -01/L1',
+        // Kelompok tiap kategori aset. Kategori yang tidak disebut masuk kelompok_lain.
+        'kelompok' => ['Furniture' => 'Perabot', 'Media Pembelajaran' => 'Media Pembelajaran'],
+        'kelompok_lain' => 'Alat',
+        'urutan_kelompok' => ['Perabot', 'Alat', 'Media Pembelajaran'],
+    ],
+
     'seed_passwords' => [
         'admin' => env('PIKAT_PASSWORD_ADMIN'),
         'toolman' => env('PIKAT_PASSWORD_TOOLMAN'),

@@ -11,7 +11,7 @@ class Location extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['parent_id', 'name', 'code', 'description', 'is_active'];
+    protected $fillable = ['parent_id', 'name', 'code', 'description', 'is_active', 'nama_resmi', 'nama_area', 'luas_area'];
 
     protected $attributes = ['is_active' => true];
 

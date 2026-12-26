@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\AssetResource\Pages;
 
+use App\Filament\Admin\Actions\RekapActions;
 use App\Filament\Admin\Resources\AssetResource;
 use App\Filament\Support\Jalankan;
 use App\Models\Asset;
@@ -70,6 +71,8 @@ class ManageAssets extends ManageRecords
                     fn () => $registry->create($data, auth()->user()),
                 ))
                 ->after(fn () => $this->hitungUlangTab()),
+            RekapActions::unduh(),
+            RekapActions::aturPenandaTangan(),
         ];
     }
 
