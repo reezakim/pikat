@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Push;
 use App\Support\Realtime;
 use Illuminate\Console\Command;
 use Illuminate\Encryption\Encrypter;
@@ -22,7 +23,7 @@ class PeriksaEnv extends Command
 
     protected $signature = 'pikat:periksa-env';
 
-    protected $description = 'Periksa isi .env (APP_KEY, APP_URL, APP_DEBUG, kunci Reverb) sebelum aplikasi dijalankan';
+    protected $description = 'Periksa isi .env (APP_KEY, APP_URL, APP_DEBUG, kunci Reverb dan VAPID) sebelum aplikasi dijalankan';
 
     /** @var list<string> */
     private array $galat = [];
@@ -43,6 +44,7 @@ class PeriksaEnv extends Command
         }
 
         $this->periksaRealtime();
+        $this->periksaPush($host);
         $this->periksaKunciGanda();
 
         foreach ($this->peringatan as $pesan) {
@@ -146,12 +148,43 @@ class PeriksaEnv extends Command
             $this->galat[] = 'PIKAT_REALTIME=true tetapi '.implode(', ', $kosong).' kosong. Jalankan bin/siapkan-env realtime, atau isi: PIKAT_REALTIME=false';
         }
 
-        $berkas = $this->laravel->environmentFilePath();
-        $isi = is_file($berkas) && is_readable($berkas) ? (string) file_get_contents($berkas) : null;
-
-        if ($isi !== null && preg_match('/^\s*COMPOSE_PROFILES\s*=.*\brealtime\b/m', $isi) !== 1) {
+        if ($this->tanpaProfil('realtime')) {
             $this->peringatan[] = 'PIKAT_REALTIME=true tetapi COMPOSE_PROFILES di .env tidak memuat realtime, jadi container reverb tidak ikut menyala. Jalankan bin/siapkan-env realtime';
         }
+    }
+
+    /** PIKAT_PUSH=true tanpa kunci VAPID membuat semua pendaftaran dan pengiriman gagal, jadi dihentikan di sini. */
+    private function periksaPush(?string $host): void
+    {
+        if (! Push::aktif()) {
+            return;
+        }
+
+        $kosong = array_keys(array_filter([
+            'VAPID_PUBLIC_KEY' => config('pikat.push.kunci_publik'),
+            'VAPID_PRIVATE_KEY' => config('pikat.push.kunci_privat'),
+        ], blank(...)));
+
+        if ($kosong !== []) {
+            $this->galat[] = 'PIKAT_PUSH=true tetapi '.implode(', ', $kosong).' kosong. Jalankan bin/siapkan-env push, atau isi: PIKAT_PUSH=false';
+        }
+
+        if ($host !== null && $host !== 'localhost' && ! Str::startsWith(Str::lower(trim((string) config('app.url'))), 'https://')) {
+            $this->peringatan[] = 'PIKAT_PUSH=true tetapi APP_URL tanpa https. Browser HP menolak notifikasi di alamat http, jadi saklarnya tidak bisa dinyalakan';
+        }
+
+        if ($this->tanpaProfil('push')) {
+            $this->peringatan[] = 'PIKAT_PUSH=true tetapi COMPOSE_PROFILES di .env tidak memuat push, jadi container worker tidak ikut menyala dan notifikasi HP tidak terkirim. Jalankan bin/siapkan-env push';
+        }
+    }
+
+    /** False bila .env tidak terbaca, supaya tidak ada peringatan yang belum tentu benar. */
+    private function tanpaProfil(string $profil): bool
+    {
+        $berkas = $this->laravel->environmentFilePath();
+
+        return is_file($berkas) && is_readable($berkas)
+            && preg_match('/^\s*COMPOSE_PROFILES\s*=.*\b'.$profil.'\b/m', (string) file_get_contents($berkas)) !== 1;
     }
 
     private function placeholder(string $host): bool

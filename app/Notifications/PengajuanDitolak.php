@@ -22,6 +22,11 @@ class PengajuanDitolak extends PemberitahuanPikat
         return "{$this->pinjaman->studentSummary()} ditolak: ".self::potong($this->pinjaman->rejection_reason);
     }
 
+    public function isiPush(): string
+    {
+        return 'Buka PIKAT untuk melihat alasannya.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

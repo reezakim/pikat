@@ -4,12 +4,32 @@ use App\Filament\Support\MisiDemo;
 use App\Filament\Support\Pengenalan;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\FollowUpPhotoController;
+use App\Http\Controllers\LanggananPushController;
 use App\Http\Controllers\PengenalanController;
+use App\Http\Controllers\PwaController;
 use App\Http\Controllers\RuangDemoController;
 use App\Http\Controllers\TurDemoController;
+use App\Support\Push;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/siswa');
+// Pengguna yang sudah masuk langsung ke panel utamanya (Kaprog ke Ringkasan), termasuk dari ikon di layar utama HP.
+Route::get('/', fn (Request $request) => redirect($request->user()?->panelSendiri()?->getPath() ?? 'siswa'));
+
+// Tanpa grup "web": keduanya sama untuk semua orang, jadi tidak membuka sesi dan tidak memasang cookie (P48).
+Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
+
+// Notifikasi HP. Tanpa PIKAT_PUSH rutenya tidak ada sama sekali.
+if (Push::aktif()) {
+    Route::get('/sw.js', [PwaController::class, 'pekerja'])->withoutMiddleware('web')->name('pwa.pekerja');
+
+    // auth.session: sesi lama yang kata sandinya sudah diganti tidak bisa mendaftarkan perangkatnya lagi.
+    Route::middleware(['auth', 'auth.session', 'throttle:20,1'])->group(function () {
+        Route::post('/push/langganan', [LanggananPushController::class, 'simpan'])->name('push.simpan');
+        Route::delete('/push/langganan', [LanggananPushController::class, 'hapus'])->name('push.hapus');
+        Route::post('/push/coba', [LanggananPushController::class, 'coba'])->middleware('throttle:5,1,push-coba')->name('push.coba');
+    });
+}
 
 Route::get('/media/avatar/{user}', AvatarController::class)
     ->whereNumber('user')

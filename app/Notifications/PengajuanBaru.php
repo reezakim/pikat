@@ -25,6 +25,11 @@ class PengajuanBaru extends PemberitahuanPikat
         return self::siswa($this->pinjaman->user)." {$kerja} {$this->pinjaman->itemSummary()}.";
     }
 
+    public function isiPush(): string
+    {
+        return $this->pinjaman->isRequest() ? 'Ada permintaan yang menunggu di Meja Toolman.' : 'Ada pengajuan yang menunggu di Meja Toolman.';
+    }
+
     public function tautan(): string
     {
         return self::tautanPetugas($this->pinjaman);

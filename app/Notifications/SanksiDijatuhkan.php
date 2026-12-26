@@ -24,6 +24,12 @@ class SanksiDijatuhkan extends PemberitahuanPikat
             .SanctionService::HOURS.' jam, mulai saat kamu menekan Pinjam atau Minta.';
     }
 
+    /** Sanksi tidak disebut di layar HP. */
+    public function judulPush(): string
+    {
+        return 'Kabar tentang pinjamanmu';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->sanksi->borrowing);

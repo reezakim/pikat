@@ -27,6 +27,13 @@ class PengajuanDisetujui extends PemberitahuanPikat
             : "{$barang} siap diambil di lab. ".__('peminjaman.waktu_kembali').': '.Waktu::tampil($this->pinjaman->approved_due_at).'.';
     }
 
+    public function isiPush(): string
+    {
+        return $this->pinjaman->isRequest()
+            ? 'Bahannya siap diambil di lab.'
+            : "{$this->pinjaman->grantedItems()->count()} barang siap diambil di lab. ".__('peminjaman.waktu_kembali').': '.Waktu::tampil($this->pinjaman->approved_due_at).'.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

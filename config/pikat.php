@@ -31,6 +31,14 @@ return [
         'port' => (int) (env('PIKAT_REALTIME_PORT') ?: ($skema === 'https' ? 443 : 80)),
     ],
 
+    // Notifikasi HP lewat Web Push (P48). Bawaan mati. Kuncinya dibuat sekali oleh bin/siapkan-env push dan tidak boleh diganti:
+    // semua HP harus mendaftar ulang.
+    'push' => [
+        'aktif' => filter_var(env('PIKAT_PUSH'), FILTER_VALIDATE_BOOL),
+        'kunci_publik' => env('VAPID_PUBLIC_KEY'),
+        'kunci_privat' => env('VAPID_PRIVATE_KEY'),
+    ],
+
     // Survei evaluasi internal (P33). Bawaan menyala hanya di APP_ENV=demo. PIKAT_SURVEI=true menyalakannya di
     // lingkungan lain (aman di production: hanya menyimpan masukan). Saat mati tidak ada rute, menu, atau tombol survei.
     'survei' => [

@@ -23,6 +23,11 @@ class MasukanBaru extends PemberitahuanPikat
         return "Survei evaluasi diisi dari akun {$peran}".($hasil === null ? '.' : ', hasil uji coba: '.mb_strtolower($hasil).'.');
     }
 
+    public function isiPush(): string
+    {
+        return 'Ada jawaban survei baru di menu Masukan.';
+    }
+
     public function tautan(): string
     {
         return Masukan::getUrl(['tableAction' => 'lihat', 'tableActionRecord' => $this->respons->id], panel: 'admin');

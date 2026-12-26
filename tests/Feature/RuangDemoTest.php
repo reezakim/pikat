@@ -239,8 +239,9 @@ describe('gerbang menyala', function () {
             $tabel = collect(DB::select("SELECT DISTINCT conrelid::regclass::text AS asal FROM pg_constraint
                 WHERE contype = 'f' AND confrelid::regclass::text IN ('users', 'borrowings', 'borrowing_items', 'follow_ups')"))->pluck('asal');
 
-            // Dipakai bersama atau hanya dibaca Admin. Notifikasi sudah per penerima.
-            expect($tabel->diff($peta)->sort()->values()->all())->toBe(['photos', 'survey_responses']);
+            // Dipakai bersama atau hanya dibaca Admin. Notifikasi sudah per penerima. Akun ruang demo tidak bisa mendaftarkan
+            // perangkat, dan langganan hanya dibaca pemiliknya.
+            expect($tabel->diff($peta)->sort()->values()->all())->toBe(['photos', 'push_subscriptions', 'survey_responses']);
         });
 
         it('hanya memperlihatkan isi ruang sendiri di setiap model, dan semuanya kepada Admin', function () {

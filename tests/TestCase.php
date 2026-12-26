@@ -43,6 +43,18 @@ abstract class TestCase extends BaseTestCase
             putenv("{$kunci}={$nilai}");
         }
 
+        // Notifikasi HP (P48): rute dan pendengarnya dipasang saat boot. Mati di semua tes kecuali grup "push-aktif". Kunci VAPID
+        // selalu karangan dan dibuat saat tes berjalan, jadi tidak ada kunci di repo dan kunci dari .env tidak pernah terpakai.
+        [$publik, $privat] = self::kunciVapid();
+        $push = [
+            'PIKAT_PUSH' => in_array('push-aktif', $this->groups(), true) ? 'true' : 'false',
+            'VAPID_PUBLIC_KEY' => $publik, 'VAPID_PRIVATE_KEY' => $privat,
+        ];
+        foreach ($push as $kunci => $nilai) {
+            $_ENV[$kunci] = $_SERVER[$kunci] = $nilai;
+            putenv("{$kunci}={$nilai}");
+        }
+
         $app = parent::createApplication();
 
         // Host tepercaya disimpan statis oleh PeriksaHost, jadi tes yang mengganti APP_ENV akan membocorkannya ke tes berikutnya.
@@ -55,5 +67,22 @@ abstract class TestCase extends BaseTestCase
         }
 
         return $app;
+    }
+
+    /** @return array{string, string} [publik, privat], base64url */
+    public static function kunciVapid(): array
+    {
+        static $kunci = null;
+
+        return $kunci ??= self::pasanganKunci();
+    }
+
+    /** @return array{string, string} pasangan P-256 baru: [publik, privat], base64url */
+    public static function pasanganKunci(): array
+    {
+        $ec = openssl_pkey_get_details(openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]))['ec'];
+        [$x, $y, $d] = array_map(fn (string $n): string => str_pad($ec[$n], 32, "\0", STR_PAD_LEFT), ['x', 'y', 'd']);
+
+        return array_map(fn (string $isi): string => rtrim(strtr(base64_encode($isi), '+/', '-_'), '='), ["\x04{$x}{$y}", $d]);
     }
 }

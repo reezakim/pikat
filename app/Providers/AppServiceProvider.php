@@ -7,6 +7,7 @@ use App\Http\Middleware\PeriksaHost;
 use App\Models\User;
 use App\Services\TurRuang;
 use App\Support\Demo\RuangScope;
+use App\Support\Push;
 use App\Support\Realtime;
 use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Auth\Events\Login;
@@ -38,6 +39,11 @@ class AppServiceProvider extends ServiceProvider
         // Notifikasi real time (P43). Saat mati tidak ada rute otorisasi, siaran, atau pengaturan Echo.
         if (Realtime::aktif()) {
             Realtime::pasang();
+        }
+
+        // Notifikasi HP (P48). Saat mati tidak ada pendengar keluar dan masuk.
+        if (Push::aktif()) {
+            Push::pasang();
         }
 
         Event::listen(function (Login $event): void {

@@ -378,6 +378,17 @@
 .pikat-saklar-suara { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; font-size: 14px; color: var(--pk-text); }
 .pikat-saklar-suara-label { flex: 1 1 auto; }
 
+/* Notifikasi HP (P48): saklar di menu pengguna dan kartu ajakan. */
+.pikat-saklar-push { border-top: 1px solid var(--pk-line); }
+.pikat-saklar-push .pikat-saklar-suara-label { flex-basis: 60%; }
+.pikat-saklar-push-kalimat { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 1.5; color: var(--pk-text-2); }
+.pikat-ajakan { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-surface); color: var(--pk-text); font-size: 14px; }
+.pikat-ajakan > .pikat-ikon { color: var(--pk-primary); }
+.pikat-ajakan > div { flex: 1 1 0; min-width: 0; }
+.pikat-ajakan h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.pikat-ajakan p { margin: 0; color: var(--pk-text-2); }
+.pikat-ajakan-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
 /* Tombol "Mulai demo" di halaman login server demo (P35) */
 .pikat-demo { display: grid; gap: 12px; }
 .pikat-demo p, .pikat-demo form { margin: 0; }

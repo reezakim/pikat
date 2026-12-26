@@ -23,6 +23,11 @@ class TambahWaktuDisetujui extends PemberitahuanPikat
         return __('peminjaman.waktu_kembali')." {$this->tambahWaktu->borrowing->studentSummary()} menjadi ".Waktu::tampil($this->tambahWaktu->granted_due_at).'.';
     }
 
+    public function isiPush(): string
+    {
+        return __('peminjaman.waktu_kembali').' menjadi '.Waktu::tampil($this->tambahWaktu->granted_due_at).'.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->tambahWaktu->borrowing);

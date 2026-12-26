@@ -60,6 +60,13 @@ beforeEach(function () {
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(), 'type' => 'tes', 'notifiable_type' => User::class, 'notifiable_id' => $this->kaprog->id, 'data' => '{}',
     ]);
+    // Milik Admin, yang akunnya dipertahankan: langganannya tetap harus hilang.
+    DB::table('push_subscriptions')->insert([
+        'user_id' => $this->admin->id, 'perangkat' => (string) Str::uuid(), 'endpoint' => 'https://fcm.googleapis.com/tes', 'endpoint_hash' => str_repeat('a', 64),
+        'p256dh' => 'x', 'auth' => 'x', 'nama_perangkat' => 'Android, Chrome',
+    ]);
+    DB::table('jobs')->insert(['queue' => 'push', 'payload' => '{}', 'attempts' => 0, 'available_at' => 0, 'created_at' => 0]);
+    DB::table('failed_jobs')->insert(['uuid' => (string) Str::uuid(), 'connection' => 'database', 'queue' => 'push', 'payload' => '{}', 'exception' => '']);
     DB::table('rekap_penanda_tangan')->insert(['peran' => 'waka_sarpras', 'nama' => 'Budi Karangan']);
     DB::table('cache_locks')->insert(['key' => 'kunci', 'owner' => 'x', 'expiration' => 0]);
 

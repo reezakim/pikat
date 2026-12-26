@@ -2,6 +2,11 @@
 
 ## Belum dirilis
 
+- **Notifikasi HP, walau PIKAT dan browsernya ditutup.** Dinyalakan per perangkat lewat "Notifikasi di perangkat ini" di menu pengguna, untuk semua peran. Layar kunci tidak menampilkan nama orang, alasan, isi pesan, atau sanksi. Lonceng dan suara tidak berubah. Bawaannya mati dan butuh HTTPS. Nyalakan dengan `bin/siapkan-env push`, lihat RUNBOOK.
+- **PIKAT bisa dipasang ke layar utama HP** dan terbuka tanpa bilah alamat. Ini berlaku walau notifikasi HP mati.
+- Alamat `/` membawa pengguna yang sudah masuk ke halaman utamanya sendiri. Kaprog kembali mendarat di Ringkasan, bukan Katalog.
+- Service baru `worker` (opsional) mengirim notifikasi HP, dan paket baru `minishlink/web-push`. Bila worker atau layanan push mati, pengajuan dan persetujuan tetap berjalan seperti biasa.
+- Migrasi `2026_12_28_000001` menambah tabel `push_subscriptions`, dan `2026_12_28_000002` menambah tabel antrean `jobs` dan `failed_jobs`. Data lama tidak berubah. Perlu build ulang.
 - **Guru bisa meminjam.** Peran baru Guru memakai halaman dan alur yang sama dengan siswa, di `/siswa`. Akunnya dibuat Toolman atau Admin di menu Pengguna, tanpa NIS dan kelas.
 - **Kaprog juga bisa meminjam**, lewat "Pinjam barang" di menunya. "Kembali ke Ringkasan" membawanya kembali. Kaprog tidak melihat pengajuan orang lain, dan kerusakan dari pinjamannya sendiri ditangani Admin atau Kaprog lain.
 - **Guru dan Kaprog meminjam hampir semua barang**, termasuk jenis yang tertutup untuk siswa, tanpa batas 5 unit per kelompok. Satu pengajuan tetap paling banyak 20 unit. Keduanya tidak ditahan dan tidak kena sanksi bila terlambat atau kelengkapannya kurang. Yang dilihat siswa tidak berubah.

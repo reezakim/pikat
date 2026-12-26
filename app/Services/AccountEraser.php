@@ -22,6 +22,7 @@ class AccountEraser
             ->whereIn('action', MeaningfulHistory::OWN_ACCOUNT_AUDITS)->update(['user_id' => null]);
         DB::table(config('session.table', 'sessions'))->whereIntegerInRaw('user_id', $ids)->delete();
         DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->whereIntegerInRaw('notifiable_id', $ids)->delete();
+        // push_subscriptions ikut terhapus lewat kunci asingnya.
         DB::table('users')->whereIntegerInRaw('id', $ids)->delete();
 
         return $files;

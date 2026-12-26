@@ -11,6 +11,7 @@ use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\CatatAktivitasRuang;
 use App\Http\Middleware\WajibGantiSandi;
 use App\Services\RuangDemo;
+use App\Support\Push;
 use App\Support\Realtime;
 use Filament\Actions\View\ActionsRenderHook;
 use Filament\Facades\Filament;
@@ -81,6 +82,9 @@ abstract class PikatPanelProvider extends PanelProvider
             // Suara notifikasi: skrip Vite di semua halaman yang sudah login, saklarnya di menu pengguna.
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.partials.suara'))
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): string => Blade::render('@livewire(\\App\\Livewire\\SaklarSuara::class)'))
+            // Notifikasi HP (P48): saklar di bawahnya, dan skripnya. Kosong bila PIKAT_PUSH mati atau akunnya tidak berhak.
+            ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): View|string => Push::tampil() ? view('filament.partials.saklar-push') : '')
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): View|string => Push::tampil() ? view('filament.partials.push') : '')
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
             // Ruang demo (P35): "Mulai demo" di halaman login dan pemilih peran di menu pengguna. Kosong bila fitur demo mati.

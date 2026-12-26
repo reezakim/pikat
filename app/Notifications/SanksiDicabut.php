@@ -27,6 +27,12 @@ class SanksiDicabut extends PemberitahuanPikat
         return "Sanksi karena terlambat mengembalikan {$penyebab} sudah dicabut, jadi kamu bisa meminjam lagi.";
     }
 
+    /** Sanksi tidak disebut di layar HP. */
+    public function judulPush(): string
+    {
+        return 'Kabar tentang pinjamanmu';
+    }
+
     public function tautan(): string
     {
         return PinjamanSaya::getUrl(panel: 'student');
