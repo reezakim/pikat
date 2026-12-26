@@ -30,8 +30,9 @@ class BorrowingFilters
                 ->options(['hari_ini' => 'Hari ini', '24_jam' => '24 jam ke depan', 'lewat' => __('peminjaman.terlambat')])
                 ->query(fn (Builder $query, array $data): Builder => self::tenggat($query, $data['value'] ?? null)),
             self::diajukan(),
-            SelectFilter::make('siswa')->label('Siswa')->searchable()
-                ->relationship('user', 'name', fn (Builder $query) => $query->whereRelation('role', 'name', RoleName::Student->value)),
+            SelectFilter::make('siswa')->label('Peminjam')->searchable()
+                ->relationship('user', 'name', fn (Builder $query) => $query->whereHas('role', fn (Builder $role) => $role
+                    ->whereIn('name', [RoleName::Student, RoleName::Teacher, RoleName::Kaprog]))),
             SelectFilter::make('kelas')->label('Kelas')->searchable()
                 ->options(fn (): array => User::query()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name', 'class_name')->all())
                 ->query(fn (Builder $query, array $data): Builder => $query->when(

@@ -193,7 +193,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     /**
      * Saklar "Suara notifikasi". Pilihan pengguna (notification_sound) mengalahkan bawaan peran:
-     * nyala untuk Toolman, Kaprog, dan Admin (mengikuti Toolman), mati untuk siswa.
+     * nyala untuk Guru dan semua petugas, mati untuk siswa.
      */
     public function suaraNotifikasiAktif(): bool
     {
@@ -203,12 +203,52 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     /** Suara untuk tombol "Coba suara": yang paling sering didengar peran itu. */
     public function suaraNotifikasiCoba(): string
     {
-        return $this->isStudent() ? 'lembut' : 'penting';
+        return $this->isStudent() || $this->isTeacher() ? 'lembut' : 'penting';
     }
 
     public function isStudent(): bool
     {
         return $this->hasRole(RoleName::Student);
+    }
+
+    public function isTeacher(): bool
+    {
+        return $this->hasRole(RoleName::Teacher);
+    }
+
+    /** Guru dan Kaprog meminjam dengan aturan yang sama. Kaprog di ruang demo publik tidak ikut meminjam. */
+    public function pinjamSepertiGuru(): bool
+    {
+        return $this->isTeacher() || ($this->hasRole(RoleName::Kaprog) && $this->demo_room_id === null);
+    }
+
+    /** Semua yang boleh meminjam lewat panel peminjam. */
+    public function isBorrower(): bool
+    {
+        return $this->isStudent() || $this->pinjamSepertiGuru();
+    }
+
+    /**
+     * Tertahan saat terlambat, saat kelengkapannya kurang, dan selama sanksi. Hanya siswa.
+     * Satu-satunya tempat aturan ini ditulis. SanctionService dan notifikasi membacanya.
+     */
+    public function terkenaPenahanan(): bool
+    {
+        return $this->isStudent();
+    }
+
+    /** Teks di bawah atau di belakang nama peminjam. */
+    public function keteranganPeminjam(): string
+    {
+        return self::keterangan($this->role?->name, $this->class_name);
+    }
+
+    /** Sama dengan keteranganPeminjam(), untuk kueri yang tidak memuat modelnya. */
+    public static function keterangan(?RoleName $peran, ?string $kelas): string
+    {
+        return $peran === null || $peran === RoleName::Student
+            ? (filled($kelas) ? $kelas : 'Kelas belum diisi')
+            : $peran->getLabel();
     }
 
     /** Petugas yang boleh memproses peminjaman. */
@@ -217,7 +257,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $this->is_active && $this->hasRole(RoleName::Toolman, RoleName::Admin);
     }
 
-    /** Semua peran petugas, termasuk Kaprog yang hanya membaca. */
+    /** Semua peran petugas, termasuk Kaprog yang hanya membaca di panel petugas. */
     public function isStaff(): bool
     {
         return $this->is_active && $this->hasRole(RoleName::Admin, RoleName::Toolman, RoleName::Kaprog);
@@ -240,15 +280,20 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
         return match ($panel->getId()) {
             'admin' => $this->hasRole(RoleName::Admin, RoleName::Toolman, RoleName::Kaprog),
-            'student' => $this->isStudent(),
+            'student' => $this->isBorrower(),
             default => false,
         };
     }
 
-    /** Panel yang boleh dibuka akun ini. Null bila tidak ada, misalnya akun diarsipkan. */
+    /**
+     * Panel utama akun ini. Null bila tidak ada, misalnya akun diarsipkan.
+     * Panel petugas lebih dulu, karena Kaprog bisa membuka keduanya.
+     */
     public function panelSendiri(): ?Panel
     {
-        foreach (Filament::getPanels() as $panel) {
+        foreach (['admin', 'student'] as $id) {
+            $panel = Filament::getPanel($id);
+
             if ($this->canAccessPanel($panel)) {
                 return $panel;
             }

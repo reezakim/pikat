@@ -115,6 +115,7 @@ class DemoAssetSource
                     'is_active' => true,
                 ])->forceFill([
                     'needs_verification' => $this->import->needsVerification($row, ['unidentified' => $item->load('type')->requiresVerification()]),
+                    'khusus_guru' => false,
                     'source_unit' => null,
                 ])->save();
             }

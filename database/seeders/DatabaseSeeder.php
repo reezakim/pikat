@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             ['admin', 'Admin Demo', RoleName::Admin, null],
             ['toolman', 'Toolman Demo', RoleName::Toolman, null],
             ['kaprog', 'Kaprog Demo', RoleName::Kaprog, null],
+            ['guru', 'Guru Demo', RoleName::Teacher, null],
             ['siswa', 'Siswa Demo', RoleName::Student, 'Kelas Demo'],
         ];
 

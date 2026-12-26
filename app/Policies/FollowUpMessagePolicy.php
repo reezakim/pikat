@@ -7,9 +7,9 @@ use App\Models\User;
 
 class FollowUpMessagePolicy
 {
-    /** Hanya siswa penerimanya. */
+    /** Hanya peminjam penerimanya. */
     public function read(User $user, FollowUpMessage $message): bool
     {
-        return $user->is_active && $user->isStudent() && $message->followUp->student_id === $user->id;
+        return $user->is_active && $user->isBorrower() && $message->followUp->student_id === $user->id;
     }
 }

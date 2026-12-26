@@ -6,7 +6,7 @@
                 id="cari-meja"
                 type="search"
                 wire:model.live.debounce.400ms="cari"
-                placeholder="Nama siswa, kelas, nomor inventaris, atau barang"
+                placeholder="Nama peminjam, kelas, nomor inventaris, atau barang"
             />
         </x-filament::input.wrapper>
     </div>

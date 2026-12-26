@@ -217,7 +217,7 @@ it('tetap meminjamkan jenis yang kelengkapannya belum diisi, dan mengecek yang d
     $pinjaman = ($this->setujui)($pc);
     $item = $pinjaman->items()->with('asset')->first();
     ($this->petugas)(AntreanSiapDiambil::class)->mountAction(TestAction::make('serahkan')->table($pinjaman))
-        ->assertMountedActionModalSee(['Kelengkapan belum diatur', $item->asset->inventory_number])
+        ->assertMountedActionModalSee(['Kelengkapan jenis ini belum diisi', $item->asset->inventory_number])
         ->fillForm(['tambahan' => [['unit' => [$item->id], 'nama' => 'Kabel power', 'jumlah' => 1]]])
         ->callMountedAction()->assertHasNoFormErrors()->assertNotified('Barang diserahkan');
     expect($item->components()->sole())->component_name_snapshot->toBe('Kabel power')->required_quantity->toBe(1)

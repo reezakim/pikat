@@ -4,7 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Borrowing;
 
-/** Siswa: pengajuan atau permintaan ditolak, beserta alasannya. */
+/** Peminjam: pengajuan atau permintaan ditolak, beserta alasannya. */
 class PengajuanDitolak extends PemberitahuanPikat
 {
     public function __construct(public Borrowing $pinjaman)

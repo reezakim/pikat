@@ -73,7 +73,7 @@ abstract class Antrean extends TableWidget
             ])
             ->emptyStateIcon($mencari ? Heroicon::OutlinedMagnifyingGlass : Heroicon::OutlinedCheckCircle)
             ->emptyStateHeading($mencari ? 'Tidak ada yang cocok' : $kosong)
-            ->emptyStateDescription($mencari ? 'Coba nama siswa, nomor inventaris, atau nama barang lain.' : $saran);
+            ->emptyStateDescription($mencari ? 'Coba nama peminjam, nomor inventaris, atau nama barang lain.' : $saran);
     }
 
     /**
@@ -89,12 +89,12 @@ abstract class Antrean extends TableWidget
     abstract protected function baris(Model $record): array;
 
     /** @return array{foto: string, judul: string, bawah: string} */
-    protected function siswa(User $siswa): array
+    protected function peminjam(User $peminjam): array
     {
         return [
-            'foto' => filament()->getUserAvatarUrl($siswa),
-            'judul' => $siswa->name,
-            'bawah' => $siswa->class_name ?? 'Kelas belum diisi',
+            'foto' => filament()->getUserAvatarUrl($peminjam),
+            'judul' => $peminjam->name,
+            'bawah' => $peminjam->keteranganPeminjam(),
         ];
     }
 

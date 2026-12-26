@@ -37,6 +37,7 @@ class ViewFollowUp extends Page
         Gate::authorize('view', $this->getRecord());
 
         return [
+            'internal' => Gate::allows('viewInternal', $this->getRecord()),
             'kasus' => FollowUp::query()
                 ->with([
                     'student', 'forwarder', 'resolver', 'messages.sender', 'photos', 'asset.photo', 'asset.catalogItem.coverPhoto',

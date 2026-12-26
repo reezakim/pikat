@@ -32,10 +32,12 @@ class Pemberitahuan
     }
 
     /**
-     * Semua akun aktif dengan peran itu di ruang demo yang sama dengan siswanya, kecuali pelakunya (P35).
+     * Semua akun aktif dengan peran itu di ruang demo yang sama dengan peminjamnya, kecuali pelakunya (P35).
      * Di luar ruang demo, yaitu selalu di server sekolah, ruangnya null: semua petugas biasa.
+     *
+     * @param  ?User  $kecuali  akun lain yang tidak perlu menerima, misal peminjam yang kasusnya sedang diteruskan
      */
-    public function kePeran(RoleName $peran, PemberitahuanPikat $notifikasi, ?User $pelaku = null): void
+    public function kePeran(RoleName $peran, PemberitahuanPikat $notifikasi, ?User $pelaku = null, ?User $kecuali = null): void
     {
         $penerima = User::query()
             // Ruangnya ditentukan di bawah. Masukan survei dari dalam ruang tetap sampai ke Admin.
@@ -44,6 +46,7 @@ class Pemberitahuan
             ->active()
             ->whereRelation('role', 'name', $peran->value)
             ->when($pelaku, fn ($query) => $query->whereKeyNot($pelaku->getKey()))
+            ->when($kecuali, fn ($query) => $query->whereKeyNot($kecuali->getKey()))
             ->orderBy('id')
             ->get();
 

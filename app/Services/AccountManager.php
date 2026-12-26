@@ -42,7 +42,7 @@ class AccountManager
 
     private const AUDITED = ['role_id', 'name', 'username', 'student_number', 'class_name'];
 
-    /** Yang boleh dikirim Toolman untuk akun siswa. Nama pengguna dan peran tidak termasuk. */
+    /** Yang boleh dikirim Toolman untuk akun siswa dan Guru. Nama pengguna dan peran tidak termasuk. */
     private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password'];
 
     public function __construct(private AuditLogger $audit, private ImageProcessor $images, private MeaningfulHistory $history, private AccountEraser $eraser) {}
@@ -54,7 +54,7 @@ class AccountManager
         Gate::forUser($actor)->authorize('createWithRole', [User::class, $role]);
 
         $avatar = Arr::pull($data, 'avatar');
-        $data = $this->normalize($data);
+        $data = $this->withoutStudentData($this->normalize($data), $role);
         $this->requireClass($role === RoleName::Student, $data['class_name'] ?? null);
 
         return $this->guardNis(fn (): User => DB::transaction(function () use ($data, $actor, $avatar): User {
@@ -99,9 +99,9 @@ class AccountManager
         }
 
         $avatar = Arr::pull($data, 'avatar');
-        $data = $this->normalize($data);
-        $willBeStudent = (int) ($data['role_id'] ?? $user->role_id) === Role::idFor(RoleName::Student);
-        $this->requireClass($willBeStudent, array_key_exists('class_name', $data) ? $data['class_name'] : $user->class_name);
+        $role = Role::findOrFail($data['role_id'] ?? $user->role_id)->name;
+        $data = $this->withoutStudentData($this->normalize($data), $role);
+        $this->requireClass($role === RoleName::Student, array_key_exists('class_name', $data) ? $data['class_name'] : $user->class_name);
 
         return $this->guardNis(fn (): User => DB::transaction(function () use ($user, $data, $actor, $avatar): User {
             // Akun bisa dihapus Admin lain selagi formulir dibuka. Tanpa kunci, foto barunya tertinggal tanpa pemilik.
@@ -245,6 +245,17 @@ class AccountManager
         }
 
         return $data;
+    }
+
+    /**
+     * Akun Guru tidak punya NIS dan kelas, juga bila dikirim paksa atau perannya baru dipindah dari siswa.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withoutStudentData(array $data, RoleName $role): array
+    {
+        return $role === RoleName::Teacher ? [...$data, 'student_number' => null, 'class_name' => null] : $data;
     }
 
     private function requireClass(bool $isStudent, ?string $className): void

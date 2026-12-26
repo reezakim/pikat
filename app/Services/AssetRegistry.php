@@ -36,6 +36,7 @@ class AssetRegistry
                 $asset->forceFill(['needs_verification' => true]);
             }
 
+            $this->markTeacherOnly($asset, $data);
             $asset->save();
             $this->audit->record('asset.created', $asset, $actor, null, $asset->getAttributes());
 
@@ -52,6 +53,7 @@ class AssetRegistry
             $this->followUps->lockBorrowings($asset->id);
             $asset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
             $asset->fill($data);
+            $this->markTeacherOnly($asset, $data);
 
             if ($asset->isDirty('catalog_item_id')) {
                 $this->refuseConsumable($asset);
@@ -91,6 +93,95 @@ class AssetRegistry
 
             return $asset->refresh();
         });
+    }
+
+    /**
+     * Unit "Terpasang tetap" menjadi "Tersedia", sekaligus menentukan siapa yang boleh meminjamnya.
+     * Tanda "Perlu verifikasi" tidak dilepas, karena butuh orang yang melihat barangnya.
+     *
+     * @param  list<int>  $ids
+     * @return array{changed: int, skipped: array<string, int>}
+     */
+    public function makeBorrowable(array $ids, bool $teacherOnly, User $actor): array
+    {
+        return $this->changePlacement($ids, OperationalStatus::PermanentPlacement, [
+            'operational_status' => OperationalStatus::Ready,
+            'khusus_guru' => $teacherOnly,
+        ], $actor);
+    }
+
+    /**
+     * Unit "Tersedia" menjadi "Terpasang tetap". Tanda khusus guru dibiarkan, dan ditanyakan lagi saat unitnya dibuka kembali.
+     *
+     * @param  list<int>  $ids
+     * @return array{changed: int, skipped: array<string, int>}
+     */
+    public function makePermanent(array $ids, User $actor): array
+    {
+        return $this->changePlacement($ids, OperationalStatus::Ready, ['operational_status' => OperationalStatus::PermanentPlacement], $actor);
+    }
+
+    /**
+     * Unit yang tidak memenuhi syarat dilewati dan dihitung per sebab, bukan menggagalkan semuanya.
+     *
+     * @param  list<int>  $ids
+     * @param  array<string, mixed>  $changes
+     * @return array{changed: int, skipped: array<string, int>}
+     */
+    private function changePlacement(array $ids, OperationalStatus $from, array $changes, User $actor): array
+    {
+        Gate::forUser($actor)->authorize('changePlacement', Asset::class);
+        $ids = array_values(array_unique($ids));
+
+        return DB::transaction(function () use ($ids, $from, $changes, $actor): array {
+            $assets = Asset::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->with('activeAllocations')->get();
+            $missing = count($ids) - $assets->count();
+            $skipped = $missing > 0 ? ['Sudah dihapus' => $missing] : [];
+            $changed = 0;
+
+            foreach ($assets as $asset) {
+                $reason = $this->placementBlock($asset, $from);
+
+                if ($reason !== null) {
+                    $skipped[$reason] = ($skipped[$reason] ?? 0) + 1;
+
+                    continue;
+                }
+
+                $asset->forceFill($changes);
+                $this->validateStatus($asset);
+                $after = $asset->getDirty();
+                $before = array_intersect_key($asset->getRawOriginal(), $after);
+                $asset->save();
+                $this->audit->record('asset.updated', $asset, $actor, $before, $after);
+                $changed++;
+            }
+
+            return ['changed' => $changed, 'skipped' => $skipped];
+        });
+    }
+
+    private function placementBlock(Asset $asset, OperationalStatus $from): ?string
+    {
+        return match (true) {
+            ! $asset->is_active => 'Diarsipkan',
+            $asset->activeAllocations->isNotEmpty() => 'Terikat peminjaman',
+            $asset->operational_status !== $from => "Status {$asset->operational_status->getLabel()}",
+            ! $asset->condition_status->isBorrowable() => "Kondisi {$asset->condition_status->getLabel()}",
+            default => null,
+        };
+    }
+
+    /**
+     * Tandanya tidak fillable, jadi hanya berubah lewat layanan ini.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function markTeacherOnly(Asset $asset, array $data): void
+    {
+        if (array_key_exists('khusus_guru', $data)) {
+            $asset->forceFill(['khusus_guru' => (bool) $data['khusus_guru']]);
+        }
     }
 
     /** Kondisi sudah dipastikan secara fisik. Catatan lama tidak pernah dihapus, catatan baru ditambahkan di bawahnya. */

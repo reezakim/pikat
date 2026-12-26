@@ -82,7 +82,7 @@ beforeEach(function () {
 
 it('menjawab apa yang harus dilakukan siswa di tiap langkah', function () {
     $pinjaman = ($this->ajukan)([$this->switch->id => 3]);
-    expect(($this->status)($pinjaman))->judul->toBe('Tunggu persetujuan Toolman')->keterangan->toBe('Kamu belum perlu ke bengkel.')->nada->toBe('tunggu');
+    expect(($this->status)($pinjaman))->judul->toBe('Tunggu persetujuan Toolman')->keterangan->toBe('Belum perlu ke bengkel.')->nada->toBe('tunggu');
 
     ($this->setujui)($pinjaman);
     expect(($this->status)($pinjaman))->judul->toBe('Ambil barangnya di Toolman')->nada->toBe('jalan');
@@ -149,9 +149,9 @@ it('menunjukkan ditolak dengan alasannya, dibatalkan, dan tiga langkah Minta', f
 
     $minta = (new Borrowing)->forceFill(['type' => 'request'])->setRelation('items', collect());
     $judul = fn (BorrowingStatus $status): array => [($s = StatusSiswa::untuk($minta->forceFill(['status' => $status])))->judul, $s->keterangan];
-    expect($judul(BorrowingStatus::PendingApproval))->toBe(['Tunggu persetujuan Toolman', 'Kamu belum perlu ke bengkel.'])
+    expect($judul(BorrowingStatus::PendingApproval))->toBe(['Tunggu persetujuan Toolman', 'Belum perlu ke bengkel.'])
         ->and($judul(BorrowingStatus::Approved))->toBe(['Ambil barangnya di Toolman', 'Barang ini tidak perlu dikembalikan.'])
-        ->and($judul(BorrowingStatus::Completed))->toBe(['Selesai', 'Barangnya sudah kamu terima.']);
+        ->and($judul(BorrowingStatus::Completed))->toBe(['Selesai', 'Barangnya sudah diterima.']);
 });
 
 /* Bawa ini ke Toolman */

@@ -23,6 +23,7 @@ use App\Notifications\SanksiDijatuhkan;
 use App\Notifications\TambahWaktuDiminta;
 use App\Notifications\TambahWaktuDisetujui;
 use App\Notifications\TambahWaktuDitolak;
+use App\Notifications\WaktuKembaliLewat;
 use App\Services\BorrowingWorkflow;
 use Filament\Facades\Filament;
 use Filament\Livewire\DatabaseNotifications as LoncengPanel;
@@ -58,10 +59,11 @@ it('memberi setiap kelas notifikasi jenis suara yang benar', function (string $k
     'kelengkapan selesai' => [KelengkapanSelesai::class, 'lembut'],
     'pesan baru' => [PesanBaru::class, 'lembut'],
     'masukan baru' => [MasukanBaru::class, 'lembut'],
+    'waktu kembali lewat' => [WaktuKembaliLewat::class, 'lembut'],
 ]);
 
 it('mencakup semua kelas notifikasi di daftar suara', function () {
-    expect(glob(app_path('Notifications/*.php')))->toHaveCount(16);
+    expect(glob(app_path('Notifications/*.php')))->toHaveCount(17);
 });
 
 it('menyimpan kunci suara di data notifikasi database', function () {

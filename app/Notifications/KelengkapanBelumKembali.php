@@ -7,7 +7,7 @@ use App\Models\BorrowingComponent;
 use App\Support\KelengkapanKurang;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Siswa: unitnya sudah diterima, tetapi ada kelengkapan yang belum kembali atau rusak. */
+/** Peminjam: unitnya sudah diterima, tetapi ada kelengkapan yang belum kembali atau rusak. */
 class KelengkapanBelumKembali extends PemberitahuanPikat
 {
     /** @param  Collection<int, BorrowingComponent>  $kelengkapan */
@@ -24,7 +24,7 @@ class KelengkapanBelumKembali extends PemberitahuanPikat
     public function isi(): string
     {
         return self::potong((new KelengkapanKurang($this->kelengkapan))->perintah(), 300)
-            .(config('pikat.tahan_kelengkapan') ? ' '.__('peminjaman.sampai_beres') : '');
+            .(config('pikat.tahan_kelengkapan') && $this->pinjaman->user->terkenaPenahanan() ? ' '.__('peminjaman.sampai_beres') : '');
     }
 
     public function tautan(): string

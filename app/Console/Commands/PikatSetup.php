@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Menyiapkan instalasi kosong: empat peran dan satu admin. Aman diulang dan aman di production.
+ * Menyiapkan instalasi kosong: lima peran dan satu admin. Aman diulang dan aman di production.
  *
  * Sengaja tanpa argumen, opsi, atau env untuk kata sandi, supaya tidak tertinggal di riwayat shell atau log.
  */

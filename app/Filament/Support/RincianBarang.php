@@ -62,7 +62,7 @@ class RincianBarang
             'diterima' => self::waktu($item->returnInspection?->received_at),
             'diperiksa' => self::waktu($item->returnInspection?->completed_at),
             'catatan' => $item->returnInspection?->notes,
-            'riwayat' => $item->followUp?->historyLine(),
+            'riwayat' => $item->followUp?->historyLine(auth()->user()),
         ])->values()->concat($tanpa->groupBy(fn (BorrowingItem $item): string => $item->item_status->value)->map(fn (Collection $sama): array => [
             'unit' => "{$sama->count()} unit ".($sama->first()->item_status === BorrowingItemStatus::Rejected ? 'tidak diberikan' : 'belum dipilih'),
             'tanpa' => true,

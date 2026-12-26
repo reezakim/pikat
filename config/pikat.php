@@ -71,6 +71,7 @@ return [
         'admin' => env('PIKAT_PASSWORD_ADMIN'),
         'toolman' => env('PIKAT_PASSWORD_TOOLMAN'),
         'kaprog' => env('PIKAT_PASSWORD_KAPROG'),
+        'guru' => env('PIKAT_PASSWORD_GURU'),
         'siswa' => env('PIKAT_PASSWORD_SISWA'),
     ],
 ];

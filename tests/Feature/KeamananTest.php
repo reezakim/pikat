@@ -90,11 +90,11 @@ it('membatasi unggahan sementara 10 kali per menit per akun', function () {
 
 /* Temuan 4: akun seeder */
 
-it('mewajibkan keempat akun seeder mengganti kata sandi saat pertama masuk', function () {
+it('mewajibkan kelima akun seeder mengganti kata sandi saat pertama masuk', function () {
     $this->seed();
 
-    $akun = User::whereIn('username', ['admin', 'toolman', 'kaprog', 'siswa'])->get();
-    expect($akun)->toHaveCount(4)
+    $akun = User::whereIn('username', ['admin', 'toolman', 'kaprog', 'guru', 'siswa'])->get();
+    expect($akun)->toHaveCount(5)
         ->and($akun->pluck('must_change_password')->all())->each->toBeTrue();
 });
 

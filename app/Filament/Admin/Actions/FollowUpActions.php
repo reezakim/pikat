@@ -29,7 +29,7 @@ class FollowUpActions
             ->modalDescription(fn (FollowUp $record): string => "Catatan kerusakan: {$record->damage_notes}")
             ->schema([
                 Textarea::make('note')->label('Catatan tambahan (opsional)')->maxLength(1000)->rows(3)
-                    ->helperText('Dibaca Kaprog dan Admin. Siswa tidak melihatnya.'),
+                    ->helperText('Dibaca Kaprog dan Admin. Peminjam tidak melihatnya.'),
             ])
             ->modalSubmitActionLabel('Teruskan')
             ->action(fn (Action $action, FollowUp $record, array $data, FollowUps $followUps) => Jalankan::aksi(
@@ -52,7 +52,7 @@ class FollowUpActions
             ->schema([
                 Textarea::make('body')->label('Pesan')->markAsRequired()->rule('required')->maxLength(2000)->rows(5)
                     ->validationMessages(['required' => 'Isi pesan wajib diisi.'])
-                    ->helperText('Siswa membaca pesan ini di menu Pesan dan tidak bisa membalas.'),
+                    ->helperText('Peminjam membaca pesan ini di menu Pesan dan tidak bisa membalas.'),
             ])
             ->modalSubmitActionLabel('Kirim')
             ->action(fn (Action $action, FollowUp $record, array $data, FollowUps $followUps) => Jalankan::aksi(

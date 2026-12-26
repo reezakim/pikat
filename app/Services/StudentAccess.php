@@ -215,7 +215,10 @@ class StudentAccess
     /** @return Collection<int, CatalogItem> */
     private function items(): Collection
     {
-        return CatalogItem::query()->with(['type', 'manufacturer'])->withStock()->withAvailableCount()->withCount([
+        return CatalogItem::query()->with(['type', 'manufacturer'])->withStock()->withCount([
+            // Laporan untuk siswa, jadi unit khusus guru tidak dihitung tersedia.
+            'assets as available_count' => fn (Builder $assets) => $assets->allocatable()->where('khusus_guru', false),
+            'assets as teacher_count' => fn (Builder $assets) => $assets->allocatable()->where('khusus_guru', true),
             'assets as active_count' => fn (Builder $assets) => $assets->where('assets.is_active', true),
             'assets as ready_count' => fn (Builder $assets) => $assets->where('assets.is_active', true)->where('operational_status', OperationalStatus::Ready),
             'assets as ready_verify_count' => fn (Builder $assets) => $assets->where('assets.is_active', true)
@@ -287,6 +290,7 @@ class StudentAccess
         $available = $loan ? (int) $item->available_count : $item->availableStock();
         $causes = $loan
             ? array_filter([
+                'khusus Guru dan Kaprog' => $item->teacher_count,
                 'perlu verifikasi' => $item->verify_count,
                 'terpasang tetap' => $item->fixed_count,
                 'rusak' => $item->damaged_count,

@@ -13,7 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
-/** Cabut sanksi, dipakai bersama oleh Meja Toolman dan Profil siswa. Record-nya siswa. */
+/** Cabut sanksi, dipakai bersama oleh Meja Toolman dan Profil peminjam. Record-nya siswa. */
 class SanctionActions
 {
     public static function cabut(): Action

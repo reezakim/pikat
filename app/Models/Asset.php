@@ -21,13 +21,15 @@ class Asset extends Model
 
     public const MARK_FIXED = 'Penempatan tetap';
 
+    public const MARK_TEACHER = 'Khusus Guru dan Kaprog';
+
     protected $fillable = [
         'catalog_item_id', 'location_id', 'inventory_number', 'serial_number', 'condition_status',
         'operational_status', 'notes', 'acquired_at', 'acquired_period', 'source_reference', 'is_active',
     ];
 
-    // needs_verification dan source_unit sengaja tidak fillable: hanya layanan yang mengisinya.
-    protected $attributes = ['is_active' => true, 'needs_verification' => false];
+    // needs_verification, khusus_guru, dan source_unit sengaja tidak fillable: hanya layanan yang mengisinya.
+    protected $attributes = ['is_active' => true, 'needs_verification' => false, 'khusus_guru' => false];
 
     protected function casts(): array
     {
@@ -37,6 +39,7 @@ class Asset extends Model
             'acquired_at' => 'date',
             'is_active' => 'boolean',
             'needs_verification' => 'boolean',
+            'khusus_guru' => 'boolean',
         ];
     }
 
@@ -90,11 +93,22 @@ class Asset extends Model
             ->whereDoesntHave('activeAllocations');
     }
 
-    /** Unit yang ikut dihitung di katalog siswa. Yang perlu verifikasi dan yang terpasang tetap tidak. */
+    /**
+     * Unit yang boleh dilihat dan dipinjam orang ini menurut tanda khusus_guru. Peminjamnya wajib disebut, supaya tempat
+     * yang lupa diperbarui langsung galat, bukan membocorkan barang guru ke siswa.
+     */
     #[Scope]
-    protected function shownToStudents(Builder $query): void
+    protected function openTo(Builder $query, User $peminjam): void
     {
-        $query->where('assets.is_active', true)
+        $query->unless($peminjam->pinjamSepertiGuru(), fn (Builder $query) => $query->where('khusus_guru', false));
+    }
+
+    /** Unit yang ikut dihitung di katalog peminjam ini. Yang perlu verifikasi dan yang terpasang tetap tidak. */
+    #[Scope]
+    protected function shownTo(Builder $query, User $peminjam): void
+    {
+        $query->openTo($peminjam)
+            ->where('assets.is_active', true)
             ->where('needs_verification', false)
             ->where('operational_status', '!=', OperationalStatus::PermanentPlacement);
     }
@@ -105,9 +119,10 @@ class Asset extends Model
     {
         $query->where('assets.is_active', true)
             ->where('needs_verification', true)
+            ->where('khusus_guru', false)
             ->where('operational_status', OperationalStatus::Ready)
             ->whereIn('condition_status', [ConditionStatus::Good, ConditionStatus::Fair])
-            ->whereHas('catalogItem', fn (Builder $item) => $item->openForLoan());
+            ->whereHas('catalogItem', fn (Builder $item) => $item->loanKind()->where('is_borrowable', true));
     }
 
     public function hasActiveAllocation(): bool
@@ -123,7 +138,14 @@ class Asset extends Model
         return [
             ...($this->needs_verification ? [self::MARK_VERIFY] : []),
             ...($this->operational_status === OperationalStatus::PermanentPlacement ? [self::MARK_FIXED] : []),
+            ...($this->khusus_guru ? [self::MARK_TEACHER] : []),
         ];
+    }
+
+    /** Aturan openTo() untuk satu unit yang sudah dimuat. */
+    public function isOpenTo(User $peminjam): bool
+    {
+        return ! $this->khusus_guru || $peminjam->pinjamSepertiGuru();
     }
 
     /** Alasan unit tidak bisa dialokasikan, atau null bila layak. */

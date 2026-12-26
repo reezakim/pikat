@@ -8,7 +8,7 @@
     @if (filament()->getCurrentPanel()->getId() === 'student')
         <a href="{{ url('/admin/login') }}">Petugas sekolah? Masuk di sini</a>
     @else
-        <a href="{{ url('/siswa/login') }}">Siswa? Masuk di sini</a>
+        <a href="{{ url('/siswa/login') }}">Siswa atau guru? Masuk di sini</a>
     @endif
     <p>Belum punya akun? Minta ke Toolman atau Admin.</p>
 </div>

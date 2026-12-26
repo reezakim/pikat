@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\OperationalStatus;
 use App\Enums\TrackingMode;
 use App\Exceptions\WorkflowException;
 use App\Support\CsvBerkas;
@@ -112,7 +113,7 @@ class CatalogItem extends Model
         }
     }
 
-    /** Kunci kartu di katalog siswa: kelompoknya, atau jenis itu sendiri bila tanpa kelompok. */
+    /** Kunci kartu di katalog peminjam: kelompoknya, atau jenis itu sendiri bila tanpa kelompok. */
     public static function groupKey(?string $group, int $id): string
     {
         return blank($group) ? "jenis:{$id}" : 'kelompok:'.Kunci::dari($group);
@@ -197,7 +198,7 @@ class CatalogItem extends Model
             && $time->avoidMutation()->setTimezone(config('pikat.display_timezone'))->format('H:i:s') > substr($this->borrow_cutoff_time.':00', 0, 8);
     }
 
-    /** Peringatan untuk siswa yang mengajukan lewat batas jam. */
+    /** Peringatan untuk peminjam yang mengajukan lewat batas jam. */
     public function cutoffWarning(): string
     {
         return "{$this->name} biasanya tidak dipinjamkan setelah {$this->cutoffLabel()} WIB supaya tidak terlambat dikembalikan.";
@@ -214,14 +215,23 @@ class CatalogItem extends Model
         return $this->belongsTo(Photo::class, 'photo_id');
     }
 
-    /** Jenis pinjaman yang dibuka untuk siswa, termasuk yang semua unitnya belum diverifikasi. */
+    /** Jenis pinjaman yang aktif, dibuka untuk siswa atau tidak. */
     #[Scope]
-    protected function openForLoan(Builder $query): void
+    protected function loanKind(Builder $query): void
     {
         $query->where('is_active', true)
-            ->where('is_borrowable', true)
             ->where('is_consumable', false)
             ->where('tracking_mode', TrackingMode::Individual);
+    }
+
+    /**
+     * Jenis yang boleh diajukan orang ini, termasuk yang semua unitnya belum diverifikasi. Siswa hanya jenis yang dibuka
+     * (is_borrowable). Guru dan Kaprog semua jenis.
+     */
+    #[Scope]
+    protected function openForLoan(Builder $query, User $peminjam): void
+    {
+        $query->loanKind()->unless($peminjam->pinjamSepertiGuru(), fn (Builder $query) => $query->where('is_borrowable', true));
     }
 
     /** Jenis pinjaman yang kelengkapannya belum diisi dan belum dinyatakan tanpa kelengkapan. */
@@ -231,18 +241,27 @@ class CatalogItem extends Model
         $query->whereNull('kelengkapan')->where('is_consumable', false);
     }
 
-    /** Barang di tab Pinjam. */
+    /** Barang di tab Pinjam untuk orang ini. */
     #[Scope]
-    protected function listed(Builder $query): void
+    protected function listed(Builder $query, User $peminjam): void
     {
-        $query->openForLoan()
-            // Jenis yang semua unitnya tersembunyi ikut tersembunyi. Jenis yang belum punya unit tetap tampil.
-            ->where(fn (Builder $query) => $query
-                ->whereDoesntHave('assets', fn (Builder $assets) => $assets->where('assets.is_active', true))
-                ->orWhereHas('assets', fn (Builder $assets) => $assets->shownToStudents()));
+        $query->openForLoan($peminjam);
+
+        // Semua jenis terbuka untuk Guru dan Kaprog, jadi yang tanpa unit atau yang semua unitnya tidak dapat dipakai
+        // disembunyikan supaya katalognya tidak penuh kartu kosong.
+        if ($peminjam->pinjamSepertiGuru()) {
+            $query->whereHas('assets', fn (Builder $assets) => $assets->shownTo($peminjam)->where('operational_status', '!=', OperationalStatus::Unusable));
+
+            return;
+        }
+
+        // Jenis yang semua unitnya tersembunyi ikut tersembunyi. Jenis yang belum punya unit tetap tampil.
+        $query->where(fn (Builder $query) => $query
+            ->whereDoesntHave('assets', fn (Builder $assets) => $assets->where('assets.is_active', true))
+            ->orWhereHas('assets', fn (Builder $assets) => $assets->shownTo($peminjam)));
     }
 
-    /** Barang di tab Minta. */
+    /** Barang di tab Minta, sama untuk semua peminjam. */
     #[Scope]
     protected function requestable(Builder $query): void
     {
@@ -295,17 +314,20 @@ class CatalogItem extends Model
             ->where('item_status', BorrowingItemStatus::Approved)], 'quantity_approved');
     }
 
-    /** Angka di kartu katalog: tersedia, jumlah unit aktif, dan yang sedang dipinjam. */
+    /** Angka di kartu katalog orang ini: tersedia, jumlah unit aktif, dan yang sedang dipinjam. Unit khusus guru tidak ikut di kartu siswa. */
     #[Scope]
-    protected function withCardCounts(Builder $query): void
+    protected function withCardCounts(Builder $query, User $peminjam): void
     {
-        $query->withAvailableCount()->withCount([
-            'assets as total_count' => fn (Builder $assets) => $assets->shownToStudents(),
-            'borrowingItems as issued_count' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)->where('item_status', BorrowingItemStatus::Issued),
+        $query->withCount([
+            'assets as available_count' => fn (Builder $assets) => $assets->allocatable()->openTo($peminjam),
+            'assets as total_count' => fn (Builder $assets) => $assets->shownTo($peminjam),
+            'borrowingItems as issued_count' => fn (Builder $items) => $items->withoutGlobalScope(RuangScope::class)
+                ->where('item_status', BorrowingItemStatus::Issued)
+                ->whereHas('asset', fn (Builder $asset) => $asset->openTo($peminjam)),
         ]);
     }
 
-    /** Menambah kolom available_count sesuai definisi BR-020 dan BR-021. */
+    /** Hitungan petugas: menambah kolom available_count sesuai definisi BR-020 dan BR-021, termasuk unit khusus guru. */
     #[Scope]
     protected function withAvailableCount(Builder $query): void
     {

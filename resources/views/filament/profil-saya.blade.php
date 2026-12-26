@@ -23,7 +23,9 @@
         </div>
         <p class="pikat-bantu">
             @if ($akun->isStudent())
-                Kelas dan nama pengguna hanya bisa diubah petugas. Foto profil hanya bisa dilihat kamu, Toolman, Admin, dan Kaprog.
+                Kelas dan nama pengguna hanya bisa diubah petugas. Foto profil hanya bisa dilihat pemilik akun, Toolman, Admin, dan Kaprog.
+            @elseif ($akun->isTeacher())
+                Nama pengguna hanya bisa diubah petugas. Foto profil hanya bisa dilihat pemilik akun, Toolman, Admin, dan Kaprog.
             @else
                 Nama pengguna dan peran hanya bisa diubah Admin.
             @endif

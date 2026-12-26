@@ -2,12 +2,14 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admin\Pages\Ringkasan;
 use App\Filament\Student\Pages\ProfilSaya;
 use App\Filament\Support\Pengenalan;
 use App\Filament\Survei\IsiSurveiSiswa;
 use App\Support\Survei\GerbangSurvei;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
@@ -21,6 +23,14 @@ class StudentPanelProvider extends PikatPanelProvider
             ->default()
             ->id('student')
             ->path('siswa')
+            // Hanya Kaprog yang punya kedua panel (P47).
+            ->navigationItems([
+                NavigationItem::make('Kembali ke Ringkasan')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->sort(90)
+                    ->url(fn (): string => Ringkasan::getUrl(panel: 'admin'))
+                    ->visible(fn (): bool => (bool) Filament::auth()->user()?->canAccessPanel(Filament::getPanel('admin'))),
+            ])
             ->discoverPages(in: app_path('Filament/Student/Pages'), for: 'App\\Filament\\Student\\Pages')
             // Survei evaluasi (P33): saat mati, halamannya tidak didaftarkan sama sekali (tanpa rute dan menu).
             ->pages(GerbangSurvei::aktif() ? [IsiSurveiSiswa::class] : []);

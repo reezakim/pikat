@@ -88,7 +88,7 @@ describe('di ruang demo', function () {
 
             return (object) ['id' => $ruang->id, ...collect(RuangDemo::PERAN)->map(fn ($_, string $peran) => app(RuangDemo::class)->akun($ruang, $peran))->all()];
         };
-        $this->unit = fn (): Asset => Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->orderBy('id')->firstOrFail();
+        $this->unit = fn (): Asset => Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed(new User)->select('id'))->orderBy('id')->firstOrFail();
         $this->ajukan = function (object $ruang, ?Asset $unit = null): Borrowing {
             $this->actingAs($ruang->siswa);
 
@@ -147,7 +147,7 @@ describe('di ruang demo', function () {
     it('menyasar pinjaman tur ruang sendiri, walau ruang ini dan ruang lain punya pengajuan lebih baru', function () {
         $a = ($this->ruang)();
         $b = ($this->ruang)('10.0.0.2');
-        $units = Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->orderBy('id')->get()->unique('catalog_item_id')->values();
+        $units = Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed(new User)->select('id'))->orderBy('id')->get()->unique('catalog_item_id')->values();
 
         ($this->kirim)($a->siswa, 'mulai');
         $milikTur = ($this->ajukan)($a, $units[0]);
@@ -309,7 +309,7 @@ describe('di ruang demo', function () {
             ->and($isi)->toContain('data-tur-petunjuk="jendela-ajukan"')->toContain('Lewati bab ini')->toContain('Keluar dari tur');
 
         $milikTur = ($this->ajukan)($a);
-        $lain = ($this->ajukan)($a, Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed()->select('id'))->where('catalog_item_id', '!=', $milikTur->items()->sole()->catalog_item_id)->firstOrFail());
+        $lain = ($this->ajukan)($a, Asset::query()->allocatable()->whereIn('catalog_item_id', CatalogItem::query()->listed(new User)->select('id'))->where('catalog_item_id', '!=', $milikTur->items()->sole()->catalog_item_id)->firstOrFail());
         ($this->sebagai)($a->toolman);
         Filament::setCurrentPanel('admin');
         $jendela = fn (Borrowing $satu): array => Livewire::test(AntreanPersetujuan::class)->mountTableAction('tinjau', $satu)->instance()->getMountedAction()->getExtraModalWindowAttributes();
@@ -321,7 +321,7 @@ describe('di ruang demo', function () {
         ($this->kirim)($a->siswa, 'mulai');
         ($this->sebagai)($a->siswa);
         $alur = app(BorrowingWorkflow::class);
-        $kartu = app(LoanGroups::class)->cards()->first(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 1 && $kartu->batas > 1);
+        $kartu = app(LoanGroups::class)->cards(auth()->user())->first(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 1 && $kartu->batas > 1);
         $pinjaman = $alur->request($a->siswa, 'Praktik', now()->addDay(), [$kartu->id() => 2]);
         $unit = Asset::query()->allocatable()->whereIn('catalog_item_id', $kartu->jenis->modelKeys())->take(2)->pluck('id');
         ($this->sebagai)($a->toolman);
@@ -339,7 +339,7 @@ describe('di ruang demo', function () {
         $a = ($this->ruang)();
         ($this->sebagai)($a->siswa);
         $teks = fn (): string => collect(TurDemo::data('siswa', ($this->status)($a), null)['langkah'])->firstWhere('id', 'cari-pinjam')['teks'];
-        $contoh = app(LoanGroups::class)->cards()->filter(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 0)
+        $contoh = app(LoanGroups::class)->cards(auth()->user())->filter(fn (KartuPinjam $kartu): bool => $kartu->tersedia() > 0)
             ->first(fn (KartuPinjam $kartu): bool => str_contains($teks(), 'misalnya '.e($kartu->nama).'.'));
 
         expect($contoh)->not->toBeNull()->and($teks())->not->toContain('{barang}');

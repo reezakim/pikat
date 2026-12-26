@@ -7,12 +7,15 @@ use App\Models\User;
 use App\Services\MeaningfulHistory;
 
 /**
- * Admin mengelola semua akun. Toolman mengelola akun siswa saja. Kaprog hanya membaca akun siswa.
+ * Admin mengelola semua akun. Toolman mengelola akun siswa dan Guru. Kaprog hanya membaca keduanya.
  * Hapus, arsip, dan pulih hanya Admin, ditentukan managesLifecycle(). Akun dengan riwayat bermakna hanya bisa diarsipkan.
  * Pemilik akun mengubah profilnya lewat updateProfile, bukan update.
  */
 class UserPolicy
 {
+    /** Akun yang dilihat Toolman dan Kaprog, dan yang dikelola Toolman. Dipakai juga oleh UserResource::getEloquentQuery(). */
+    public const DILIHAT_PETUGAS = [RoleName::Student, RoleName::Teacher];
+
     public function viewAny(User $user): bool
     {
         return $user->isStaff();
@@ -20,7 +23,7 @@ class UserPolicy
 
     public function view(User $user, User $account): bool
     {
-        return $this->isAdmin($user) || $user->is($account) || ($user->isStaff() && $account->isStudent());
+        return $this->isAdmin($user) || $user->is($account) || ($user->isStaff() && $account->hasRole(...self::DILIHAT_PETUGAS));
     }
 
     public function create(User $user): bool
@@ -30,12 +33,17 @@ class UserPolicy
 
     public function createWithRole(User $user, RoleName $role): bool
     {
-        return $this->isAdmin($user) || ($user->isOperator() && $role === RoleName::Student);
+        // Ruang demo publik hanya berisi Siswa, Toolman, dan Kaprog.
+        if ($role === RoleName::Teacher && $user->demo_room_id !== null) {
+            return false;
+        }
+
+        return $this->isAdmin($user) || ($user->isOperator() && in_array($role, self::DILIHAT_PETUGAS, true));
     }
 
     public function update(User $user, User $account): bool
     {
-        return $this->isAdmin($user) || ($user->isOperator() && $account->isStudent());
+        return $this->isAdmin($user) || ($user->isOperator() && $account->hasRole(...self::DILIHAT_PETUGAS));
     }
 
     public function updateProfile(User $user, User $account): bool

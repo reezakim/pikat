@@ -15,7 +15,7 @@
         <img class="pikat-foto" src="{{ filament()->getUserAvatarUrl($borrowing->user) }}" alt="Foto {{ $borrowing->user->name }}">
         <div>
             <strong>{{ $borrowing->user->name }}</strong>
-            <span class="pikat-baris pikat-bantu">{{ $borrowing->user->class_name ?? 'Kelas belum diisi' }} <span class="pikat-nomor">{{ $borrowing->transaction_number }}</span></span>
+            <span class="pikat-baris pikat-bantu">{{ $borrowing->user->keteranganPeminjam() }} <span class="pikat-nomor">{{ $borrowing->transaction_number }}</span></span>
         </div>
     </div>
 

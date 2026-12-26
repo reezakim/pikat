@@ -37,7 +37,7 @@ abstract class AntreanPeminjaman extends Antrean
         $batas = $record->status === BorrowingStatus::PendingApproval ? $record->cutoffLabel() : null;
 
         return [
-            ...$this->siswa($record->user),
+            ...$this->peminjam($record->user),
             'nomor' => $record->transaction_number,
             'barang' => $this->barang($record),
             'lencana' => $batas === null ? [] : [['teks' => $batas, 'warna' => 'warning', 'ikon' => Heroicon::Clock]],

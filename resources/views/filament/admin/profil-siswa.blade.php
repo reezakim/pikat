@@ -8,8 +8,10 @@
             <img class="pikat-foto is-besar" src="{{ filament()->getUserAvatarUrl($siswa) }}" alt="Foto {{ $siswa->name }}">
             <dl class="pikat-ringkasan">
                 <div><dt>Nama</dt><dd>{{ $siswa->name }}</dd></div>
-                <div><dt>Kelas</dt><dd>{{ $siswa->class_name ?? 'Belum diisi' }}</dd></div>
-                <div><dt>NIS</dt><dd>{{ $siswa->student_number ?? 'Belum diisi' }}</dd></div>
+                @unless ($siswa->isTeacher())
+                    <div><dt>Kelas</dt><dd>{{ $siswa->class_name ?? 'Belum diisi' }}</dd></div>
+                    <div><dt>NIS</dt><dd>{{ $siswa->student_number ?? 'Belum diisi' }}</dd></div>
+                @endunless
                 <div><dt>Status akun</dt><dd>{{ $siswa->is_active ? 'Aktif' : 'Diarsipkan '.Waktu::tampil($siswa->archived_at) }}</dd></div>
                 @if ($siswa->archive_reason)
                     <div><dt>Alasan arsip</dt><dd>{{ $siswa->archive_reason }}</dd></div>
@@ -25,7 +27,7 @@
 
     <x-filament::section heading="Riwayat pinjam dan minta">
         @if ($riwayat->isEmpty())
-            <p class="pikat-bantu">Siswa ini belum pernah mengajukan pinjaman atau permintaan.</p>
+            <p class="pikat-bantu">Belum pernah mengajukan pinjaman atau permintaan.</p>
         @else
             <div class="pikat-gulir">
                 <table class="pikat-tabel">
@@ -70,7 +72,7 @@
                 @endif
             </div>
         @empty
-            <p class="pikat-bantu">Siswa ini tidak pernah kena sanksi.</p>
+            <p class="pikat-bantu">Tidak pernah kena sanksi.</p>
         @endforelse
     </x-filament::section>
 
@@ -79,7 +81,7 @@
             <p class="pikat-catatan" wire:key="rusak-{{ $item->id }}">
                 <strong>{{ $item->unitLabel() }}</strong><br>
                 Diperiksa {{ Waktu::tampil($item->returnInspection->completed_at) }}: {{ $item->returnInspection->notes ?? '-' }}
-                @if ($item->followUp)<br>{{ $item->followUp->historyLine() }}@endif
+                @if ($item->followUp)<br>{{ $item->followUp->historyLine(auth()->user()) }}@endif
             </p>
         @empty
             <p class="pikat-bantu">Tidak ada barang yang kembali dalam keadaan rusak.</p>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Istilah waktu pengembalian di antarmuka siswa dan petugas.
+ * Istilah waktu pengembalian di antarmuka peminjam dan petugas.
  * "Tenggat" tidak dipakai lagi di layar: selalu "Waktu kembali", dan lewat waktunya disebut "Terlambat".
  * Nama kolom, variabel, dan kelas di kode tetap memakai istilah lama.
  */
@@ -24,10 +24,10 @@ return [
 
     // Bantuan dan keadaan kosong
     'saran_dipinjam' => 'Barang yang sudah diserahkan muncul di sini, waktu kembali terdekat di atas.',
-    'saran_tambah_waktu' => 'Permintaan tambah waktu dari siswa muncul di sini.',
-    'bantuan_disetujui' => 'Awalnya sama dengan waktu kembali yang diminta siswa.',
+    'saran_tambah_waktu' => 'Permintaan tambah waktu muncul di sini.',
+    'bantuan_disetujui' => 'Awalnya sama dengan waktu kembali yang diminta peminjam.',
     'bantuan_tambah_waktu_siswa' => 'Toolman yang memutuskan. Selama belum disetujui, waktu kembali lama tetap berlaku.',
-    'bantuan_tolak_tambah_waktu' => 'Siswa akan membaca alasan ini. Waktu kembalinya tetap.',
+    'bantuan_tolak_tambah_waktu' => 'Peminjam akan membaca alasan ini. Waktu kembalinya tetap.',
 
     // Notifikasi dan deskripsi modal
     'tambah_waktu_disetujui' => 'Waktu kembali transaksi sudah berubah.',

@@ -57,7 +57,7 @@ class FollowUpResource extends Resource
             ->extraAttributes(['data-pikat-segar' => ''])
             ->stackedOnMobile()
             ->columns([
-                TextColumn::make('student.name')->label('Siswa')->searchable()->description(fn (FollowUp $record) => $record->student->class_name),
+                TextColumn::make('student.name')->label('Peminjam')->searchable()->description(fn (FollowUp $record): string => $record->student->keteranganPeminjam()),
                 TextColumn::make('barang')->label('Barang')->wrap()
                     ->state(fn (FollowUp $record): string => Ringkas::nama($record->borrowingItem->catalogItem))
                     ->description(fn (FollowUp $record) => $record->asset->inventory_number),

@@ -78,21 +78,21 @@ class FollowUp extends Model
         return in_array($this->status, FollowUpStatus::withKaprog(), true);
     }
 
-    /** Riwayat untuk petugas. Tetap tampil setelah aset diperbaiki. */
-    public function historyLine(): string
+    /** Riwayat untuk petugas. Tetap tampil setelah aset diperbaiki. Kaprog tidak melihat dugaan penyebab pada kasusnya sendiri. */
+    public function historyLine(?User $pembaca): string
     {
-        $cause = $this->suspected_cause === null ? '' : "Dugaan penyebab: {$this->suspected_cause->getLabel()}. ";
+        $cause = $this->suspected_cause === null || ! $pembaca?->can('viewInternal', $this) ? '' : "Dugaan penyebab: {$this->suspected_cause->getLabel()}. ";
 
         return "Rusak saat dikembalikan (catatan: {$this->damage_notes}). {$cause}".match ($this->status) {
             FollowUpStatus::Open => 'Belum diteruskan ke Kaprog.',
             FollowUpStatus::Forwarded => 'Diteruskan ke Kaprog pada '.Waktu::tampil($this->forwarded_at).'.',
-            FollowUpStatus::Notified => 'Kaprog sudah mengirim pesan ke siswa.',
+            FollowUpStatus::Notified => 'Kaprog sudah mengirim pesan ke peminjam.',
             FollowUpStatus::Resolved => 'Diperbaiki pada '.Waktu::tampil($this->resolved_at)." oleh {$this->namaPenyelesai()}, kondisi sekarang {$this->asset->condition_status->getLabel()}.",
             FollowUpStatus::WrittenOff => 'Ditutup tanpa perbaikan pada '.Waktu::tampil($this->resolved_at)." oleh {$this->namaPenyelesai()}: {$this->closing_reason}",
         };
     }
 
-    /** Status untuk siswa, tanpa catatan internal petugas. */
+    /** Status untuk peminjam, tanpa catatan internal petugas. */
     public function studentLine(): string
     {
         return match ($this->status) {

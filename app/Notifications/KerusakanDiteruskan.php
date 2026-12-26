@@ -2,12 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Enums\RoleName;
 use App\Filament\Admin\Resources\FollowUpResource;
 use App\Models\FollowUp;
 use App\Models\User;
 use App\Support\Ringkas;
 
-/** Kaprog: Toolman meneruskan laporan kerusakan. */
+/** Kaprog: Toolman meneruskan laporan kerusakan. Admin ikut menerima bila peminjamnya Kaprog. */
 class KerusakanDiteruskan extends PemberitahuanPikat
 {
     public function __construct(public FollowUp $kasus)
@@ -25,7 +26,7 @@ class KerusakanDiteruskan extends PemberitahuanPikat
         $bagian = $this->kasus->borrowingItem->damagedParts();
 
         return ($bagian === null ? '' : "{$bagian} ").Ringkas::nama($this->kasus->asset->catalogItem)." ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
-            .self::siswa($this->kasus->student).'. Menunggu keputusan Kaprog.';
+            .self::siswa($this->kasus->student).($this->kasus->student->hasRole(RoleName::Kaprog) ? '. Menunggu keputusan Admin atau Kaprog lain.' : '. Menunggu keputusan Kaprog.');
     }
 
     public function tautan(): string

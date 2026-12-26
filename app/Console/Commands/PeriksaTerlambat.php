@@ -5,22 +5,23 @@ namespace App\Console\Commands;
 use App\Enums\RoleName;
 use App\Models\Borrowing;
 use App\Notifications\BarangTerlambat;
+use App\Notifications\WaktuKembaliLewat;
 use App\Services\Pemberitahuan;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Memberi tahu Toolman tentang barang yang lewat waktu kembali. Dijalankan penjadwal tiap menit (routes/console.php).
+ * Memberi tahu Toolman dan peminjamnya tentang barang yang lewat waktu kembali. Dijalankan penjadwal tiap menit (routes/console.php).
  *
- * Satu notifikasi per transaksi per waktu kembali: overdue_notified_due_at mencatat waktu kembali yang sudah
+ * Satu notifikasi per orang per transaksi per waktu kembali: overdue_notified_due_at mencatat waktu kembali yang sudah
  * diberitahukan, jadi jalan berulang tidak mengirim ulang. Hanya memberi tahu, tidak mengubah status atau sanksi.
  */
 class PeriksaTerlambat extends Command
 {
     protected $signature = 'pikat:periksa-terlambat';
 
-    protected $description = 'Beri tahu Toolman tentang barang yang lewat waktu kembali';
+    protected $description = 'Beri tahu Toolman dan peminjam tentang barang yang lewat waktu kembali';
 
     public function handle(Pemberitahuan $kabar): int
     {
@@ -37,13 +38,14 @@ class PeriksaTerlambat extends Command
 
                 $pinjaman->forceFill(['overdue_notified_due_at' => $pinjaman->approved_due_at])->save();
                 $kabar->kePeran(RoleName::Toolman, new BarangTerlambat($pinjaman));
+                $kabar->ke($pinjaman->user_id, new WaktuKembaliLewat($pinjaman));
 
                 return 1;
             });
         }
 
         if ($terkirim > 0) {
-            $this->info("Toolman diberi tahu tentang {$terkirim} transaksi yang lewat waktu kembali.");
+            $this->info("Toolman dan peminjam diberi tahu tentang {$terkirim} transaksi yang lewat waktu kembali.");
         }
 
         return self::SUCCESS;

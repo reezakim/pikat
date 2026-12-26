@@ -28,13 +28,13 @@ beforeEach(function () {
         ->expectsQuestion('Ulangi kata sandi', $ulang ?? $sandi);
 });
 
-it('menghasilkan instalasi kosong: 4 peran, 1 pengguna, tanpa data lain', function () {
+it('menghasilkan instalasi kosong: 5 peran, 1 pengguna, tanpa data lain', function () {
     ($this->production)();
     ($this->setup)()->assertSuccessful();
 
-    expect(Role::pluck('name')->map->value->sort()->values()->all())->toBe(['admin', 'kaprog', 'student', 'toolman']);
+    expect(Role::pluck('name')->map->value->sort()->values()->all())->toBe(['admin', 'kaprog', 'student', 'teacher', 'toolman']);
 
-    foreach ([Role::class => 4, User::class => 1, Category::class => 0, Location::class => 0, Manufacturer::class => 0,
+    foreach ([Role::class => 5, User::class => 1, Category::class => 0, Location::class => 0, Manufacturer::class => 0,
         CatalogItem::class => 0, Asset::class => 0, Borrowing::class => 0] as $model => $jumlah) {
         expect($model::count())->toBe($jumlah, $model);
     }
@@ -49,9 +49,9 @@ it('tidak menduplikasi bila dijalankan dua kali', function () {
     ($this->setup)()->assertSuccessful();
     $this->artisan('pikat:setup')->expectsOutputToContain('Admin sudah ada')->assertSuccessful();
 
-    expect(Role::count())->toBe(4)->and(User::count())->toBe(1)
+    expect(Role::count())->toBe(5)->and(User::count())->toBe(1)
         ->and(AuditLog::where('action', 'setup.admin_created')->count())->toBe(1)
-        ->and(AuditLog::where('action', 'setup.role_created')->count())->toBe(4);
+        ->and(AuditLog::where('action', 'setup.role_created')->count())->toBe(5);
 });
 
 it('menolak kata sandi pendek atau terlalu panjang', function (string $sandi) {

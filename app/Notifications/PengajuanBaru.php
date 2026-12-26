@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\Borrowing;
 use App\Models\User;
 
-/** Toolman: siswa mengajukan pinjaman atau permintaan baru. */
+/** Toolman: peminjam mengajukan pinjaman atau permintaan baru. */
 class PengajuanBaru extends PemberitahuanPikat
 {
     public function __construct(public Borrowing $pinjaman)

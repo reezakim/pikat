@@ -9,12 +9,15 @@
             <div><dt>Verifikasi</dt><dd class="pikat-bahaya">Perlu verifikasi. Belum bisa dipinjam.</dd></div>
         @endif
         <div><dt>Status</dt><dd>{{ $aset->operational_status->getLabel() }}</dd></div>
-        <div><dt>Peminjam sekarang</dt><dd>{{ $peminjam ? $peminjam->name.($peminjam->class_name ? ', '.$peminjam->class_name : '') : 'Tidak ada' }}</dd></div>
+        @if ($aset->khusus_guru)
+            <div><dt>Siapa yang boleh meminjam</dt><dd>{{ \App\Models\Asset::MARK_TEACHER }}</dd></div>
+        @endif
+        <div><dt>Peminjam sekarang</dt><dd>{{ $peminjam ? "{$peminjam->name}, {$peminjam->keteranganPeminjam()}" : 'Tidak ada' }}</dd></div>
         <div>
             <dt>Riwayat kerusakan</dt>
             <dd>
                 @forelse ($riwayat as $kasus)
-                    <span class="pikat-baris">{{ $kasus->borrowingItem->borrowing->transaction_number }}: {{ $kasus->historyLine() }}</span>
+                    <span class="pikat-baris">{{ $kasus->borrowingItem->borrowing->transaction_number }}: {{ $kasus->historyLine(auth()->user()) }}</span>
                 @empty
                     Tidak ada
                 @endforelse

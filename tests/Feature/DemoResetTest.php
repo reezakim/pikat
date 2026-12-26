@@ -51,7 +51,7 @@ beforeEach(function () {
     $this->keadaan = fn (): array => [
         'aset' => Asset::orderBy('id')->get()->map(fn (Asset $a) => $a->only([
             'id', 'catalog_item_id', 'location_id', 'inventory_number', 'condition_status', 'operational_status',
-            'notes', 'acquired_period', 'source_reference', 'source_unit', 'needs_verification', 'is_active',
+            'notes', 'acquired_period', 'source_reference', 'source_unit', 'needs_verification', 'khusus_guru', 'is_active',
         ]))->toJson(),
         'katalog' => DB::table('catalog_items')->orderBy('id')->get()->map(fn ($k) => collect((array) $k)->except(['updated_at', 'created_at']))->toJson(),
         'saldo' => DB::table('stock_balances')->orderBy('id')->get(['id', 'catalog_item_id', 'location_id', 'quantity', 'unit', 'unit_note'])->toJson(),
@@ -90,7 +90,7 @@ it('memuat 22 aset dan 6 jenis stok bertanda demo, dan tidak menyimpan peran_dem
         ->and(StockBalance::count())->toBe(6)
         ->and(DB::table('stock_movements')->where('note', '<>', 'DATA DEMO')->count())->toBe(0)
         ->and(Location::whereRelation('parent', 'name', 'Area TKJ')->where('name', 'R.Bahan')->exists())->toBeTrue()
-        ->and(User::count())->toBe(4);
+        ->and(User::count())->toBe(5);
 
     $peran = array_unique([
         ...array_column(app(DemoAssetSource::class)->rows(), 'peran_demo'), ...array_column(app(DemoStockSource::class)->rows(), 'peran_demo'),
@@ -284,5 +284,5 @@ it('menolak skenario di production dari jalur mana pun', function () {
     ($this->reset)()->assertFailed();
     expect(fn () => app(DemoScenario::class)->run([]))->toThrow(RuntimeException::class, 'production')
         ->and(fn () => app(DemoStockSource::class)->sync())->toThrow(RuntimeException::class, 'production')
-        ->and(Borrowing::count())->toBe($jumlah)->and(RoleName::cases())->toHaveCount(4);
+        ->and(Borrowing::count())->toBe($jumlah)->and(RoleName::cases())->toHaveCount(5);
 });

@@ -169,7 +169,7 @@ class TurDemo
             ->selectRaw('catalog_item_id, count(*) AS jumlah')->groupBy('catalog_item_id')->toBase()->pluck('jumlah', 'catalog_item_id');
         $sisa = fn (KartuPinjam $kartu): int => $kartu->tersedia() - (int) $menunggu->only($kartu->jenis->modelKeys())->sum();
 
-        return $kelompok->cards()
+        return $kelompok->cards(Filament::auth()->user())
             ->reject(fn (KartuPinjam $kartu): bool => isset($dipegang[$kartu->kunci]) || $sisa($kartu) < 1 || $kartu->lewatBatasJam(now()))
             ->sortByDesc($sisa)
             ->first()?->nama;

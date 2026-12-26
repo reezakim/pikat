@@ -26,10 +26,17 @@ class FollowUpPolicy
         return $user->isOperator();
     }
 
-    /** Mengirim pesan dan menutup tanpa perbaikan. */
-    public function handle(User $user): bool
+    /** Mengirim pesan dan menutup tanpa perbaikan. Kaprog tidak menangani kasus dari pinjamannya sendiri. */
+    public function handle(User $user, FollowUp $followUp): bool
     {
-        return $user->is_active && $user->hasRole(RoleName::Kaprog, RoleName::Admin);
+        return $user->is_active
+            && ($user->hasRole(RoleName::Admin) || ($user->hasRole(RoleName::Kaprog) && $followUp->student_id !== $user->id));
+    }
+
+    /** Dugaan penyebab, keterangan peminjam, dan catatan tambahan. Tidak pernah tampil ke peminjamnya, juga bila ia Kaprog. */
+    public function viewInternal(User $user, FollowUp $followUp): bool
+    {
+        return $this->view($user, $followUp) && $followUp->student_id !== $user->id;
     }
 
     public function create(): bool

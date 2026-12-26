@@ -109,8 +109,8 @@ class BorrowingActions
                     fn () => $workflow->approve($record, auth()->user(), $allocations, Carbon::parse($data['approved_due_at'], 'UTC')),
                     'Pengajuan disetujui',
                     count($allocations) === $record->items->count()
-                        ? 'Unit sudah dialokasikan. Serahkan saat siswa datang mengambil.'
-                        : 'Disetujui '.count($allocations)." dari {$record->items->count()} unit yang diminta. Serahkan saat siswa datang mengambil.",
+                        ? 'Unit sudah dialokasikan. Serahkan saat peminjam datang mengambil.'
+                        : 'Disetujui '.count($allocations)." dari {$record->items->count()} unit yang diminta. Serahkan saat peminjam datang mengambil.",
                 );
             });
     }
@@ -131,15 +131,15 @@ class BorrowingActions
                     ->rule('required')
                     ->maxLength(1000)
                     ->rows(3)
-                    ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.'])
-                    ->helperText('Siswa akan membaca alasan ini.'),
+                    ->validationMessages(['required' => 'Alasan penolakan wajib diisi supaya peminjam tahu langkah berikutnya.'])
+                    ->helperText('Peminjam akan membaca alasan ini.'),
             ])
             ->modalSubmitActionLabel('Tolak pengajuan')
             ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
                 $action,
                 fn () => $workflow->reject($record, auth()->user(), $data['reason']),
                 'Pengajuan ditolak',
-                'Alasannya sudah tercatat dan bisa dibaca siswa.',
+                'Alasannya sudah tercatat dan bisa dibaca peminjam.',
             ));
     }
 
@@ -241,7 +241,7 @@ class BorrowingActions
                     ->descriptions([
                         'susulan' => 'Kelengkapannya sudah ada di Toolman, lengkap dan baik.',
                         'tutup' => 'Unit dicatat tanpa kelengkapan ini. Peminjam berikutnya tidak menanggungnya, dan tidak ada denda.',
-                        'rusak' => 'Unitnya langsung tercatat rusak dan masuk perbaikan. Siswa tidak tertahan lagi karena ini.',
+                        'rusak' => 'Unitnya langsung tercatat rusak dan masuk perbaikan. Kelengkapannya tidak lagi menjadi tanggungan peminjam.',
                     ])
                     ->required()
                     ->validationMessages(['required' => 'Pilih penyelesaiannya.', 'in' => 'Pilih penyelesaiannya.']),
@@ -262,8 +262,8 @@ class BorrowingActions
                         ->rule('required', fn (Get $get): bool => $get('hasil') === 'rusak')
                         ->validationMessages(['required' => 'Pilih dugaan penyebabnya.']),
                     Textarea::make('statement')
-                        ->label('Keterangan siswa (opsional)')
-                        ->helperText('Dugaan penyebab dan keterangan ini dibaca Toolman, Kaprog, dan Admin. Siswa tidak melihatnya.')
+                        ->label('Keterangan peminjam (opsional)')
+                        ->helperText('Dugaan penyebab dan keterangan ini dibaca Toolman, Kaprog, dan Admin. Peminjam tidak melihatnya.')
                         ->maxLength(1000)
                         ->rows(2),
                     Textarea::make('damage_notes')
@@ -387,7 +387,7 @@ class BorrowingActions
     private static function damagePhotos(): FileUpload
     {
         return FotoBarang::isian('photos', 'Foto kerusakan (opsional)')->multiple()->maxFiles(FollowUps::MAX_PHOTOS)
-            ->helperText('Foto barangnya saja, jangan wajah siswa. Paling banyak '.FollowUps::MAX_PHOTOS.' foto, masing-masing maksimal 5 MB.')
+            ->helperText('Foto barangnya saja, jangan wajah orang. Paling banyak '.FollowUps::MAX_PHOTOS.' foto, masing-masing maksimal 5 MB.')
             // Kunci "max" dipakai untuk jumlah dan ukuran sekaligus.
             ->validationMessages(['max' => 'Paling banyak '.FollowUps::MAX_PHOTOS.' foto, masing-masing maksimal 5 MB.']);
     }
@@ -463,9 +463,11 @@ class BorrowingActions
      */
     private static function unitPickers(Borrowing $record): array
     {
-        $choices = app(LoanGroups::class)->choices($record->items);
+        $choices = app(LoanGroups::class)->choices($record->items, $record->user);
         $assets = Asset::query()
             ->whereIn('catalog_item_id', array_merge(...array_values($choices)))
+            // Unit khusus guru tidak ditawarkan untuk pengajuan siswa. approve() juga menolaknya.
+            ->openTo($record->user)
             ->with(['location', 'activeAllocations', 'catalogItem'])
             ->orderBy('inventory_number')
             ->get();
@@ -479,7 +481,7 @@ class BorrowingActions
 
     /**
      * @param  Collection<int, BorrowingItem>  $items  unit yang diminta dari satu kelompok
-     * @param  EloquentCollection<int, Asset>  $units  semua unit kelompok itu, termasuk yang tidak bisa dipinjamkan
+     * @param  EloquentCollection<int, Asset>  $units  unit kelompok itu yang terbuka untuk peminjamnya, termasuk yang tidak bisa dipinjamkan
      * @param  bool  $several  ada kelompok lain di pengajuan ini, jadi daftarnya dipendekkan supaya judul berikutnya terlihat
      */
     private static function unitPicker(Collection $items, string $title, EloquentCollection $units, bool $several, bool $collapsed): Section

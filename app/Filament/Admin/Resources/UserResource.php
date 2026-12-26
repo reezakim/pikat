@@ -15,6 +15,7 @@ use App\Filament\Support\FotoProfil;
 use App\Filament\Support\Jalankan;
 use App\Models\Role;
 use App\Models\User;
+use App\Policies\UserPolicy;
 use App\Services\AccountManager;
 use App\Services\MeaningfulHistory;
 use App\Support\Kelas;
@@ -53,12 +54,12 @@ class UserResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Admin';
 
-    /** Toolman dan Kaprog hanya melihat akun siswa. */
+    /** Toolman dan Kaprog hanya melihat akun siswa dan Guru, sama dengan UserPolicy::view(). */
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->unless(
             auth()->user()?->hasRole(RoleName::Admin),
-            fn (Builder $query) => $query->whereRelation('role', 'name', RoleName::Student->value),
+            fn (Builder $query) => $query->whereHas('role', fn (Builder $role) => $role->whereIn('name', UserPolicy::DILIHAT_PETUGAS)),
         );
     }
 
@@ -76,7 +77,10 @@ class UserResource extends Resource
                 ->mutateStateForValidationUsing(fn (?string $state) => Str::lower((string) $state))
                 ->helperText('Dipakai untuk masuk. Huruf, angka, titik, garis.'),
             Select::make('role_id')->label('Peran')->required()
-                ->options(fn (): array => Role::query()->orderBy('id')->get()
+                // Toolman tidak bisa mengubah peran. AccountManager juga mengabaikannya.
+                ->disabled(fn (string $operation): bool => $operation === 'edit' && ! $isAdmin)
+                ->options(fn (): array => Role::query()->get()
+                    ->sortBy(fn (Role $role): int => (int) array_search($role->name, RoleName::displayOrder(), true))
                     ->filter(fn (Role $role) => auth()->user()->can('createWithRole', [User::class, $role->name]))
                     ->mapWithKeys(fn (Role $role) => [$role->id => $role->name->getLabel()])->all())
                 ->live()
@@ -92,10 +96,12 @@ class UserResource extends Resource
                 ->key('sandiSendiri')
                 ->visible(fn (?User $record): bool => self::akunSendiri($record)),
             TextInput::make('student_number')->label('NIS')
+                ->hidden(fn (Get $get): bool => self::untukGuru($get))
                 ->rule('regex:/^[0-9]{1,20}$/')
                 ->unique(ignoreRecord: true)
                 ->validationMessages(['regex' => AccountManager::NIS_FORMAT, 'unique' => AccountManager::NIS_TAKEN]),
             TextInput::make('class_name')->label('Kelas')->maxLength(50)
+                ->hidden(fn (Get $get): bool => self::untukGuru($get))
                 ->required(fn (Get $get): bool => (int) $get('role_id') === Role::idFor(RoleName::Student))
                 ->validationMessages(['required' => AccountManager::CLASS_REQUIRED])
                 ->live(onBlur: true)
@@ -104,6 +110,12 @@ class UserResource extends Resource
                 ->datalist(fn (): array => User::query()->active()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all()),
             FotoProfil::isian(),
         ]);
+    }
+
+    /** Guru tidak punya NIS dan kelas. AccountManager menyimpannya null juga bila dikirim paksa. */
+    private static function untukGuru(Get $get): bool
+    {
+        return Role::query()->find((int) $get('role_id'))?->name === RoleName::Teacher;
     }
 
     private static function akunSendiri(?User $record): bool
@@ -144,7 +156,7 @@ class UserResource extends Resource
             ->defaultSort(fn (Builder $query): Builder => $query->orderByRole()->orderByClass()->orderBy('users.name'))
             ->recordActions([
                 Action::make('profil')->label('Profil')->icon(Heroicon::OutlinedIdentification)
-                    ->visible(fn (User $record): bool => $record->isStudent() && auth()->user()->can('view', $record))
+                    ->visible(fn (User $record): bool => ($record->isStudent() || $record->isTeacher()) && auth()->user()->can('view', $record))
                     ->url(fn (User $record): string => self::getUrl('profil', ['record' => $record])),
                 EditAction::make()->label('Ubah')
                     ->using(function (EditAction $action, User $record, array $data, AccountManager $accounts): User {
@@ -161,7 +173,7 @@ class UserResource extends Resource
             ->emptyStateHeading('Tidak ada pengguna')
             ->emptyStateDescription(fn (): string => match (true) {
                 (bool) auth()->user()?->hasRole(RoleName::Admin) => 'Ubah pencarian, atau buat akun lewat tombol di kanan atas. Periksa peran sebelum menyimpan.',
-                (bool) auth()->user()?->can('create', User::class) => 'Ubah pencarian, atau buat akun siswa lewat tombol di kanan atas.',
+                (bool) auth()->user()?->can('create', User::class) => 'Ubah pencarian, atau buat akun siswa atau Guru lewat tombol di kanan atas.',
                 default => 'Ubah pencarian.',
             });
     }

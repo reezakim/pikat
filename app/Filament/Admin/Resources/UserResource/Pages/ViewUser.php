@@ -12,7 +12,7 @@ use Filament\Resources\Pages\Page;
 use Illuminate\Support\Facades\Gate;
 use Livewire\WithPagination;
 
-/** Profil siswa untuk petugas. Aksinya mencabut sanksi (Toolman dan Admin), serta mengarsipkan, memulihkan, dan menghapus akun (Admin). */
+/** Profil siswa atau Guru untuk petugas. Aksinya mencabut sanksi (Toolman dan Admin), serta mengarsipkan, memulihkan, dan menghapus akun (Admin). */
 class ViewUser extends Page
 {
     use InteractsWithRecord;
@@ -20,7 +20,7 @@ class ViewUser extends Page
 
     protected static string $resource = UserResource::class;
 
-    protected static ?string $title = 'Profil siswa';
+    protected static ?string $title = 'Profil peminjam';
 
     protected string $view = 'filament.admin.profil-siswa';
 
@@ -59,6 +59,6 @@ class ViewUser extends Page
     private function pastikanBoleh(): void
     {
         Gate::authorize('view', $this->getRecord());
-        abort_unless($this->getRecord()->isStudent(), 404);
+        abort_unless($this->getRecord()->isStudent() || $this->getRecord()->isTeacher(), 404);
     }
 }

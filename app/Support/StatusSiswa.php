@@ -61,7 +61,7 @@ readonly class StatusSiswa
         $minta = $pinjaman->isRequest();
 
         return match ($pinjaman->status) {
-            BorrowingStatus::PendingApproval => new self('Tunggu persetujuan Toolman', 'Kamu belum perlu ke bengkel.', Heroicon::OutlinedHandRaised, 'tunggu'),
+            BorrowingStatus::PendingApproval => new self('Tunggu persetujuan Toolman', 'Belum perlu ke bengkel.', Heroicon::OutlinedHandRaised, 'tunggu'),
             BorrowingStatus::Approved => new self(
                 'Ambil barangnya di Toolman',
                 $minta ? 'Barang ini tidak perlu dikembalikan.' : 'Waktu kembali: '.Waktu::tampil($pinjaman->approved_due_at).'.',
@@ -77,7 +77,7 @@ readonly class StatusSiswa
             ),
             BorrowingStatus::FollowUp => new self('Ada kerusakan yang sedang ditangani', 'Barangnya sudah diterima Toolman.', Heroicon::OutlinedWrench, 'bahaya'),
             BorrowingStatus::Completed => new self(
-                'Selesai', $minta ? 'Barangnya sudah kamu terima.' : 'Semua barang sudah kembali dan diperiksa.', Heroicon::OutlinedCheckCircle, 'beres',
+                'Selesai', $minta ? 'Barangnya sudah diterima.' : 'Semua barang sudah kembali dan diperiksa.', Heroicon::OutlinedCheckCircle, 'beres',
             ),
             BorrowingStatus::Rejected => new self(
                 'Ditolak', filled($pinjaman->rejection_reason) ? "Alasan: {$pinjaman->rejection_reason}" : null, Heroicon::OutlinedXCircle, 'bahaya',

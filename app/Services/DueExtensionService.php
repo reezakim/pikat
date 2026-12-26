@@ -104,7 +104,7 @@ class DueExtensionService
     {
         Gate::forUser($actor)->authorize('decide', DueExtension::class);
 
-        $reason = $this->reason($reason, 'Alasan penolakan wajib diisi supaya siswa tahu langkah berikutnya.');
+        $reason = $this->reason($reason, 'Alasan penolakan wajib diisi supaya peminjam tahu langkah berikutnya.');
 
         return $this->decide($extension, $actor, function (DueExtension $extension, Borrowing $borrowing) use ($actor, $reason): void {
             $extension->update([

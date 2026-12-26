@@ -34,7 +34,10 @@ it('meloginkan akun di pintu mana pun lalu mengarahkannya ke panelnya sendiri', 
     'toolman di pintu petugas' => ['admin', RoleName::Toolman, '/admin'],
     'toolman di pintu siswa' => ['student', RoleName::Toolman, '/admin'],
     'kaprog di pintu petugas' => ['admin', RoleName::Kaprog, '/admin'],
-    'kaprog di pintu siswa' => ['student', RoleName::Kaprog, '/admin'],
+    // Kaprog punya kedua panel, jadi pintunya yang menentukan.
+    'kaprog di pintu siswa' => ['student', RoleName::Kaprog, '/siswa'],
+    'guru di pintu siswa' => ['student', RoleName::Teacher, '/siswa'],
+    'guru di pintu petugas' => ['admin', RoleName::Teacher, '/siswa'],
 ]);
 
 it('memberi pesan identik untuk kata sandi salah, nama tak dikenal, dan akun arsip, apa pun peran dan pintunya', function () {
@@ -117,7 +120,9 @@ it('mengalihkan pengguna login dari panel lain tetapi mengirim tamu ke login pan
     $this->get('/siswa/katalog')->assertRedirect('/siswa/login');
 
     $this->actingAs(User::factory()->create())->get('/admin/meja')->assertRedirect('/siswa');
-    $this->actingAs(User::factory()->role(RoleName::Kaprog)->create())->get('/siswa/katalog')->assertRedirect('/admin');
+    $this->actingAs(User::factory()->role(RoleName::Teacher)->create())->get('/admin/meja')->assertRedirect('/siswa');
+    $this->actingAs(User::factory()->role(RoleName::Toolman)->create())->get('/siswa/katalog')->assertRedirect('/admin');
+    $this->actingAs(User::factory()->role(RoleName::Kaprog)->create())->get('/siswa/katalog')->assertOk();
 });
 
 it('mengalihkan pengguna login yang membuka halaman login panel lain', function () {
@@ -128,6 +133,6 @@ it('mengalihkan pengguna login yang membuka halaman login panel lain', function 
 });
 
 it('tetap menampilkan tautan ke pintu lain', function () {
-    $this->get('/siswa/login')->assertOk()->assertSee('Petugas sekolah? Masuk di sini')->assertSee(url('/admin/login'));
-    $this->get('/admin/login')->assertOk()->assertSee('Siswa? Masuk di sini')->assertSee(url('/siswa/login'));
+    $this->get('/siswa/login')->assertOk()->assertSee('Masuk untuk meminjam')->assertSee('Petugas sekolah? Masuk di sini')->assertSee(url('/admin/login'));
+    $this->get('/admin/login')->assertOk()->assertSee('Siswa atau guru? Masuk di sini')->assertSee(url('/siswa/login'));
 });
