@@ -15,6 +15,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 
 const SANDI = 'Rahasia-Admin-2026!';
 
@@ -150,6 +151,17 @@ it('tidak memercayai proxy mana pun secara bawaan', function () {
 
     expect($this->get('http://localhost/admin/login', ['X-Forwarded-Proto' => 'https'])->getContent())
         ->toContain('http://localhost/css/filament/filament/app.css');
+});
+
+// Demo lewat tunnel memakai "*". Batas login dan audit log bergantung pada IP ini, jadi alamat yang ditulis pengunjung sendiri
+// (paling kiri) tidak boleh dipakai.
+it('membaca IP dari penyambung terakhir bila TRUSTED_PROXIES berisi bintang', function () {
+    config(['trustedproxy.proxies' => '*']);
+    Route::get('/uji-ip', fn () => request()->ip());
+
+    $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.5'])
+        ->get('http://localhost/uji-ip', ['X-Forwarded-For' => '1.2.3.4, 203.0.113.9'])
+        ->assertOk()->assertSeeText('203.0.113.9')->assertDontSeeText('1.2.3.4');
 });
 
 it('mengunci contoh konfigurasi production', function () {

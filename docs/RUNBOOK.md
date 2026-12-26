@@ -161,3 +161,67 @@ Tanpa baris kedua, container `reverb` yang sudah berjalan tetap menyala. Aturan 
 ### Batas
 
 Satu container `reverb` menampung sekitar 1.000 koneksi bersamaan. Pemakaian memorinya sekitar 60 MB, dan hampir tidak bertambah dengan 100 koneksi.
+
+## Memeriksa celah keamanan paket
+
+Sebulan sekali, dan sebelum setiap rilis:
+
+```bash
+docker compose exec app composer audit --locked
+```
+
+Hasil yang diharapkan: `No security vulnerability advisories found.` Jangan menyembunyikan peringatan lewat `audit.ignore`.
+
+### Memperbarui
+
+Kerjakan di komputer pengembangan, bukan di server. Composer dijalankan dari image app, karena Filament butuh ekstensi `intl`.
+
+**1. Coba di folder sementara.** Ganti `PAKET` dengan nama paket yang disebut audit, dipisah spasi. Jangan menjalankan `composer update` tanpa daftar paket.
+
+```bash
+KERJA=$(mktemp -d); cp composer.json composer.lock "$KERJA"/
+pakai() { docker run --rm -u "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer -v "$KERJA":/kerja -w /kerja --entrypoint composer pikat-app "$@"; }
+pakai update PAKET --with-all-dependencies --no-install --no-scripts --no-plugins
+pakai audit --locked
+```
+
+Tanpa `--with-all-dependencies`, sebagian paket bisa tertahan di versi yang masih bercelah. Pastikan tidak ada versi mayor yang naik dan tidak ada paket yang ditambah atau dibuang, lalu baca catatan rilis paket utamanya.
+
+**2. Cadangkan dan pasang.** Tag image lama supaya bisa kembali tanpa build ulang.
+
+```bash
+sh scripts/backup.sh
+for i in app scheduler reverb; do docker tag pikat-$i:latest pikat-$i:sebelum-pembaruan; done
+cp "$KERJA"/composer.lock composer.lock
+docker compose up -d --build --wait
+docker compose exec app composer audit --locked
+docker compose exec app php artisan test
+docker compose exec app chown -R www-data:www-data storage/logs
+```
+
+Baris terakhir perlu, karena tes berjalan sebagai root dan log hari itu menjadi milik root. Tanpa itu, aplikasi tidak bisa menulis log sampai besok.
+
+Naikkan juga versi `php` (kedua baris `FROM`) dan `composer` di `Dockerfile` bila ada rilis perbaikan, lalu catat di DECISIONS.
+
+**3. Kembali ke versi lama** bila ada yang rusak. Kembalikan juga `composer.lock` dan `Dockerfile` lewat git.
+
+```bash
+for i in app scheduler reverb; do docker tag pikat-$i:sebelum-pembaruan pikat-$i:latest; done
+docker compose up -d --no-build --force-recreate --wait app scheduler reverb
+```
+
+Tanpa real time, buang `reverb` dari ketiga perintah di atas. Bila pembaruannya membawa migrasi, image lama saja tidak cukup: pulihkan juga cadangannya.
+
+### Setelah demo diperbarui: periksa IP pengunjung
+
+Batas login dan audit log di demo memakai IP yang dikirim Cloudflare. Login saja tidak tercatat di audit log, jadi lakukan satu tindakan dari tiap jaringan.
+
+1. Buka demo dari WiFi, masuk sebagai siswa, lalu ajukan satu pinjaman.
+2. Ulangi dari ponsel lain dengan data seluler, WiFi dimatikan.
+3. Lihat IP keduanya:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, action, ip_address, created_at FROM audit_logs ORDER BY id DESC LIMIT 10"'
+```
+
+Kedua IP harus berbeda, dan tidak boleh IP internal Docker (`172.16.` sampai `172.31.`, `10.`, atau `192.168.`). Bila sama atau internal, semua pengunjung dianggap satu alamat dan bisa saling menghabiskan batas login: periksa `TRUSTED_PROXIES` di `.env`.
