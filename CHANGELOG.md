@@ -2,6 +2,9 @@
 
 ## Belum dirilis
 
+- **Kelengkapan rusak bisa langsung dilaporkan ke Kaprog** dari jendela Kelengkapan, dengan dugaan penyebab dan keterangan siswa. Unitnya sekaligus tercatat rusak, jadi kerusakan tidak ditulis dua kali, dan siswa tidak tertahan lagi karena itu.
+- **Saat aset dicatat layak lagi**, petugas menyatakan apakah kelengkapan yang rusak sudah ada penggantinya. Serahkan berikutnya mengikuti jawabannya.
+- Migrasi `2026_12_26_000002` menambah kolom di `follow_ups` dan `borrowing_components`. Data lama tidak berubah. Migrasi turun berhenti bila sudah ada laporan kelengkapan rusak.
 - **Pinjaman saya langsung menjawab "aku harus apa".** Tiap pinjaman punya satu kotak status, bilah kemajuan, dan satu lencana per unit. Rincian lain ada di "Lihat rincian". Pinjaman yang sudah berakhir menjadi satu baris yang bisa dibuka.
 - **Kotak "Bawa ini ke Toolman"** di Pinjaman saya dan Katalog menyebut tiap kelengkapan yang belum kembali, barangnya, dan nomor unitnya. Penahanan karena terlambat dan sanksi memakai susunan yang sama.
 - **Unit yang diserahkan tanpa adaptor** tampil dengan lencana "Tanpa adaptor", sebelumnya tidak disebut di daftar kelengkapan.

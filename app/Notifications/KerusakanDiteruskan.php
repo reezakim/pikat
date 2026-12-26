@@ -12,7 +12,7 @@ class KerusakanDiteruskan extends PemberitahuanPikat
 {
     public function __construct(public FollowUp $kasus)
     {
-        $kasus->loadMissing(['asset.catalogItem', 'student']);
+        $kasus->loadMissing(['asset.catalogItem', 'student', 'borrowingItem.components']);
     }
 
     public function judul(): string
@@ -22,7 +22,9 @@ class KerusakanDiteruskan extends PemberitahuanPikat
 
     public function isi(): string
     {
-        return Ringkas::nama($this->kasus->asset->catalogItem)." ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
+        $bagian = $this->kasus->borrowingItem->damagedParts();
+
+        return ($bagian === null ? '' : "{$bagian} ").Ringkas::nama($this->kasus->asset->catalogItem)." ({$this->kasus->asset->inventory_number}) rusak setelah dipinjam "
             .self::siswa($this->kasus->student).'. Menunggu keputusan Kaprog.';
     }
 

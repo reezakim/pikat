@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BorrowingItemStatus;
 use App\Enums\ComponentStatus;
+use App\Enums\FollowUpStatus;
 use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Borrowing;
@@ -31,7 +32,7 @@ class LoanComponents
     public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
 
     /**
-     * Isi awal jendela Serahkan. Yang terakhir ditutup tanpa kelengkapan mulai dari jumlah yang benar-benar masih ada,
+     * Isi awal jendela Serahkan. Yang terakhir ditutup tanpa kelengkapan, atau rusak dan belum diganti, mulai dari jumlah yang benar-benar masih ada,
      * supaya peminjam berikutnya tidak menanggungnya.
      *
      * @param  SupportCollection<int, BorrowingItem>  $items  dengan catalogItem
@@ -43,10 +44,12 @@ class LoanComponents
 
         return $items->mapWithKeys(fn (BorrowingItem $item): array => [
             $item->id => array_map(function (array $part) use ($item, $missing): array {
-                $left = $missing[$item->asset_id][Kunci::dari($part['nama'])] ?? null;
+                ['sisa' => $left, 'rusak' => $damaged] = $missing[$item->asset_id][Kunci::dari($part['nama'])] ?? ['sisa' => null, 'rusak' => false];
 
                 return [...$part, 'bawaan' => min($part['jumlah'], $left ?? $part['jumlah']), 'catatan' => match (true) {
                     $left === null || $left >= $part['jumlah'] => null,
+                    $damaged && $left === 0 => 'Terakhir tercatat rusak, belum diganti',
+                    $damaged => "Terakhir tercatat hanya {$left} yang baik",
                     $left === 0 => 'Terakhir tercatat tidak ada',
                     default => "Terakhir tercatat hanya {$left}",
                 }];
@@ -167,6 +170,75 @@ class LoanComponents
         return $this->settle($borrowing, $actor, $ids, $reason);
     }
 
+    /**
+     * Mencatat kelengkapan satu unit sebagai rusak. Dipanggil BorrowingWorkflow::reportDamage() setelah transaksi, item, dan asetnya dikunci.
+     *
+     * @param  array<int, int>  $ids
+     * @return Collection<int, BorrowingComponent>
+     */
+    public function confirmDamage(Borrowing $borrowing, BorrowingItem $item, Asset $asset, User $actor, array $ids): Collection
+    {
+        $open = BorrowingComponent::query()->where('borrowing_item_id', $item->id)->unresolved()->orderBy('id')->lockForUpdate()->get();
+        [$damaged, $absent] = $open->partition(fn (BorrowingComponent $component): bool => $component->verification_status === ComponentStatus::Damaged);
+        $names = fn (Collection $components): string => $components->pluck('component_name_snapshot')->implode(', ');
+
+        if ($open->only($ids)->count() !== count($ids)) {
+            throw new WorkflowException('Ada kelengkapan yang sudah diselesaikan. Muat ulang halaman.');
+        }
+
+        if ($absent->isNotEmpty()) {
+            throw new WorkflowException("{$asset->inventory_number}: {$names($absent)} belum kembali. Terima susulan atau tutup dulu, lalu laporkan yang rusak.");
+        }
+
+        if ($damaged->except($ids)->isNotEmpty()) {
+            throw new WorkflowException("{$asset->inventory_number}: {$names($damaged->except($ids))} juga rusak. Pilih sekalian, supaya menjadi satu laporan.");
+        }
+
+        $problems = $damaged->map(fn (BorrowingComponent $component): string => "{$asset->inventory_number}: {$component->problem()}")->values()->all();
+        $damaged->each->update(['verification_status' => ComponentStatus::DamagedConfirmed, 'resolved_by' => $actor->id, 'resolved_at' => now()]);
+        $this->audit->record('borrowing.components_reported', $borrowing, $actor, ['components' => $problems], ['status' => ComponentStatus::DamagedConfirmed->value]);
+
+        return $damaged->values();
+    }
+
+    /** @param  Collection<int, BorrowingComponent>  $components  yang baru diselesaikan, dengan hasil yang sama */
+    public function notifySettled(Borrowing $borrowing, Collection $components, User $actor): void
+    {
+        $this->kabar->ke($borrowing->user_id, new KelengkapanSelesai($borrowing, $components, $this->outstanding($borrowing->user)->isEmpty()), $actor);
+    }
+
+    /** @return Collection<int, BorrowingComponent> penyebab aset ini masih diperbaiki, jadi penggantinya ditanyakan saat asetnya layak lagi */
+    public function awaitingReplacement(Asset $asset, bool $lock = false): Collection
+    {
+        return BorrowingComponent::query()->where('verification_status', ComponentStatus::DamagedConfirmed)->whereNull('replaced_at')
+            ->whereIn('borrowing_item_id', $asset->followUps()->reorder()->whereIn('status', FollowUpStatus::unresolved())->select('borrowing_item_id'))
+            ->orderBy('id')->when($lock, fn (Builder $query) => $query->lockForUpdate())->get();
+    }
+
+    /**
+     * Dipanggil FollowUps::resolve(). Yang belum ada penggantinya tetap mulai dari jumlah yang masih baik di Serahkan berikutnya.
+     *
+     * @param  array<int, mixed>  $answers  [borrowing_component_id => sudah ada penggantinya]
+     * @return array<string, bool> [nama => sudah diganti]
+     */
+    public function settleReplacements(Asset $asset, array $answers): array
+    {
+        $settled = [];
+
+        foreach ($this->awaitingReplacement($asset, lock: true) as $component) {
+            $replaced = filter_var($answers[$component->id] ?? null, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (blank($answers[$component->id] ?? null) || $replaced === null) {
+                throw new WorkflowException("{$component->component_name_snapshot} dilaporkan rusak. Pilih dulu apakah penggantinya sudah ada.");
+            }
+
+            $component->update(['replaced_at' => $replaced ? now() : null]);
+            $settled[$component->component_name_snapshot] = $replaced;
+        }
+
+        return $settled;
+    }
+
     /** @return Collection<int, BorrowingComponent> kewajiban siswa yang belum selesai, dari semua transaksinya */
     public function outstanding(User $student): Collection
     {
@@ -217,17 +289,17 @@ class LoanComponents
                 ['components' => $problems],
                 ['status' => $components->first()->verification_status->value, ...($reason === null ? [] : ['reason' => $reason])],
             );
-            $this->kabar->ke($borrowing->user_id, new KelengkapanSelesai($borrowing, $components, $this->outstanding($borrowing->user)->isEmpty()), $actor);
+            $this->notifySettled($borrowing, $components, $actor);
 
             return $components->count();
         });
     }
 
     /**
-     * Kelengkapan yang catatan terakhirnya ditutup tanpa barangnya. Unitnya dipakai bersama semua ruang demo.
+     * Kelengkapan yang catatan terakhirnya ditutup tanpa barangnya, atau rusak dan belum diganti. Unitnya dipakai bersama semua ruang demo.
      *
      * @param  array<int, int>  $assets
-     * @return array<int, array<string, int>> [asset_id => [kunci nama => jumlah yang masih ada]]
+     * @return array<int, array<string, array{sisa: int, rusak: bool}>> [asset_id => [kunci nama => jumlah yang masih baik]]
      */
     private function missing(array $assets): array
     {
@@ -238,12 +310,14 @@ class LoanComponents
             ->join('borrowing_items', 'borrowing_items.id', '=', 'borrowing_components.borrowing_item_id')
             ->whereIn('borrowing_items.asset_id', $assets)->where('borrowing_components.issued_quantity', '>', 0)
             ->orderBy('borrowing_components.id')
-            ->get(['borrowing_items.asset_id', 'component_name_snapshot', 'verification_status', 'returned_quantity']);
+            ->get(['borrowing_items.asset_id', 'component_name_snapshot', 'verification_status', 'returned_quantity', 'replaced_at']);
 
         foreach ($rows as $row) {
-            $last[$row->asset_id][Kunci::dari($row->component_name_snapshot)] = $row->verification_status === ComponentStatus::MissingConfirmed->value ? (int) $row->returned_quantity : null;
+            $damaged = $row->verification_status === ComponentStatus::DamagedConfirmed->value;
+            $absent = $row->verification_status === ComponentStatus::MissingConfirmed->value || ($damaged && $row->replaced_at === null);
+            $last[$row->asset_id][Kunci::dari($row->component_name_snapshot)] = $absent ? ['sisa' => (int) $row->returned_quantity, 'rusak' => $damaged] : null;
         }
 
-        return array_map(fn (array $parts): array => array_filter($parts, fn (?int $left): bool => $left !== null), $last);
+        return array_map(fn (array $parts): array => array_filter($parts), $last);
     }
 }

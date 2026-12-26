@@ -145,6 +145,8 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - FR-09.2 Sistem membedakan waktu penerimaan fisik dan waktu pemeriksaan selesai.
 - FR-09.3 Kuantitas dan kelengkapan dicek saat barang diterima kembali, kondisi dicek saat pemeriksaan. Kondisi yang sudah terlihat saat diterima dapat dicatat dan tampil saat pemeriksaan.
 - FR-09.4 Kelengkapan yang belum kembali dicatat sebagai `pending_verification`, bukan otomatis hilang. Unitnya belum bisa diperiksa sampai Toolman menerima susulannya atau menutupnya dengan alasan.
+- FR-09.4a Kelengkapan yang rusak dapat dilaporkan ke Kaprog dalam satu langkah, beserta dugaan penyebab (wajib) dan keterangan siswa (opsional). Keduanya hanya terlihat oleh petugas.
+- FR-09.4b Saat unitnya dicatat layak lagi, sistem menanyakan apakah kelengkapan yang rusak sudah ada penggantinya, dan memakainya sebagai jumlah awal penyerahan berikutnya.
 - FR-09.5 Item yang membutuhkan pemeriksaan tetap berstatus belum siap sampai pemeriksaan selesai.
 - FR-09.6 Bahan habis pakai tidak diwajibkan kembali.
 - FR-09.7 Barang kuantitas yang reusable mencatat jumlah keluar dan jumlah kembali.

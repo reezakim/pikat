@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Exceptions\WorkflowException;
+use App\Models\BorrowingComponent;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /** Daftar kelengkapan satu jenis barang: null = belum diisi, [] = memang tanpa kelengkapan, selain itu [{nama, jumlah}]. */
@@ -67,6 +69,17 @@ final class Kelengkapan
     public static function teks(array $isi): string
     {
         return implode(', ', array_map(fn (array $satu): string => "{$satu['jumlah']} {$satu['nama']}", $isi));
+    }
+
+    /**
+     * "Adaptor dan kabel USB", atau null bila kosong.
+     *
+     * @param  Collection<int, BorrowingComponent>  $kelengkapan
+     */
+    public static function gabung(Collection $kelengkapan): ?string
+    {
+        return $kelengkapan->isEmpty() ? null : $kelengkapan->toBase()->pluck('component_name_snapshot')->values()
+            ->map(fn (string $nama, int $urutan): string => $urutan === 0 ? $nama : self::kecil($nama))->join(', ', ' dan ');
     }
 
     /** Nama di tengah kalimat: "adaptor", "kabel USB". Singkatan di depan tetap: "USB hub". */

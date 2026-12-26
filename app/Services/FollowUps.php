@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\DamageCause;
 use App\Enums\FollowUpStatus;
 use App\Enums\OperationalStatus;
 use App\Enums\RoleName;
@@ -22,11 +23,11 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Kerusakan dan tindak lanjut. Tidak ada data yang dihapus.
  *
- * Urutan kunci sama dengan BorrowingWorkflow: transaksi, item, aset, lalu kasus.
+ * Urutan kunci sama dengan BorrowingWorkflow: transaksi, item, aset, kelengkapan, lalu kasus.
  */
 class FollowUps
 {
-    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar, private LoanComponents $components) {}
 
     /** Dipanggil inspect() saat hasilnya rusak, di dalam transaksinya. Aman diulang. */
     public function open(BorrowingItem $item, Asset $asset, User $actor, string $notes): FollowUp
@@ -47,20 +48,22 @@ class FollowUps
         return $followUp;
     }
 
-    /** Toolman meneruskan laporan ke Kaprog. */
-    public function forward(FollowUp $followUp, User $actor, ?string $note = null): FollowUp
+    /** Toolman meneruskan laporan ke Kaprog. Dugaan penyebab dan keterangan siswa hanya untuk petugas. */
+    public function forward(FollowUp $followUp, User $actor, ?string $note = null, ?DamageCause $cause = null, ?string $statement = null): FollowUp
     {
         Gate::forUser($actor)->authorize('forward', $followUp);
 
-        return DB::transaction(function () use ($followUp, $actor, $note): FollowUp {
+        return DB::transaction(function () use ($followUp, $actor, $note, $cause, $statement): FollowUp {
             $followUp = $this->lock($followUp, [FollowUpStatus::Open], 'Laporan ini sudah diteruskan atau sudah selesai.');
             $followUp->update([
                 'status' => FollowUpStatus::Forwarded,
                 'forwarded_by' => $actor->id,
                 'forwarded_at' => now(),
                 'forward_note' => filled($note) ? trim($note) : null,
+                'suspected_cause' => $cause,
+                'student_statement' => filled($statement) ? trim($statement) : null,
             ]);
-            $this->auditStatus('followup.forwarded', $followUp, $actor, FollowUpStatus::Open);
+            $this->auditStatus('followup.forwarded', $followUp, $actor, FollowUpStatus::Open, $cause === null ? [] : ['suspected_cause' => $cause->value]);
             $this->kabar->kePeran(RoleName::Kaprog, new KerusakanDiteruskan($followUp), $actor);
 
             return $followUp;
@@ -118,8 +121,10 @@ class FollowUps
      * Menutup kasus aset yang kondisinya sudah kembali layak. Aman dipanggil berulang.
      *
      * Dipanggil AssetRegistry setelah lockBorrowings(), di dalam transaksinya.
+     *
+     * @param  array<int, mixed>  $replacements  [borrowing_component_id => sudah ada penggantinya], wajib untuk tiap kelengkapan yang dilaporkan rusak
      */
-    public function resolve(Asset $asset, User $actor): int
+    public function resolve(Asset $asset, User $actor, array $replacements = []): int
     {
         Gate::forUser($actor)->authorize('update', $asset);
 
@@ -127,8 +132,9 @@ class FollowUps
             return 0;
         }
 
-        return DB::transaction(function () use ($asset, $actor): int {
+        return DB::transaction(function () use ($asset, $actor, $replacements): int {
             $this->lockBorrowings($asset->id);
+            $replaced = $this->components->settleReplacements($asset, $replacements);
             $followUps = $this->unresolved($asset->id)->orderBy('id')->lockForUpdate()->get();
 
             foreach ($followUps as $followUp) {
@@ -143,6 +149,7 @@ class FollowUps
                 $this->auditStatus('followup.resolved', $followUp, $actor, $before, [
                     'asset' => $asset->inventory_number,
                     'condition' => $asset->condition_status->value,
+                    ...($replaced === [] ? [] : ['replacements' => $replaced]),
                 ]);
             }
 

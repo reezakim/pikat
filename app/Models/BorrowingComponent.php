@@ -17,7 +17,7 @@ class BorrowingComponent extends Model
 {
     protected $fillable = [
         'borrowing_item_id', 'component_name_snapshot', 'required_quantity', 'issued_quantity', 'returned_quantity',
-        'verification_status', 'notes', 'resolved_by', 'resolved_at',
+        'verification_status', 'notes', 'resolved_by', 'resolved_at', 'replaced_at',
     ];
 
     protected function casts(): array
@@ -28,6 +28,7 @@ class BorrowingComponent extends Model
             'returned_quantity' => 'integer',
             'verification_status' => ComponentStatus::class,
             'resolved_at' => 'datetime',
+            'replaced_at' => 'datetime',
         ];
     }
 
@@ -79,7 +80,7 @@ class BorrowingComponent extends Model
 
         $partial = $this->returned_quantity > 0 && $this->returned_quantity < $this->issued_quantity ? "kembali {$this->returned_quantity}, " : '';
 
-        return "{$this->label()} ({$partial}".mb_strtolower($this->verification_status->getLabel()).')';
+        return "{$this->label()} ({$partial}".lcfirst($this->verification_status->getLabel()).')';
     }
 
     #[Scope]

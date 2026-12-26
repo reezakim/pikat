@@ -80,7 +80,7 @@ class AssetRegistry
             }
 
             // Kondisi kembali layak: kasus kerusakannya selesai, riwayatnya tetap.
-            $this->followUps->resolve($asset, $actor);
+            $this->followUps->resolve($asset, $actor, $data['pengganti'] ?? []);
 
             if (($data['unggah_foto'] ?? null) instanceof UploadedFile) {
                 $this->photos->uploadForAsset($asset, $data['unggah_foto'], $actor);

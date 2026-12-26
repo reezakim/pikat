@@ -6,6 +6,7 @@ use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
 use App\Enums\ComponentStatus;
 use App\Enums\ConditionStatus;
+use App\Enums\DamageCause;
 use App\Enums\InspectionResult;
 use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
@@ -215,16 +216,32 @@ class BorrowingActions
                     ->default(fn (Borrowing $record): array => self::heldComponents($record)->count() === 1 ? self::heldComponents($record)->keys()->all() : [])
                     ->required()
                     ->validationMessages(['required' => 'Pilih minimal satu kelengkapan.', 'in' => 'Ada kelengkapan yang sudah diselesaikan. Tutup jendela ini, lalu buka lagi.'])
-                    ->extraAttributes(['class' => 'pikat-pilih-kelengkapan']),
+                    ->extraAttributes(['class' => 'pikat-pilih-kelengkapan'])
+                    ->live()
+                    ->afterStateUpdated(function (Get $get, Set $set, Borrowing $record, ?array $state, ?array $old): void {
+                        // Catatan yang sudah diubah Toolman tidak ditimpa.
+                        if (blank($get('damage_notes')) || $get('damage_notes') === self::damageNotes($record, $old ?? [])) {
+                            $set('damage_notes', self::damageNotes($record, $state ?? []));
+                        }
+
+                        if ($get('hasil') === 'rusak' && ! self::allDamaged($record, $state ?? [])) {
+                            $set('hasil', null);
+                        }
+                    }),
                 Radio::make('hasil')
                     ->label('Penyelesaian')
-                    ->options(['susulan' => 'Terima susulan', 'tutup' => 'Tutup tanpa kelengkapan'])
+                    ->options(fn (Get $get, Borrowing $record): array => [
+                        'susulan' => 'Terima susulan',
+                        'tutup' => 'Tutup tanpa kelengkapan',
+                        ...(self::allDamaged($record, $get('components') ?? []) ? ['rusak' => 'Rusak, laporkan ke Kaprog'] : []),
+                    ])
                     ->descriptions([
                         'susulan' => 'Kelengkapannya sudah ada di Toolman, lengkap dan baik.',
                         'tutup' => 'Unit dicatat tanpa kelengkapan ini. Peminjam berikutnya tidak menanggungnya, dan tidak ada denda.',
+                        'rusak' => 'Unitnya langsung tercatat rusak dan masuk perbaikan. Siswa tidak tertahan lagi karena ini.',
                     ])
                     ->required()
-                    ->validationMessages(['required' => 'Pilih penyelesaiannya.']),
+                    ->validationMessages(['required' => 'Pilih penyelesaiannya.', 'in' => 'Pilih penyelesaiannya.']),
                 Textarea::make('reason')
                     ->label('Alasan ditutup')
                     ->visibleJs("\$get('hasil') === 'tutup'")
@@ -234,15 +251,38 @@ class BorrowingActions
                     ->validationMessages(['required' => 'Alasan menutup tanpa kelengkapan wajib diisi.'])
                     ->maxLength(1000)
                     ->rows(2),
+                Group::make([
+                    Radio::make('cause')
+                        ->label('Dugaan penyebab')
+                        ->options(collect(DamageCause::cases())->mapWithKeys(fn (DamageCause $cause): array => [$cause->value => $cause->getLabel()])->all())
+                        ->markAsRequired()
+                        ->rule('required', fn (Get $get): bool => $get('hasil') === 'rusak')
+                        ->validationMessages(['required' => 'Pilih dugaan penyebabnya.']),
+                    Textarea::make('statement')
+                        ->label('Keterangan siswa (opsional)')
+                        ->helperText('Dugaan penyebab dan keterangan ini dibaca Toolman, Kaprog, dan Admin. Siswa tidak melihatnya.')
+                        ->maxLength(1000)
+                        ->rows(2),
+                    Textarea::make('damage_notes')
+                        ->label('Catatan kerusakan')
+                        ->default(fn (Borrowing $record): ?string => self::heldComponents($record)->count() === 1 ? self::damageNotes($record, self::heldComponents($record)->keys()->all()) : null)
+                        ->markAsRequired()
+                        ->rule('required', fn (Get $get): bool => $get('hasil') === 'rusak')
+                        ->validationMessages(['required' => 'Catatan kerusakan wajib diisi.'])
+                        ->maxLength(1000)
+                        ->rows(3),
+                ])->visibleJs("\$get('hasil') === 'rusak'"),
             ])
             ->modalSubmitActionLabel('Selesaikan')
-            ->action(fn (Action $action, Borrowing $record, array $data, LoanComponents $components) => Jalankan::aksi(
+            ->action(fn (Action $action, Borrowing $record, array $data, LoanComponents $components, BorrowingWorkflow $workflow) => Jalankan::aksi(
                 $action,
-                fn () => $data['hasil'] === 'tutup'
-                    ? $components->close($record, auth()->user(), $data['components'], $data['reason'] ?? null)
-                    : $components->receiveLate($record, auth()->user(), $data['components']),
-                $data['hasil'] === 'tutup' ? 'Kelengkapan ditutup' : 'Kelengkapan diterima',
-                'Unit yang kelengkapannya sudah selesai bisa diperiksa.',
+                fn () => match ($data['hasil']) {
+                    'rusak' => $workflow->reportDamage($record, auth()->user(), $data['components'], DamageCause::tryFrom((string) ($data['cause'] ?? '')), $data['damage_notes'] ?? null, $data['statement'] ?? null),
+                    'tutup' => $components->close($record, auth()->user(), $data['components'], $data['reason'] ?? null),
+                    default => $components->receiveLate($record, auth()->user(), $data['components']),
+                },
+                ['rusak' => 'Dilaporkan ke Kaprog', 'tutup' => 'Kelengkapan ditutup'][$data['hasil']] ?? 'Kelengkapan diterima',
+                $data['hasil'] === 'rusak' ? 'Unitnya masuk perbaikan. Kasusnya ada di menu Tindak lanjut.' : 'Unit yang kelengkapannya sudah selesai bisa diperiksa.',
             ))
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
     }
@@ -569,6 +609,30 @@ class BorrowingActions
             ->filter(fn (BorrowingComponent $component): bool => $component->isUnresolved())
             ->map(fn (BorrowingComponent $component): array => ['id' => $component->id, 'label' => "{$item->asset->inventory_number}: {$component->problem()}"]))
             ->pluck('label', 'id');
+    }
+
+    /** @param  array<int, int|string>  $ids */
+    private static function allDamaged(Borrowing $record, array $ids): bool
+    {
+        $chosen = $record->items->flatMap->components->whereIn('id', $ids);
+
+        return $chosen->isNotEmpty() && $chosen->every('verification_status', ComponentStatus::Damaged);
+    }
+
+    /**
+     * "Unit remote: Pin patah. Saat diterima: Casing tergores." Isi awal laporan rusak, supaya tidak ditulis dua kali.
+     *
+     * @param  array<int, int|string>  $ids
+     */
+    private static function damageNotes(Borrowing $record, array $ids): ?string
+    {
+        $items = $record->items->filter(fn (BorrowingItem $item): bool => $item->components->whereIn('id', $ids)->isNotEmpty());
+
+        return implode(' ', array_map(fn (string $note): string => rtrim($note, '. ').'.', [
+            ...$items->flatMap->components->whereIn('id', $ids)->filter(fn (BorrowingComponent $part): bool => filled($part->notes))
+                ->map(fn (BorrowingComponent $part): string => "{$part->component_name_snapshot}: {$part->notes}")->values()->all(),
+            ...$items->map(fn (BorrowingItem $item): ?string => $item->returnInspection?->notes)->filter()->map(fn (string $note): string => "Saat diterima: {$note}")->values()->all(),
+        ])) ?: null;
     }
 
     /** Unit yang belum bisa diperiksa, disebut di jendela Periksa. */

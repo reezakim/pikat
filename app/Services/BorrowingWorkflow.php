@@ -6,6 +6,7 @@ use App\Enums\ApprovalDecision;
 use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
 use App\Enums\ConditionStatus;
+use App\Enums\DamageCause;
 use App\Enums\ExtensionStatus;
 use App\Enums\InspectionResult;
 use App\Enums\InspectionType;
@@ -15,6 +16,7 @@ use App\Exceptions\WorkflowException;
 use App\Models\Asset;
 use App\Models\Borrowing;
 use App\Models\BorrowingItem;
+use App\Models\FollowUp;
 use App\Models\User;
 use App\Notifications\PengajuanBaru;
 use App\Notifications\PengajuanDisetujui;
@@ -22,6 +24,7 @@ use App\Notifications\PengajuanDitolak;
 use App\Support\KartuPinjam;
 use App\Support\Keranjang;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection as SupportCollection;
@@ -463,6 +466,44 @@ class BorrowingWorkflow
             ]);
 
             return $item;
+        });
+    }
+
+    /**
+     * Kelengkapan rusak dilaporkan ke Kaprog: kelengkapannya tertutup, unitnya selesai diperiksa dengan hasil rusak,
+     * dan kasusnya langsung diteruskan. Semuanya atau tidak sama sekali.
+     *
+     * @param  array<int, int|string>  $componentIds  semua kelengkapan rusak dari satu unit
+     */
+    public function reportDamage(Borrowing $borrowing, User $actor, array $componentIds, ?DamageCause $cause, ?string $notes, ?string $statement = null): FollowUp
+    {
+        $this->authorizeProcessing($actor);
+
+        $componentIds = array_values(array_unique(array_map('intval', $componentIds)));
+
+        if ($componentIds === []) {
+            throw new WorkflowException('Pilih minimal satu kelengkapan.');
+        }
+
+        if ($cause === null) {
+            throw new WorkflowException('Dugaan penyebab wajib dipilih.');
+        }
+
+        return DB::transaction(function () use ($borrowing, $actor, $componentIds, $cause, $notes, $statement): FollowUp {
+            $borrowing = Borrowing::query()->lockForUpdate()->findOrFail($borrowing->id);
+            $items = $borrowing->items()->whereHas('components', fn (Builder $components) => $components->whereKey($componentIds))->lockForUpdate()->get();
+
+            if ($items->count() > 1) {
+                throw new WorkflowException('Laporkan satu unit dulu. Penyebab dan catatan tiap unit bisa berbeda.');
+            }
+
+            $item = $items->first() ?? throw new WorkflowException('Ada kelengkapan yang sudah diselesaikan. Muat ulang halaman.');
+            $components = $this->components->confirmDamage($borrowing, $item, $this->lockAssets([$item->asset_id])->first(), $actor, $componentIds);
+            $this->inspect($item, $actor, InspectionResult::Damaged, ConditionStatus::Damaged, $notes);
+            $followUp = $this->followUps->forward(FollowUp::query()->where('borrowing_item_id', $item->id)->sole(), $actor, null, $cause, $statement);
+            $this->components->notifySettled($borrowing, $components, $actor);
+
+            return $followUp;
         });
     }
 

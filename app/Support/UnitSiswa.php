@@ -55,13 +55,14 @@ final class UnitSiswa
                 self::sebut($status(ComponentStatus::PendingVerification), 'belum'), self::sebut($status(ComponentStatus::Damaged), 'rusak'),
             ])), 'danger', Heroicon::XCircle],
             $status(ComponentStatus::Damaged)->isNotEmpty() => [1, self::sebut($status(ComponentStatus::Damaged), 'rusak'), 'danger', Heroicon::ExclamationTriangle],
-            $item->item_status === BorrowingItemStatus::FollowUp => [2, 'Rusak', 'danger', Heroicon::ExclamationTriangle],
+            $item->item_status === BorrowingItemStatus::FollowUp => [2, $item->damagedParts() === null ? 'Rusak' : "{$item->damagedParts()} rusak", 'danger', Heroicon::ExclamationTriangle],
             // Jenis yang memang tanpa kelengkapan atau belum diisi, dan pinjaman sebelum kelengkapan dicatat.
             $kelengkapan->isEmpty() => null,
             $diserahkan->isEmpty() => [5, 'Tanpa '.$kelengkapan->map(fn (BorrowingComponent $satu): string => Kelengkapan::kecil($satu->component_name_snapshot))->implode(', '), 'gray', Heroicon::MinusCircle],
             $status(ComponentStatus::Pending)->isNotEmpty() => [3, $diserahkan->map->label()->implode(', '), 'gray',
                 Kelengkapan::ikon($diserahkan->first()->component_name_snapshot),
                 $diserahkan->map(fn (BorrowingComponent $satu): array => [$satu->issued_quantity, Kelengkapan::kecil($satu->component_name_snapshot)])->values()->all()],
+            $status(ComponentStatus::DamagedConfirmed)->isNotEmpty() => [5, "{$item->damagedParts()} rusak", 'gray', Heroicon::ExclamationTriangle],
             $status(ComponentStatus::MissingConfirmed)->isNotEmpty() => [5, 'Ditutup Toolman', 'gray', Heroicon::NoSymbol],
             default => [4, 'Lengkap', 'success', Heroicon::CheckCircle],
         };
@@ -83,8 +84,6 @@ final class UnitSiswa
     /** "Adaptor belum" atau "Adaptor dan kabel USB rusak". */
     private static function sebut(Collection $kelengkapan, string $keadaan): ?string
     {
-        return $kelengkapan->isEmpty() ? null : $kelengkapan->values()
-            ->map(fn (BorrowingComponent $satu, int $urutan): string => $urutan === 0 ? $satu->component_name_snapshot : Kelengkapan::kecil($satu->component_name_snapshot))
-            ->join(', ', ' dan ')." {$keadaan}";
+        return $kelengkapan->isEmpty() ? null : Kelengkapan::gabung($kelengkapan)." {$keadaan}";
     }
 }

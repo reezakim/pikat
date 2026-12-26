@@ -26,7 +26,14 @@
             <div><dt>Transaksi</dt><dd class="pikat-nomor">{{ $kasus->borrowingItem->borrowing->transaction_number }}</dd></div>
             <div><dt>Saat diserahkan</dt><dd>{{ $kasus->checkout_condition?->getLabel() ?? 'Tidak tercatat' }}</dd></div>
             <div><dt>Saat kembali</dt><dd>{{ $kasus->return_condition->getLabel() }}</dd></div>
+            @if ($kasus->borrowingItem->damagedParts())
+                <div><dt>Yang rusak</dt><dd>{{ $kasus->borrowingItem->damagedParts() }}</dd></div>
+            @endif
             <div><dt>Catatan Toolman</dt><dd>{{ $kasus->damage_notes }}</dd></div>
+            @if ($kasus->suspected_cause)
+                <div><dt>Dugaan penyebab</dt><dd>{{ $kasus->suspected_cause->getLabel() }}</dd></div>
+                <div><dt>Keterangan siswa</dt><dd>{{ $kasus->student_statement ?? 'Tidak ada' }}</dd></div>
+            @endif
             @if ($kasus->forward_note)
                 <div><dt>Catatan tambahan</dt><dd>{{ $kasus->forward_note }}</dd></div>
             @endif

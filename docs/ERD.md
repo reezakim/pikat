@@ -235,12 +235,20 @@ Constraint aplikasi/database:
 - `required_quantity`: jumlah menurut Katalog, atau jumlah yang diserahkan bila ditambahkan untuk transaksi itu
 - `issued_quantity`: yang benar-benar diserahkan. 0 berarti tidak ikut
 - `returned_quantity`: yang kembali dalam keadaan baik. CHECK 0 <= returned <= issued
-- `verification_status`: `pending`, `matched`, `pending_verification`, `missing_confirmed`, `damaged`
+- `verification_status`: `pending`, `matched`, `pending_verification`, `missing_confirmed`, `damaged`, `damaged_confirmed` (rusak, sudah dilaporkan ke Kaprog)
 - `notes` nullable: catatan kerusakan dan alasan ditutup
-- `resolved_by` nullable FK users, `resolved_at` nullable: penyelesaian yang kurang. Wajib untuk `missing_confirmed`
+- `resolved_by` nullable FK users, `resolved_at` nullable: penyelesaian yang kurang. Wajib untuk `missing_confirmed` dan `damaged_confirmed`
+- `replaced_at` nullable: penggantinya sudah ada saat asetnya layak lagi. Hanya untuk `damaged_confirmed`
 - timestamps
 
 Snapshot menjaga histori checklist tetap stabil. `component_catalog_item_id` dan `component_asset_id` belum dibuat. Pinjaman yang diserahkan sebelum tabel ini ada tidak punya baris di sini.
+
+### `follow_ups`
+Kasus kerusakan, paling banyak satu per `borrowing_item_id` (unik). Kolom untuk laporan kelengkapan rusak:
+- `suspected_cause` nullable: `usage`, `worn_out`, `unclear`. Kosong untuk kasus dari pemeriksaan biasa
+- `student_statement` nullable: keterangan siswa yang ditulis Toolman
+
+Keduanya hanya untuk petugas. Migrasi turun `2026_12_26_000002` berhenti bila sudah ada kelengkapan `damaged_confirmed`.
 
 ### `approvals`
 - `id`

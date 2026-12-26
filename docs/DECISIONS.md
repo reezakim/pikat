@@ -509,3 +509,14 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Foto hanya tampil bila unitnya punya foto | Disetujui pemilik. Kotak kosong memakan tempat di HP | tidak
 2026-12-26 | Unit yang diserahkan tanpa kelengkapan tetap disebut: lencana "Tanpa adaptor" dan "Adaptor tidak ikut diserahkan" di rincian | Sebelumnya hanya yang jumlahnya lebih dari 0 yang tampil, jadi unitnya seperti terlewat. Siswa tetap tidak ditagih | tidak
 2026-12-26 | `BlokirPinjam` membawa judul, penjelasan, dan daftar kelengkapan untuk layar. `pesan` tetap ada untuk penolakan dan notifikasi | Layar tidak mengurai teks. Aturan penahanan tidak berubah | tidak
+
+**P42-C: kelengkapan rusak ke Kaprog**
+
+2026-12-26 | Status baru `damaged_confirmed`, terpisah dari `damaged` | `damaged` berarti masih kewajiban siswa dan menahan pemeriksaan. Yang dilaporkan sudah selesai bagi siswa | tidak
+2026-12-26 | Laporan memakai `inspect()` dan `forward()` yang ada, dalam satu transaksi database. Urutan kuncinya transaksi, item, aset, kelengkapan, lalu kasus | Aturan rusak dan penerusan tetap di satu tempat | tidak
+2026-12-26 | Admin ikut boleh melapor | Keputusan pemilik. Admin bisa menjalankan semua aksi Toolman | tidak
+2026-12-26 | Satu laporan untuk satu unit, dan semua kelengkapannya yang rusak harus dipilih bersama | Disetujui pemilik. Penyebab tiap unit bisa berbeda, dan satu unit hanya punya satu kasus | tidak
+2026-12-26 | Dugaan penyebab hanya ada di laporan kelengkapan, tidak di jendela Periksa | Di luar permintaan. Kolomnya sudah ada di kasusnya bila nanti diperlukan | ya
+2026-12-26 | Kasus dari laporan ini tidak lewat antrean "Rusak, belum diteruskan" | Langsung diteruskan. Toolman membacanya di menu Tindak lanjut | tidak
+2026-12-26 | Pengganti ditanyakan di formulir Aset, wajib, tanpa pilihan awal. Kasus yang ditutup tanpa perbaikan tidak menanyakannya | Asetnya layak lagi lewat formulir itu, dan kasusnya tertutup di sana | tidak
+2026-12-26 | Isi dugaan penyebab masuk audit log, keterangan siswa tidak | Keterangan siswa bisa berisi hal pribadi | tidak

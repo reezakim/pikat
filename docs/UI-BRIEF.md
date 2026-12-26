@@ -38,6 +38,9 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 - Serahkan: unit yang punya kelengkapan mendapat bagian sendiri berisi jumlahnya, "1 dari 1". Unit lain diringkas di satu daftar dengan keterangan "Kelengkapan belum diatur" atau "Tanpa kelengkapan". Kelengkapan lain ditambah lewat "Tambah kelengkapan".
 - Terima kembali: satu bagian per unit, centang kelengkapannya kosong dari awal, dengan tombol "Semua lengkap". Yang tidak dicentang wajib dipilih "Belum kembali" atau "Rusak". Kondisi yang sudah terlihat ditulis lewat "Tambah catatan" dan tampil di Periksa.
 - Menunggu pemeriksaan: unit yang tertahan berlencana "Adaptor belum kembali: PIKAT-PERA-063", dan tombolnya "Kelengkapan". Periksa dan Periksa sekaligus menyebut yang tertahan.
+- Selesaikan kelengkapan: "Terima susulan", "Tutup tanpa kelengkapan", dan "Rusak, laporkan ke Kaprog". Yang ketiga hanya muncul bila semua yang dicentang rusak. Isiannya: dugaan penyebab tanpa pilihan awal, keterangan siswa, dan catatan kerusakan yang sudah terisi dari Terima kembali.
+- Halaman Tindak lanjut menampilkan "Yang rusak", "Dugaan penyebab", dan "Keterangan siswa".
+- Formulir Aset menanyakan "Unit remote yang rusak, sudah ada penggantinya?" saat kondisinya diubah menjadi Baik atau Kurang baik.
 - Periksa sekaligus: unit yang diterima dengan catatan tidak tercentang dari awal.
 - Tombol utama menempel di bawah, terlihat tanpa menggulir. Hasil tampil sebagai pesan berhasil yang jelas.
 
@@ -77,6 +80,7 @@ Siswa langsung tahu ada apa, barang mana, dan harus melakukan apa.
 | Adaptor belum | Unitnya kembali, adaptornya belum |
 | Adaptor rusak | Adaptornya kembali rusak |
 | Rusak | Unitnya sedang ditindaklanjuti |
+| Unit remote rusak | Kelengkapannya sudah dilaporkan ke Kaprog. Merah selama ditangani, abu-abu setelah selesai |
 | 3 adaptor | Sedang dipegang bersama unitnya |
 | Lengkap | Kembali lengkap |
 | Tanpa adaptor | Diserahkan tanpa adaptor, jadi tidak ditagih |
@@ -85,6 +89,7 @@ Siswa langsung tahu ada apa, barang mana, dan harus melakukan apa.
 - Selesai, ditolak, dan dibatalkan: satu baris yang bisa dibuka, tanpa bilah kemajuan. Alasan ditolak, kerusakan, dan pesan Kaprog tetap di luar lipatan.
 - Ikon kelengkapan dipilih dari namanya di `App\Support\Kelengkapan::ikon()`: petir untuk adaptor, tautan untuk kabel, sinyal untuk unit utama dan remote, keping puzzle untuk lainnya.
 - Jangan menulis "hilang" sebelum Toolman menutup kasusnya.
+- Kelengkapan yang sudah dilaporkan: "Unit remote LAN Tester rusak. Sudah dilaporkan ke Kaprog." Dugaan penyebab, keterangan siswa, dan catatan petugas tidak pernah tampil di sini.
 
 ### Kaprog (hanya-baca)
 Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak lanjut. Tanpa tombol aksi.
@@ -147,6 +152,7 @@ Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak 
 | `pending_verification` | Belum kembali, perlu dicek |
 | `damaged` | Rusak, perlu dicek |
 | `missing_confirmed` | Ditutup tanpa kelengkapan |
+| `damaged_confirmed` | Rusak, dilaporkan ke Kaprog |
 
 Jangan pernah menampilkan "hilang".
 

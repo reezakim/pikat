@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ConditionStatus;
+use App\Enums\DamageCause;
 use App\Enums\FollowUpStatus;
 use App\Support\Waktu;
 use Illuminate\Database\Eloquent\Model;
@@ -15,12 +16,14 @@ class FollowUp extends Model
     protected $fillable = [
         'borrowing_item_id', 'asset_id', 'student_id', 'status', 'damage_notes', 'checkout_condition', 'return_condition',
         'forwarded_by', 'forwarded_at', 'forward_note', 'resolved_at', 'resolved_by', 'resolved_condition', 'closing_reason',
+        'suspected_cause', 'student_statement',
     ];
 
     protected function casts(): array
     {
         return [
             'status' => FollowUpStatus::class,
+            'suspected_cause' => DamageCause::class,
             'checkout_condition' => ConditionStatus::class,
             'return_condition' => ConditionStatus::class,
             'resolved_condition' => ConditionStatus::class,
@@ -73,7 +76,9 @@ class FollowUp extends Model
     /** Riwayat untuk petugas. Tetap tampil setelah aset diperbaiki. */
     public function historyLine(): string
     {
-        return "Rusak saat dikembalikan (catatan: {$this->damage_notes}). ".match ($this->status) {
+        $cause = $this->suspected_cause === null ? '' : "Dugaan penyebab: {$this->suspected_cause->getLabel()}. ";
+
+        return "Rusak saat dikembalikan (catatan: {$this->damage_notes}). {$cause}".match ($this->status) {
             FollowUpStatus::Open => 'Belum diteruskan ke Kaprog.',
             FollowUpStatus::Forwarded => 'Diteruskan ke Kaprog pada '.Waktu::tampil($this->forwarded_at).'.',
             FollowUpStatus::Notified => 'Kaprog sudah mengirim pesan ke siswa.',

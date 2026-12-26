@@ -7,7 +7,7 @@ use App\Models\Borrowing;
 use App\Models\BorrowingComponent;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Siswa: kelengkapan yang kurang sudah diterima susulan, atau ditutup Toolman tanpa barangnya. */
+/** Siswa: kelengkapan yang kurang sudah diterima susulan, ditutup Toolman tanpa barangnya, atau dilaporkan rusak ke Kaprog. */
 class KelengkapanSelesai extends PemberitahuanPikat
 {
     /** @param  Collection<int, BorrowingComponent>  $kelengkapan */
@@ -18,15 +18,24 @@ class KelengkapanSelesai extends PemberitahuanPikat
 
     public function judul(): string
     {
-        return $this->diterima() ? 'Kelengkapan sudah diterima' : 'Kelengkapan ditutup Toolman';
+        return match ($this->hasil()) {
+            ComponentStatus::Matched => 'Kelengkapan sudah diterima',
+            ComponentStatus::DamagedConfirmed => 'Kerusakan dilaporkan ke Kaprog',
+            default => 'Kelengkapan ditutup Toolman',
+        };
     }
 
     public function isi(): string
     {
         $daftar = $this->kelengkapan->map(fn (BorrowingComponent $satu): string => "{$satu->component_name_snapshot} ({$satu->borrowingItem->asset->inventory_number})")->implode(', ');
 
-        return self::potong("{$this->pinjaman->transaction_number}: {$daftar}", 300)
-            .($this->diterima() ? ' sudah diterima.' : ' ditutup tanpa barangnya.')
+        $hasil = match ($this->hasil()) {
+            ComponentStatus::Matched => ' sudah diterima.',
+            ComponentStatus::DamagedConfirmed => ' rusak. Sudah dilaporkan ke Kaprog.',
+            default => ' ditutup tanpa barangnya.',
+        };
+
+        return self::potong("{$this->pinjaman->transaction_number}: {$daftar}", 300).$hasil
             .($this->semuaSelesai ? ' Tidak ada lagi yang harus kamu bawa.' : ' Masih ada yang lain, cek Pinjaman saya.');
     }
 
@@ -35,9 +44,9 @@ class KelengkapanSelesai extends PemberitahuanPikat
         return self::tautanSiswa($this->pinjaman);
     }
 
-    private function diterima(): bool
+    private function hasil(): ComponentStatus
     {
-        return $this->kelengkapan->first()->verification_status === ComponentStatus::Matched;
+        return $this->kelengkapan->first()->verification_status;
     }
 
     protected function ikon(): string

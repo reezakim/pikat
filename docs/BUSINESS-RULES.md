@@ -65,6 +65,9 @@
 - BR-052a: Tiap kelengkapan dicek saat barang diterima: lengkap, belum kembali, atau rusak (catatan wajib). Yang belum dicek menggagalkan penerimaan, tidak dianggap belum kembali.
 - BR-052b: Selama ada kelengkapan yang belum kembali atau rusak, unitnya tidak bisa diperiksa dan tidak tersedia. Unit lain di transaksi itu tetap bisa diperiksa.
 - BR-052c: Toolman menyelesaikannya dengan Terima susulan, atau Tutup tanpa kelengkapan dengan alasan wajib. Pelaku, waktu, dan alasannya tercatat.
+- BR-052d: Kelengkapan yang rusak juga bisa dilaporkan ke Kaprog. Dalam satu langkah, kelengkapannya tertutup, unitnya selesai diperiksa dengan hasil rusak, dan satu kasus Tindak Lanjut diteruskan. Dugaan penyebab wajib dipilih; keterangan siswa opsional. Satu laporan untuk satu unit, berisi semua kelengkapannya yang rusak. Ditolak bila kelengkapan lain di unit itu belum kembali.
+- BR-052e: Dugaan penyebab, keterangan siswa, dan catatan kerusakan hanya untuk petugas. Tidak ditampilkan ke siswa dan tidak menimbulkan denda, sanksi, atau kewajiban mengganti (BR-067).
+- BR-052f: Saat aset yang kelengkapannya dilaporkan rusak dicatat layak lagi, petugas menyatakan apakah penggantinya sudah ada. Bila belum, Serahkan berikutnya mulai dari jumlah yang masih baik.
 - BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
 - BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
 - BR-054a: Beberapa unit dari satu transaksi boleh diperiksa sekaligus hanya bila semuanya layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu.
@@ -83,7 +86,7 @@
 - BR-065: Pelepasan wajib mencatat alasan, aktor, dan waktu.
 - BR-066: Restriction tidak menghapus atau mengubah transaksi sumber.
 - BR-067: Tidak ada denda atau sanksi tambahan tanpa keputusan resmi sekolah.
-- BR-068: Siswa yang kelengkapan pinjamannya belum kembali atau rusak belum bisa mengajukan Pinjam atau Minta. **Disetujui pemilik 26 Desember 2026, menunggu pengesahan sekolah.**
+- BR-068: Siswa yang kelengkapan pinjamannya belum kembali atau rusak belum bisa mengajukan Pinjam atau Minta. Yang rusak tidak menahan lagi setelah dilaporkan ke Kaprog. **Disetujui pemilik 26 Desember 2026, menunggu pengesahan sekolah.**
   - Ini kewajiban yang belum selesai, bukan hukuman: tanpa hitung mundur, tanpa denda, tanpa kewajiban mengganti, dan lepas sendiri begitu semuanya diselesaikan.
   - Dinilai setelah "lewat tenggat" dan sebelum sanksi yang berjalan. Penolakannya tidak memulai sanksi yang menunggu.
   - Pengajuan yang sudah terkirim tetap diproses Toolman.

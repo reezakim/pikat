@@ -16,6 +16,8 @@ enum ComponentStatus: string implements HasColor, HasIcon, HasLabel
     case PendingVerification = 'pending_verification';
     case Damaged = 'damaged';
     case MissingConfirmed = 'missing_confirmed';
+    /** Rusak, unitnya masuk perbaikan dan kasusnya di Kaprog. Bukan lagi kewajiban siswa. */
+    case DamagedConfirmed = 'damaged_confirmed';
 
     public function getLabel(): string
     {
@@ -25,6 +27,7 @@ enum ComponentStatus: string implements HasColor, HasIcon, HasLabel
             self::PendingVerification => 'Belum kembali, perlu dicek',
             self::Damaged => 'Rusak, perlu dicek',
             self::MissingConfirmed => 'Ditutup tanpa kelengkapan',
+            self::DamagedConfirmed => 'Rusak, dilaporkan ke Kaprog',
         };
     }
 
@@ -35,7 +38,7 @@ enum ComponentStatus: string implements HasColor, HasIcon, HasLabel
             self::Matched => 'success',
             self::PendingVerification => 'warning',
             self::Damaged => 'danger',
-            self::MissingConfirmed => 'gray',
+            self::MissingConfirmed, self::DamagedConfirmed => 'gray',
         };
     }
 
@@ -45,7 +48,7 @@ enum ComponentStatus: string implements HasColor, HasIcon, HasLabel
             self::Pending => Heroicon::ArrowUpRight,
             self::Matched => Heroicon::CheckCircle,
             self::PendingVerification => Heroicon::Clock,
-            self::Damaged => Heroicon::ExclamationTriangle,
+            self::Damaged, self::DamagedConfirmed => Heroicon::ExclamationTriangle,
             self::MissingConfirmed => Heroicon::NoSymbol,
         };
     }

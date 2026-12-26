@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use App\Enums\BorrowingItemStatus;
+use App\Enums\ComponentStatus;
+use App\Enums\FollowUpStatus;
 use App\Enums\InspectionType;
 use App\Enums\TrackingMode;
+use App\Support\Kelengkapan;
 use App\Support\Ringkas;
 use App\Support\Satuan;
 use Illuminate\Database\Eloquent\Model;
@@ -96,6 +99,24 @@ class BorrowingItem extends Model
     public function componentText(): ?string
     {
         return $this->components->where('issued_quantity', '>', 0)->map(fn (BorrowingComponent $component): string => $component->detail())->implode(', ') ?: null;
+    }
+
+    /** Kelengkapan yang membuat unit ini rusak: "Unit remote" atau "Unit utama dan unit remote", atau null. */
+    public function damagedParts(): ?string
+    {
+        return Kelengkapan::gabung($this->components->where('verification_status', ComponentStatus::DamagedConfirmed));
+    }
+
+    /** Kabar kerusakan untuk siswa, tanpa dugaan penyebab dan catatan petugas. */
+    public function studentDamageLine(): string
+    {
+        $parts = $this->damagedParts();
+
+        return match (true) {
+            $parts === null => $this->followUp->studentLine(),
+            $this->followUp->status === FollowUpStatus::Forwarded => "{$parts} {$this->studentName()} rusak. Sudah dilaporkan ke Kaprog.",
+            default => "{$parts} {$this->studentName()} rusak. {$this->followUp->studentLine()}",
+        };
     }
 
     public function isRequest(): bool
