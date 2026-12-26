@@ -2,6 +2,7 @@
 
 ## Belum dirilis
 
+- **Paket yang punya celah keamanan diperbarui**, termasuk Laravel 13.49.0 dan PHP 8.4.29. `composer audit` turun dari 52 peringatan menjadi 0. Di demo lewat Cloudflare, alamat IP pengunjung tidak bisa dipalsukan lagi, jadi batas login dan audit log memakai IP yang benar. Perlu build ulang. Tidak ada migrasi.
 - **Notifikasi dan antrean bisa berubah seketika.** Pengajuan baru langsung muncul di Meja Toolman beserta lonceng dan suaranya, dan persetujuan langsung tampil di Pinjaman saya, tanpa memuat ulang. Bawaannya mati. Nyalakan dengan `bin/siapkan-env realtime`, lihat RUNBOOK. Bila layanannya mati, halaman tetap diperbarui lewat polling seperti sebelumnya.
 - Isian di jendela yang sedang terbuka tidak hilang saat ada kabar baru. Halaman disegarkan setelah jendelanya ditutup.
 - Paket baru `laravel/reverb`, ekstensi PHP `pcntl`, dan container `reverb` (opsional). Tidak ada migrasi. Perlu build ulang.

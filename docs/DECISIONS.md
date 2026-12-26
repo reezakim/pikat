@@ -546,3 +546,8 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | Ekstensi `pcntl` ditambahkan ke image | `reverb:start` langsung gagal tanpa konstanta SIGINT dan SIGTERM | tidak
 2026-12-26 | `bin/siapkan-env realtime` dan `realtime-mati` hanya mengubah baris miliknya. Mode `demo` dan `production` membawa kunci Reverb lama, tetapi saklarnya kembali mati | Menyalakan fitur tidak boleh mengembalikan pengaturan lain ke template | tidak
 2026-12-26 | Ringkasan dan Pesan siswa tidak ikut disegarkan oleh sinyal | Di luar permintaan. Ringkasan tetap polling | ya: bila Kaprog perlu Ringkasan real time
+
+**P44: pembaruan paket keamanan**
+
+2026-12-26 | Image dipin: php:8.4.29-apache dan composer:2.11.4, menggantikan versi keduanya di baris 2026-12-06. Image lain tetap | Pembaruan keamanan bersama 32 paket Composer. Tidak ada versi mayor yang naik | tidak
+2026-12-26 | Catatan 2026-12-09 bahwa `TRUSTED_PROXIES=*` hanya memercayai penyambung langsung baru benar sejak PIKAT memakai laravel/framework 13.49.0 (perbaikannya masuk di 13.45.0). Di 13.44.1 `*` memercayai seluruh rantai X-Forwarded-For. Dikunci dengan tes | Diuji di kedua versi dengan `X-Forwarded-For: 1.2.3.4, 203.0.113.9`: versi lama membaca 1.2.3.4, versi baru 203.0.113.9. Sebelum diperbarui, IP di demo bisa dipalsukan pengunjung | tidak
