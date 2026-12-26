@@ -31,7 +31,7 @@ class CatalogItem extends Model
     protected $fillable = [
         'category_id', 'type_id', 'manufacturer_id', 'model', 'name', 'specification', 'tracking_mode', 'unit',
         'is_borrowable', 'is_consumable', 'is_returnable', 'is_active', 'borrow_cutoff_time',
-        'max_per_request', 'low_stock_threshold', 'kelompok_siswa',
+        'max_per_request', 'low_stock_threshold', 'kelompok_siswa', 'kelengkapan',
     ];
 
     protected $attributes = [
@@ -134,6 +134,8 @@ class CatalogItem extends Model
             'is_active' => 'boolean',
             'max_per_request' => 'integer',
             'low_stock_threshold' => 'integer',
+            // Lihat App\Support\Kelengkapan. null = belum diisi, [] = tanpa kelengkapan.
+            'kelengkapan' => 'array',
         ];
     }
 
@@ -220,6 +222,13 @@ class CatalogItem extends Model
             ->where('is_borrowable', true)
             ->where('is_consumable', false)
             ->where('tracking_mode', TrackingMode::Individual);
+    }
+
+    /** Jenis pinjaman yang kelengkapannya belum diisi dan belum dinyatakan tanpa kelengkapan. */
+    #[Scope]
+    protected function withoutKelengkapan(Builder $query): void
+    {
+        $query->whereNull('kelengkapan')->where('is_consumable', false);
     }
 
     /** Barang di tab Pinjam. */

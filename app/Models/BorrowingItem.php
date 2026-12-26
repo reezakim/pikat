@@ -75,9 +75,27 @@ class BorrowingItem extends Model
         return $this->hasOne(Inspection::class)->where('inspection_type', InspectionType::Return);
     }
 
+    /** Kelengkapan yang dicatat saat unit ini diserahkan. */
+    public function components(): HasMany
+    {
+        return $this->hasMany(BorrowingComponent::class)->orderBy('id');
+    }
+
     public function followUp(): HasOne
     {
         return $this->hasOne(FollowUp::class);
+    }
+
+    /** Selama ada yang belum selesai, unitnya tidak bisa diperiksa. */
+    public function hasUnresolvedComponents(): bool
+    {
+        return $this->components->contains(fn (BorrowingComponent $component): bool => $component->isUnresolved());
+    }
+
+    /** Kelengkapan yang benar-benar diserahkan dan hasilnya, atau null. */
+    public function componentText(): ?string
+    {
+        return $this->components->where('issued_quantity', '>', 0)->map(fn (BorrowingComponent $component): string => $component->detail())->implode(', ') ?: null;
     }
 
     public function isRequest(): bool

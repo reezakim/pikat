@@ -43,7 +43,7 @@ class BorrowingResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp.resolver', 'items.followUp.asset', 'approver', 'extensions']);
+        return parent::getEloquentQuery()->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components', 'items.followUp.resolver', 'items.followUp.asset', 'approver', 'extensions']);
     }
 
     public static function table(Table $table): Table

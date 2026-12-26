@@ -24,7 +24,7 @@ abstract class AntreanPeminjaman extends Antrean
         $query = Borrowing::query()
             ->where('status', $this->status())
             ->search($this->cari)
-            ->with(['user', 'items.catalogItem', 'items.asset'])
+            ->with(['user', 'items.catalogItem', 'items.asset', 'items.components'])
             ->orderByRaw('COALESCE(approved_due_at, requested_due_at, requested_at)');
 
         return $this->siapkan($table, $query, ...$this->teks())

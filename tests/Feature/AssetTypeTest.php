@@ -405,6 +405,21 @@ it('mewariskan larangan pinjam dan batas jam ke jenis baru', function () {
         ->and(CatalogItem::query()->listed()->whereKey($baru->id)->exists())->toBeFalse();
 });
 
+it('mewariskan kelengkapan hanya bila semua jenis lama sama', function (?array $satu, ?array $dua, ?array $hasil) {
+    $this->jenisLama->update(['kelengkapan' => $satu]);
+    ($this->lama)(1);
+    ($this->lama)(2, [], CatalogItem::factory()->create(['kelengkapan' => $dua]));
+
+    ($this->perbarui)([[], ['unit_ke' => '2']]);
+
+    expect(CatalogItem::whereNotNull('type_id')->sole()->kelengkapan)->toBe($hasil);
+})->with([
+    'sama' => [[['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 1]]],
+    'berbeda' => [[['nama' => 'Adaptor', 'jumlah' => 1]], [['nama' => 'Adaptor', 'jumlah' => 2]], null],
+    'satu belum diisi' => [[], null, null],
+    'sama-sama tanpa kelengkapan' => [[], [], []],
+]);
+
 it('tidak memindahkan unit tersembunyi ke jenis yang boleh dipinjam', function () {
     ($this->jalankan)([['source_reference' => 'REF-BARU']]);
     CatalogItem::whereNotNull('type_id')->update(['is_borrowable' => true]);

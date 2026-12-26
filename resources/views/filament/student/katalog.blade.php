@@ -112,6 +112,9 @@
                                 @endforeach
                             </ul>
                         @endif
+                        @if ($kartu->kelengkapan())
+                            <p class="pikat-kecil">{{ $kartu->kelengkapan() }}</p>
+                        @endif
                         @if ($kartu->labelBatasJam())
                             <p class="pikat-kecil">Dipinjamkan sampai {{ $kartu->labelBatasJam() }} WIB. Lewat jam itu masih bisa diajukan, Toolman yang memutuskan.</p>
                         @endif

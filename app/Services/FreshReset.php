@@ -34,7 +34,7 @@ class FreshReset
     /** @var array<string, list<string>> */
     public const DELETED = [
         'Peminjaman, permintaan, dan turunannya' => [
-            'borrowings', 'borrowing_items', 'approvals', 'inspections', 'due_extensions', 'borrowing_sanctions', 'follow_ups', 'follow_up_messages',
+            'borrowings', 'borrowing_items', 'borrowing_components', 'approvals', 'inspections', 'due_extensions', 'borrowing_sanctions', 'follow_ups', 'follow_up_messages',
         ],
         'Stok' => ['stock_balances', 'stock_movements'],
         'Audit log' => ['audit_logs'],

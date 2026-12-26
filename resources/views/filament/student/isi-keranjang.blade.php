@@ -4,7 +4,12 @@
         <dd>
             @forelse ($isi as ['kartu' => $kartu, 'jumlah' => $jumlah, 'batas' => $batas])
                 <div class="pikat-isi-keranjang" wire:key="isi-{{ $kartu->id() }}">
-                    <span>{{ $kartu->nama }}</span>
+                    <span>
+                        {{ $kartu->nama }}
+                        @if ($kartu->kelengkapan())
+                            <span class="pikat-baris pikat-kecil">{{ $kartu->kelengkapan() }}</span>
+                        @endif
+                    </span>
                     @include('filament.student.pengatur-jumlah')
                 </div>
             @empty

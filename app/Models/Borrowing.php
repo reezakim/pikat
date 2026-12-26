@@ -116,6 +116,18 @@ class Borrowing extends Model
         return $undecided ? $this->items : $this->items->reject(fn (BorrowingItem $item): bool => $item->item_status === BorrowingItemStatus::Rejected);
     }
 
+    /**
+     * Kelengkapan yang benar-benar diserahkan beserta hasilnya. Unit dengan isi yang sama digabung.
+     *
+     * @return array<string, string> [nomor unit yang diringkas => kelengkapan]
+     */
+    public function componentLines(): array
+    {
+        return $this->items->toBase()->filter(fn (BorrowingItem $item): bool => $item->componentText() !== null)
+            ->groupBy(fn (BorrowingItem $item): string => $item->componentText())
+            ->mapWithKeys(fn (Collection $same, string $text): array => [Ringkas::nomor($same->pluck('asset.inventory_number')) => $text])->all();
+    }
+
     /** Pinjaman yang disetujui sebagian, misal ["Tablet: diminta 5, disetujui 3"]. */
     public function shortages(): array
     {

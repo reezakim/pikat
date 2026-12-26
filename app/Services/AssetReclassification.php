@@ -95,12 +95,14 @@ class AssetReclassification
 
             if ($old->id !== $kind['id']) {
                 // Barang yang tidak boleh dipinjam tidak menjadi boleh hanya karena jenisnya dirapikan.
-                $inherited = $inherit[$kind['key']] ?? ['is_borrowable' => true, 'borrow_cutoff_time' => null, 'kelompok_siswa' => null, 'max_per_request' => null];
+                $inherited = $inherit[$kind['key']] ?? ['is_borrowable' => true, 'borrow_cutoff_time' => null, 'kelompok_siswa' => null, 'max_per_request' => null, 'kelengkapan' => $old->kelengkapan];
                 $inherit[$kind['key']] = [
                     'is_borrowable' => $inherited['is_borrowable'] && $old->is_borrowable && $old->is_active,
                     'borrow_cutoff_time' => min(array_filter([$inherited['borrow_cutoff_time'], $old->borrow_cutoff_time]) ?: [null]),
                     'kelompok_siswa' => $inherited['kelompok_siswa'] ?? $old->kelompok_siswa,
                     'max_per_request' => min(array_filter([$inherited['max_per_request'], $old->max_per_request]) ?: [null]),
+                    // Kelengkapan yang berbeda tidak ditebak, jadi menjadi belum diisi.
+                    'kelengkapan' => $inherited['kelengkapan'] === $old->kelengkapan ? $old->kelengkapan : null,
                 ];
             }
 

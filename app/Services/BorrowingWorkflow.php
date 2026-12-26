@@ -32,7 +32,7 @@ use Illuminate\Support\Str;
 /**
  * Satu-satunya tempat yang mengubah status peminjaman. Alur Minta ada di ConsumableWorkflow, kecuali penolakan.
  *
- * Urutan kunci selalu sama: transaksi, lalu item, lalu aset (urut id), supaya tidak saling mengunci.
+ * Urutan kunci selalu sama: transaksi, lalu item, lalu aset (urut id), lalu kelengkapan, supaya tidak saling mengunci.
  */
 class BorrowingWorkflow
 {
@@ -41,6 +41,7 @@ class BorrowingWorkflow
         private LoanGroups $groups,
         private SanctionService $sanctions,
         private FollowUps $followUps,
+        private LoanComponents $components,
         private Pemberitahuan $kabar,
     ) {}
 
@@ -278,17 +279,21 @@ class BorrowingWorkflow
         });
     }
 
-    /** Serah-terima fisik. Di sinilah aset menjadi "dipinjam" (BR-040). */
-    public function checkout(Borrowing $borrowing, User $actor, ?string $notes = null): Borrowing
+    /**
+     * Serah-terima fisik. Di sinilah aset menjadi "dipinjam" (BR-040).
+     *
+     * @param  array<int, list<array{nama: string, jumlah: int|string}>>  $components  [borrowing_item_id => kelengkapan yang ikut diserahkan]
+     */
+    public function checkout(Borrowing $borrowing, User $actor, ?string $notes = null, array $components = []): Borrowing
     {
         $this->authorizeProcessing($actor);
 
-        return DB::transaction(function () use ($borrowing, $actor, $notes): Borrowing {
+        return DB::transaction(function () use ($borrowing, $actor, $notes, $components): Borrowing {
             $borrowing = $this->lock($borrowing, BorrowingStatus::Approved, 'Transaksi ini tidak sedang menunggu diambil.');
             $this->refuseRequest($borrowing);
 
             // Baris yang ditolak saat disetujui sebagian tidak punya aset.
-            $items = $borrowing->items()->where('item_status', BorrowingItemStatus::Approved)->lockForUpdate()->get();
+            $items = $borrowing->items()->where('item_status', BorrowingItemStatus::Approved)->with('catalogItem')->lockForUpdate()->get();
             $assets = $this->lockAssets($items->pluck('asset_id')->all());
 
             foreach ($items as $item) {
@@ -310,6 +315,7 @@ class BorrowingWorkflow
                 ]);
             }
 
+            $this->components->issue($items, $components);
             $borrowing->update(['status' => BorrowingStatus::Active]);
 
             $this->auditStatus('borrowing.checked_out', $borrowing, $actor, BorrowingStatus::Approved, [
@@ -321,11 +327,14 @@ class BorrowingWorkflow
     }
 
     /**
-     * Penerimaan fisik. Aset belum tersedia sampai pemeriksaan selesai (BR-051).
+     * Penerimaan fisik. Aset belum tersedia sampai pemeriksaan selesai (BR-051). Kelengkapan yang kurang tidak menunda
+     * waktu terimanya, jadi unit yang kembali tepat waktu tidak dinilai terlambat (BR-055).
      *
      * @param  array<int, int|string>  $itemIds
+     * @param  array<int, array{status?: mixed, kembali?: mixed, catatan?: ?string}>  $components  [borrowing_component_id => hasil], lihat LoanComponents::check()
+     * @param  array<int, ?string>  $notes  [borrowing_item_id => kondisi yang terlihat saat diterima]
      */
-    public function receive(Borrowing $borrowing, User $actor, array $itemIds): Borrowing
+    public function receive(Borrowing $borrowing, User $actor, array $itemIds, array $components = [], array $notes = []): Borrowing
     {
         $this->authorizeProcessing($actor);
 
@@ -335,7 +344,13 @@ class BorrowingWorkflow
             throw new WorkflowException('Pilih minimal satu unit yang diterima.');
         }
 
-        return DB::transaction(function () use ($borrowing, $actor, $itemIds): Borrowing {
+        $notes = array_filter(array_map(fn (?string $note): string => trim((string) $note), $notes));
+
+        if (array_diff(array_keys($notes), $itemIds) !== []) {
+            throw new WorkflowException('Ada catatan untuk unit yang tidak diterima. Centang unitnya, atau hapus catatannya.');
+        }
+
+        return DB::transaction(function () use ($borrowing, $actor, $itemIds, $components, $notes): Borrowing {
             $borrowing = Borrowing::query()->lockForUpdate()->findOrFail($borrowing->id);
             $before = $borrowing->status;
 
@@ -362,14 +377,19 @@ class BorrowingWorkflow
                     'inspection_type' => InspectionType::Return,
                     'received_by' => $actor->id,
                     'received_at' => $receivedAt,
+                    'notes' => $notes[$item->id] ?? null,
                 ]);
             }
+
+            $items->each(fn (BorrowingItem $item) => $item->setRelation('asset', $assets->get($item->asset_id)));
+            $unresolved = $this->components->check($borrowing, $items, $components, $actor);
 
             $borrowing->refreshStatus();
             $this->sanctions->registerLateReturn($borrowing);
 
             $this->auditStatus('borrowing.received', $borrowing, $actor, $before, [
                 'assets' => $assets->pluck('inventory_number')->values()->all(),
+                ...($unresolved === [] ? [] : ['components' => $unresolved]),
             ]);
 
             return $borrowing;
@@ -410,14 +430,17 @@ class BorrowingWorkflow
             }
 
             $asset = $this->lockAssets([$item->asset_id])->first();
+            $this->components->refuseUnresolved($item, $asset);
             $passed = $result === InspectionResult::Passed;
+            $inspection = $item->returnInspection()->firstOrFail();
 
-            $item->returnInspection()->firstOrFail()->update([
+            $inspection->update([
                 'inspected_by' => $actor->id,
                 'completed_at' => now(),
                 'overall_result' => $result,
                 'condition_status' => $condition,
-                'notes' => $notes,
+                // Catatan saat diterima tidak hilang bila pemeriksaannya tanpa catatan.
+                'notes' => $notes ?? $inspection->notes,
             ]);
 
             $asset->update([

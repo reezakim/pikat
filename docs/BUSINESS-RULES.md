@@ -51,21 +51,29 @@
 
 - BR-040: Barang dianggap dipinjam setelah serah-terima dicatat.
 - BR-041: Checkout mencatat petugas, waktu, kondisi awal, dan jumlah yang benar-benar diberikan.
-- BR-042: Komponen paket disalin menjadi snapshot transaksi agar perubahan template tidak mengubah transaksi lama.
+- BR-042: Kelengkapan dari Katalog (dan komponen paket, bila nanti dibuat) disalin menjadi snapshot transaksi agar perubahan template tidak mengubah transaksi lama.
+- BR-042a: Toolman boleh mengurangi jumlah kelengkapan atau menambah yang lain untuk satu transaksi. Hanya yang benar-benar diserahkan yang ditagih.
+- BR-042b: Bila kelengkapan terakhir unit itu ditutup tanpa barangnya, jumlah awalnya mengikuti yang masih ada (biasanya 0), supaya peminjam berikutnya tidak menanggungnya.
+- BR-042c: Jenis baru dibuka untuk siswa setelah kelengkapannya diisi atau dinyatakan "Tanpa kelengkapan". Jenis yang sudah terbuka tetap terbuka. `pikat:izin-siswa` hanya memberi peringatan.
 - BR-043: Pengurangan stok dan perubahan status aset harus atomik dengan pencatatan transaksi.
 
 ## 6. Return dan inspection
 
 - BR-050: Waktu barang diterima secara fisik berbeda dari waktu pemeriksaan selesai.
 - BR-051: Barang yang diterima belum otomatis tersedia kembali.
-- BR-052: Komponen yang belum ditemukan diberi status `pending_verification`; jangan langsung dinyatakan hilang.
+- BR-052: Kelengkapan yang belum kembali diberi status `pending_verification`; jangan langsung dinyatakan hilang.
+- BR-052a: Tiap kelengkapan dicek saat barang diterima: lengkap, belum kembali, atau rusak (catatan wajib). Yang belum dicek menggagalkan penerimaan, tidak dianggap belum kembali.
+- BR-052b: Selama ada kelengkapan yang belum kembali atau rusak, unitnya tidak bisa diperiksa dan tidak tersedia. Unit lain di transaksi itu tetap bisa diperiksa.
+- BR-052c: Toolman menyelesaikannya dengan Terima susulan, atau Tutup tanpa kelengkapan dengan alasan wajib. Pelaku, waktu, dan alasannya tercatat.
 - BR-053: Kondisi rusak harus dicatat dan dapat memicu maintenance.
 - BR-054: Aset individual baru kembali `ready` setelah pemeriksaan selesai dan dinyatakan layak.
 - BR-054a: Beberapa unit dari satu transaksi boleh diperiksa sekaligus hanya bila semuanya layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu.
-- BR-055: Pemeriksaan internal yang tertunda bukan keterlambatan siswa jika barang diserahkan tepat waktu.
+- BR-055: Pemeriksaan internal yang tertunda bukan keterlambatan siswa jika barang diserahkan tepat waktu. Kelengkapan yang kurang juga tidak mengubah waktu terima: unit yang kembali tepat waktu tidak dinilai terlambat.
 - BR-056: Transaksi hanya selesai jika semua item telah diselesaikan, dikembalikan, dikonsumsi sesuai aturan, atau memiliki resolusi yang disetujui Toolman.
 
 ## 7. Restriction
+
+> Catatan: BR-060 dan bagian 9 adalah rancangan awal. Yang berlaku sejak 30 November 2026 adalah sanksi keterlambatan di `DECISIONS.md` (P10): barang lewat tenggat yang belum kembali menahan pengajuan, dan pengembalian terlambat menimbulkan sanksi 24 jam yang mulai saat siswa menekan Pinjam atau Minta. "Kewajiban pengembalian" di BR-060 berarti unitnya, bukan kelengkapannya.
 
 - BR-060: Restriction aktif segera setelah waktu melewati tenggat yang disetujui, tanpa grace period, jika masih ada kewajiban pengembalian yang belum dipenuhi.
 - BR-061: Sistem memeriksa restriction sebelum menerima pengajuan baru.
@@ -75,6 +83,11 @@
 - BR-065: Pelepasan wajib mencatat alasan, aktor, dan waktu.
 - BR-066: Restriction tidak menghapus atau mengubah transaksi sumber.
 - BR-067: Tidak ada denda atau sanksi tambahan tanpa keputusan resmi sekolah.
+- BR-068: Siswa yang kelengkapan pinjamannya belum kembali atau rusak belum bisa mengajukan Pinjam atau Minta. **Disetujui pemilik 26 Desember 2026, menunggu pengesahan sekolah.**
+  - Ini kewajiban yang belum selesai, bukan hukuman: tanpa hitung mundur, tanpa denda, tanpa kewajiban mengganti, dan lepas sendiri begitu semuanya diselesaikan.
+  - Dinilai setelah "lewat tenggat" dan sebelum sanksi yang berjalan. Penolakannya tidak memulai sanksi yang menunggu.
+  - Pengajuan yang sudah terkirim tetap diproses Toolman.
+  - Dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`. Pencatatan dan penyelesaiannya tetap jalan.
 
 ## 8. Audit dan integritas
 

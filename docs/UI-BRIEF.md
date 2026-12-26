@@ -35,12 +35,18 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
 - Isinya "Bisa dipinjamkan (N)" berupa daftar centang, dan "Tidak bisa dipinjamkan (N)" yang tertutup dan dikelompokkan menurut alasannya: "Rusak berat", "Terpasang tetap".
 - Boleh memilih kurang dari yang diminta. Kelompok tanpa pilihan ditolak, kecuali "Tidak diberikan" dicentang.
 - Unit tidak pernah tercentang sendiri saat jendela dibuka. "Pilihkan N unit" mencentangnya atas permintaan Toolman.
+- Serahkan: unit yang punya kelengkapan mendapat bagian sendiri berisi jumlahnya, "1 dari 1". Unit lain diringkas di satu daftar dengan keterangan "Kelengkapan belum diatur" atau "Tanpa kelengkapan". Kelengkapan lain ditambah lewat "Tambah kelengkapan".
+- Terima kembali: satu bagian per unit, centang kelengkapannya kosong dari awal, dengan tombol "Semua lengkap". Yang tidak dicentang wajib dipilih "Belum kembali" atau "Rusak". Kondisi yang sudah terlihat ditulis lewat "Tambah catatan" dan tampil di Periksa.
+- Menunggu pemeriksaan: unit yang tertahan berlencana "Adaptor belum kembali: PIKAT-PERA-063", dan tombolnya "Kelengkapan". Periksa dan Periksa sekaligus menyebut yang tertahan.
+- Periksa sekaligus: unit yang diterima dengan catatan tidak tercentang dari awal.
 - Tombol utama menempel di bawah, terlihat tanpa menggulir. Hasil tampil sebagai pesan berhasil yang jelas.
 
 ### 3. Katalog siswa
 - Pencarian + filter kategori.
 - Satu kartu per kelompok barang: nama kelompok, "Tersedia N dari M unit", rincian merek dan model bisa dibuka.
 - Tombol "Pinjam", lalu tombol kurang dan tambah untuk jumlahnya, keranjang kecil, lalu formulir singkat (tujuan, tenggat yang diminta).
+- Kartu dan jendela Ajukan menyebut "Termasuk: 1 Adaptor. Wajib kembali lengkap." Bila berbeda dalam satu kelompok: "Kelengkapan mengikuti unit yang diberikan."
+- Pinjaman saya menampilkan kelengkapan yang benar-benar diterima per unit, dan hasilnya setelah kembali.
 - Halaman "Pinjaman saya" dengan lini masa: Diajukan → Disetujui → Dipinjam → Dikembalikan → Selesai.
 
 ### Kaprog (hanya-baca)
@@ -50,7 +56,7 @@ Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak 
 
 - Tanpa gulir menyamping di laptop. Di HP tiap baris menjadi satu blok berlabel, dan tautan aksinya setinggi 44 px.
 - Kolom yang mengulang kolom lain disembunyikan, tetapi tetap ada di pemilih kolom: Jenis di Pengajuan; Tipe, Pabrikan, dan Model di Katalog; ditambah Spesifikasi dan Bisa dipinjam di Aset.
-- Rincian Pengajuan: satu tabel per kelompok berisi unit, status, diterima, diperiksa, dan catatan. Kolom yang seluruhnya kosong tidak tampil. Unit yang tidak diberikan cukup satu baris: "2 unit tidak diberikan". Riwayat kerusakan ada di bawah unitnya.
+- Rincian Pengajuan: satu tabel per kelompok berisi unit, status, kelengkapan, diterima, diperiksa, dan catatan. Kolom yang seluruhnya kosong tidak tampil. Unit yang tidak diberikan cukup satu baris: "2 unit tidak diberikan". Riwayat kerusakan ada di bawah unitnya.
 
 ## Nama dan nomor ringkas
 
@@ -95,7 +101,17 @@ Empat angka: aset tersedia, sedang dipinjam, menunggu pemeriksaan, perlu tindak 
 | `damaged` | Rusak berat |
 | `unknown` | Belum diperiksa |
 
-**Komponen (setelah versi demo):** `pending_verification` tampil "Komponen belum ditemukan, perlu dicek". Jangan pernah menampilkan "hilang" sebelum dikonfirmasi.
+**Kelengkapan** (`borrowing_components.verification_status`):
+
+| Kode | Tampil |
+|---|---|
+| `pending` | Hanya jumlah dan namanya, misal "1 Adaptor" |
+| `matched` | Kembali lengkap |
+| `pending_verification` | Belum kembali, perlu dicek |
+| `damaged` | Rusak, perlu dicek |
+| `missing_confirmed` | Ditutup tanpa kelengkapan |
+
+Jangan pernah menampilkan "hilang".
 
 ## Pesan galat yang baik (contoh)
 

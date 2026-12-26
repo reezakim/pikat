@@ -8,6 +8,7 @@ use App\Enums\OperationalStatus;
 use App\Models\Approval;
 use App\Models\Asset;
 use App\Models\Borrowing;
+use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Models\BorrowingSanction;
 use App\Models\DueExtension;
@@ -52,6 +53,7 @@ class HapusTransaksiDemo
         DueExtension::query()->whereIn('borrowing_id', $ids)->delete();
         BorrowingSanction::query()->whereIn('borrowing_id', $ids)->delete();
         Inspection::query()->whereIn('borrowing_item_id', $items)->delete();
+        BorrowingComponent::query()->whereIn('borrowing_item_id', $items)->delete();
         Approval::query()->whereIn('borrowing_id', $ids)->delete();
         BorrowingItem::query()->whereKey($items)->delete();
         Borrowing::query()->whereKey($ids)->delete();

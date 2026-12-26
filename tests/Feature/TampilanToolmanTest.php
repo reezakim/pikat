@@ -389,7 +389,7 @@ it('menyembunyikan kolom yang mengulang, tetapi bisa ditampilkan lagi', function
 
 it('menampilkan rincian per kelompok tanpa kolom yang seluruhnya kosong', function () {
     $pinjaman = ($this->ajukan)([$this->switch->id => 3, $this->tester->id => 1]);
-    $tabel = fn (): array => RincianBarang::tabel($pinjaman->fresh(['items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp']));
+    $tabel = fn (): array => RincianBarang::tabel($pinjaman->fresh(['items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components', 'items.followUp']));
 
     expect($tabel())->toHaveCount(2)->and($tabel()[0])->judul->toBe('Switch')->kurang->toBeNull()
         ->and(array_keys($tabel()[0]['kolom']))->toBe(['unit', 'status'])

@@ -6,6 +6,7 @@ use App\Enums\BorrowingItemStatus;
 use App\Enums\InspectionType;
 use App\Exceptions\WorkflowException;
 use App\Models\Borrowing;
+use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Models\BorrowingSanction;
 use App\Models\User;
@@ -27,7 +28,7 @@ class SanctionService
 {
     public const HOURS = 24;
 
-    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar) {}
+    public function __construct(private AuditLogger $audit, private Pemberitahuan $kabar, private LoanComponents $components) {}
 
     /** Dipanggil saat barang diterima. Aman diulang: satu sanksi per transaksi. */
     public function registerLateReturn(Borrowing $borrowing): ?BorrowingSanction
@@ -62,9 +63,9 @@ class SanctionService
      */
     public function attempt(User $student): ?BlokirPinjam
     {
-        // Barang yang belum kembali memblokir tanpa hitung mundur, jadi sanksi tidak dimulai dulu.
-        if ($overdue = $this->overdue($student)) {
-            return $overdue;
+        // Barang atau kelengkapan yang belum kembali memblokir tanpa hitung mundur, jadi sanksi tidak dimulai dulu.
+        if ($outstanding = $this->overdue($student) ?? $this->incomplete($student)) {
+            return $outstanding;
         }
 
         $this->startIfPending($student);
@@ -111,7 +112,7 @@ class SanctionService
     /** Keadaan untuk spanduk. Hanya membaca, tidak memulai apa pun. */
     public function state(User $student): ?BlokirPinjam
     {
-        return $this->overdue($student) ?? $this->running($student) ?? $this->pending($student);
+        return $this->overdue($student) ?? $this->incomplete($student) ?? $this->running($student) ?? $this->pending($student);
     }
 
     public function release(BorrowingSanction $sanction, User $actor, ?string $reason): void
@@ -177,6 +178,22 @@ class SanctionService
         return $names === ''
             ? null
             : new BlokirPinjam(BlokirPinjam::LEWAT_TENGGAT, __('peminjaman.blokir_terlambat', ['barang' => $names]));
+    }
+
+    /** Kewajiban yang belum selesai, bukan hukuman (BR-068). Lepas sendiri begitu Toolman menyelesaikan semuanya. */
+    private function incomplete(User $student): ?BlokirPinjam
+    {
+        if (! config('pikat.tahan_kelengkapan')) {
+            return null;
+        }
+
+        $parts = $this->components->outstanding($student)->map(fn (BorrowingComponent $component): string => "{$component->problem()}, untuk "
+            ."{$component->borrowingItem->studentName()} {$component->borrowingItem->asset->inventory_number} ({$component->borrowingItem->borrowing->transaction_number})");
+
+        return $parts->isEmpty() ? null : new BlokirPinjam(
+            BlokirPinjam::KELENGKAPAN,
+            "Ada kelengkapan yang belum selesai: {$parts->implode('; ')}. Bawa ke Toolman. Setelah diselesaikan, kamu bisa meminjam lagi.",
+        );
     }
 
     private function running(User $student): ?BlokirPinjam

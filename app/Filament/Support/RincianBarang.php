@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 class RincianBarang
 {
     private const KOLOM = [
-        'jumlah' => 'Jumlah', 'unit' => 'Unit', 'status' => 'Status', 'diterima' => 'Diterima', 'diperiksa' => 'Diperiksa', 'catatan' => 'Catatan pemeriksaan',
+        'jumlah' => 'Jumlah', 'unit' => 'Unit', 'status' => 'Status', 'kelengkapan' => 'Kelengkapan', 'diterima' => 'Diterima', 'diperiksa' => 'Diperiksa', 'catatan' => 'Catatan',
     ];
 
     /**
@@ -58,6 +58,7 @@ class RincianBarang
             'unit' => $item->asset->inventory_number,
             'nama' => $nama[$item->id] === $judul ? null : $nama[$item->id],
             'status' => $item->item_status,
+            'kelengkapan' => self::kelengkapan($item),
             'diterima' => self::waktu($item->returnInspection?->received_at),
             'diperiksa' => self::waktu($item->returnInspection?->completed_at),
             'catatan' => $item->returnInspection?->notes,
@@ -67,6 +68,14 @@ class RincianBarang
             'tanpa' => true,
             'status' => $sama->first()->item_status,
         ])->values());
+    }
+
+    /** Hasilnya, ditambah catatan kerusakan atau alasan ditutup. */
+    private static function kelengkapan(BorrowingItem $item): ?string
+    {
+        $catatan = $item->components->pluck('notes')->filter();
+
+        return $item->componentText() === null ? null : $item->componentText().($catatan->isEmpty() ? '' : ". {$catatan->implode('. ')}");
     }
 
     /** @return array<string, mixed> */

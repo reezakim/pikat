@@ -45,6 +45,18 @@ final readonly class KartuPinjam
         return (int) $this->jenis->sum('issued_count');
     }
 
+    /** Yang ikut diserahkan, atau null bila tidak ada atau belum diisi. */
+    public function kelengkapan(): ?string
+    {
+        $isi = $this->jenis->pluck('kelengkapan')->unique(fn (?array $satu): string => json_encode($satu));
+
+        return match (true) {
+            $isi->filter()->isEmpty() => null,
+            $isi->count() > 1 => 'Kelengkapan mengikuti unit yang diberikan. Wajib kembali lengkap.',
+            default => 'Termasuk: '.Kelengkapan::teks($isi->first()).'. Wajib kembali lengkap.',
+        };
+    }
+
     public function foto(): ?Photo
     {
         return $this->jenis->pluck('coverPhoto')->filter()->first();

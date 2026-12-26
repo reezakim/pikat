@@ -45,6 +45,7 @@ erDiagram
     BORROWINGS ||--o{ APPROVALS : reviewed
     BORROWINGS ||--o{ EXTENSIONS : extension_requests
     BORROWING_ITEMS ||--o{ BORROWING_COMPONENTS : checklist
+    USERS o|--o{ BORROWING_COMPONENTS : resolves
     BORROWING_ITEMS ||--o{ INSPECTIONS : inspected
     INSPECTIONS ||--o{ INSPECTION_ITEMS : details
     BORROWING_COMPONENTS o|--o{ INSPECTION_ITEMS : verified
@@ -118,6 +119,7 @@ Akun siswa dibuat manual. Jangan membuat public registration route untuk siswa p
 - `tracking_mode`: `individual` atau `quantity`
 - `unit` nullable; wajib untuk quantity
 - `is_borrowable`
+- `kelengkapan` jsonb nullable: null = belum diisi, `[]` = tanpa kelengkapan, selain itu daftar `{nama, jumlah}` per unit
 - `kelompok_siswa` nullable. Jenis terbuka dengan nama kelompok yang sama tampil sebagai satu kartu di katalog siswa
 - `max_per_request` nullable: batas per permintaan untuk bahan, batas unit per siswa untuk barang pinjaman
 - `is_consumable`
@@ -229,16 +231,16 @@ Constraint aplikasi/database:
 ### `borrowing_components`
 - `id`
 - `borrowing_item_id` FK
-- `component_catalog_item_id` nullable FK
-- `component_asset_id` nullable FK
-- `component_name_snapshot`
-- `required_quantity`
-- `issued_quantity`
-- `returned_quantity`
+- `component_name_snapshot`, unik per item
+- `required_quantity`: jumlah menurut Katalog, atau jumlah yang diserahkan bila ditambahkan untuk transaksi itu
+- `issued_quantity`: yang benar-benar diserahkan. 0 berarti tidak ikut
+- `returned_quantity`: yang kembali dalam keadaan baik. CHECK 0 <= returned <= issued
 - `verification_status`: `pending`, `matched`, `pending_verification`, `missing_confirmed`, `damaged`
-- `notes` nullable
+- `notes` nullable: catatan kerusakan dan alasan ditutup
+- `resolved_by` nullable FK users, `resolved_at` nullable: penyelesaian yang kurang. Wajib untuk `missing_confirmed`
+- timestamps
 
-Snapshot menjaga histori checklist tetap stabil.
+Snapshot menjaga histori checklist tetap stabil. `component_catalog_item_id` dan `component_asset_id` belum dibuat. Pinjaman yang diserahkan sebelum tabel ini ada tidak punya baris di sini.
 
 ### `approvals`
 - `id`

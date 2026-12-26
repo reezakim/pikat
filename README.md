@@ -23,6 +23,7 @@ Aturan yang dijaga di server, bukan hanya di tampilan:
 - Siswa memilih kelompok barang dan jumlahnya, Toolman memilih unitnya dan boleh memberi sebagian. Satu siswa memegang paling banyak 5 unit per kelompok barang di semua transaksinya. Angkanya diatur lewat "Maksimal unit per siswa" di menu Katalog, atau `PIKAT_MAKS_UNIT_PER_JENIS` di `.env` untuk kelompok yang belum diisi.
 - Stok barang habis pakai tidak pernah negatif, dan setiap perubahannya tercatat sebagai pergerakan yang tidak bisa diubah.
 - Aset yang diterima kembali belum tersedia sebelum pemeriksaan selesai.
+- Kelengkapan tiap unit (misal adaptor) dicatat saat diserahkan dan dicek saat kembali. Selama ada yang belum kembali atau rusak, unitnya belum bisa diperiksa dan siswanya belum bisa mengajukan lagi. Toolman menyelesaikannya lewat Kelengkapan. Penahanan siswa dimatikan dengan `PIKAT_TAHAN_KELENGKAPAN=false`.
 - Pengembalian terlambat menimbulkan sanksi. Pemeriksaan yang terlambat setelah barang kembali tepat waktu bukan keterlambatan siswa.
 - Serah-terima, pengembalian, sanksi, dan perubahan akun tercatat di log audit.
 

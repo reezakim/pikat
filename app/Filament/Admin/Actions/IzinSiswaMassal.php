@@ -18,7 +18,7 @@ class IzinSiswaMassal
         return self::buat('bukaUntukSiswa', true)
             ->label('Buka untuk siswa')
             ->icon(Heroicon::OutlinedLockOpen)
-            ->modalDescription('Siswa bisa melihat dan mengajukan jenis yang dipilih. Jenis yang diarsipkan tetap tidak tampil.');
+            ->modalDescription('Siswa bisa melihat dan mengajukan jenis yang dipilih. Jenis yang diarsipkan tetap tidak tampil. Kelengkapan setiap jenis harus sudah diisi.');
     }
 
     public static function tutup(): BulkAction

@@ -33,7 +33,7 @@ class ManageCatalogItems extends ManageRecords
     {
         return [
             CreateAction::make()->label('Tambah barang')->createAnother(false)
-                ->using(fn (CreateAction $action, array $data): CatalogItem => Jalankan::coba($action, fn () => CatalogItem::create($data))),
+                ->using(fn (CreateAction $action, array $data): CatalogItem => Jalankan::coba($action, fn () => CatalogItem::create(CatalogItemResource::simpanKelengkapan($data)))),
         ];
     }
 }

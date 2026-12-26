@@ -480,3 +480,22 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | "Teratas untuk siswa" berarti unit aktif yang perlu verifikasi, berstatus Tersedia, berkondisi Baik atau Cukup, dan jenisnya dibuka untuk siswa | Unit lain tetap belum bisa dipinjam walaupun sudah diverifikasi | tidak
 2026-12-26 | Di laptop, daftar unit di Tinjau digulir mulai dari 5 unit bila kelompoknya lebih dari satu, dan tingginya mengikuti tinggi layar | Judul dan lencana kelompok kedua harus utuh di 1536x730. Di layar yang lebih tinggi daftarnya lebih panjang | tidak
 2026-12-26 | Tab lokasi di menu Aset turun ke baris kedua di laptop. Di HP deretan tab tetap digeser | Tujuh tab tidak muat satu baris, dan di HP akan memakan setengah layar | tidak
+
+**P42: kelengkapan alat**
+
+2026-12-26 | Template kelengkapan disimpan di `catalog_items.kelengkapan` (null = belum diisi, `[]` = tanpa kelengkapan), bukan di tabel paket | Paket belum dibuat, dan kelengkapan melekat pada jenis barangnya | ya
+2026-12-26 | `borrowing_components` tanpa `component_catalog_item_id` dan `component_asset_id` | Adaptor dan kabel belum punya jenis katalog atau nomor inventaris sendiri. Keputusan pemilik | ya
+2026-12-26 | Kelengkapan dicek saat Terima kembali, bukan saat pemeriksaan | Siswanya masih di tempat, jadi yang kurang langsung diketahui | tidak
+2026-12-26 | Kelengkapan yang belum dicek menggagalkan penerimaan | Keputusan pemilik: siswa tidak boleh tertahan karena Toolman lupa mencentang | tidak
+2026-12-26 | `returned_quantity` berarti yang kembali dalam keadaan baik. Adaptor rusak tercatat 0 | Jumlah awal untuk peminjam berikutnya dibaca dari sini | tidak
+2026-12-26 | Terima susulan hanya untuk seluruh kekurangannya, tidak bisa dicicil | Satu kelengkapan satu baris; jumlah lebih dari satu jarang | ya
+2026-12-26 | "Terakhir tercatat tidak ada" dibaca dari catatan terakhir yang jumlah diserahkannya lebih dari 0 | Tanpa itu, peminjam ketiga mulai dari jumlah Katalog lagi. Hilang sendiri setelah kelengkapannya diserahkan lagi | tidak
+2026-12-26 | Penahanan (BR-068) hanya menolak pengajuan baru. Pengajuan yang sudah terkirim tetap diproses | Sama dengan aturan lewat tenggat. Disetujui pemilik, menunggu pengesahan sekolah | ya
+2026-12-26 | Unit yang rusak sekaligus kurang kelengkapan baru bisa dicatat rusak setelah kelengkapannya selesai. Kerusakan yang sudah terlihat ditulis di Terima kembali | Keputusan pemilik. Catatannya memakai `inspections.notes` pada baris pengembalian, tidak ada kolom baru | tidak
+2026-12-26 | Pemeriksaan tanpa catatan tidak menghapus catatan saat diterima, dan unit bercatatan tidak tercentang dari awal di Periksa sekaligus | Kerusakan yang sudah terlihat tidak boleh terlewat sebagai layak | tidak
+2026-12-26 | Aksi massal "Buka untuk siswa" ditolak seluruhnya bila ada jenis yang kelengkapannya belum diisi, dan menyebut jenisnya | Keputusan pemilik. Tanpa itu aturan formulir bisa dilewati | tidak
+2026-12-26 | Kelengkapan tidak diisi untuk bahan (Minta) | Bahan tidak dikembalikan | tidak
+2026-12-26 | Saat unit dipindah ke jenis baru lewat `--perbarui`, kelengkapannya ikut disalin hanya bila semua jenis asalnya sama. Bila berbeda, menjadi belum diisi | Isinya tidak ditebak | tidak
+2026-12-26 | Data demo dibiarkan "belum diisi" | Alur dan teks tur demo tidak berubah | ya
+2026-12-26 | Host tepercaya dikosongkan di `TestCase::createApplication()` | Disimpan statis oleh `PeriksaHost`, jadi tes yang mengganti APP_ENV membocorkannya ke `LocalNetworkTest`. `PeriksaHost` tidak diubah | tidak
+2026-12-26 | Isian wajib yang bergantung pada pilihan lain di Terima kembali dan Kelengkapan dinilai server (`rule('required')`), bukan `required()` | Atribut HTML-nya membuat browser menahan simpan dengan pesannya sendiri, jadi pesan yang menyebut unit dan kelengkapan tidak pernah tampil. Isian yang sedang disembunyikan juga bisa menahan simpan | tidak

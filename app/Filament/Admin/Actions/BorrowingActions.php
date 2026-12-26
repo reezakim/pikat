@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Actions;
 
 use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
+use App\Enums\ComponentStatus;
 use App\Enums\ConditionStatus;
 use App\Enums\InspectionResult;
 use App\Filament\Support\IsianTenggat;
@@ -11,10 +12,12 @@ use App\Filament\Support\Jalankan;
 use App\Filament\Support\TurDemo;
 use App\Models\Asset;
 use App\Models\Borrowing;
+use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
+use App\Services\LoanComponents;
 use App\Services\LoanGroups;
 use App\Support\Ringkas;
 use Closure;
@@ -145,13 +148,13 @@ class BorrowingActions
             ->icon(Heroicon::ArrowUpRight)
             ->modalHeading('Serahkan barang')
             ->modalWidth(Width::TwoExtraLarge)
-            ->schema([
-                View::make('filament.partials.daftar-unit')->visible(fn (Borrowing $record): bool => ! $record->isRequest()),
+            ->schema(fn (Borrowing $record): array => [
+                ...($record->isRequest() ? [] : HandoverComponents::checkoutFields($record)),
                 Textarea::make('notes')
-                    ->label(fn (Borrowing $record): string => $record->isRequest() ? 'Catatan (opsional)' : 'Catatan kondisi awal (opsional)')
+                    ->label($record->isRequest() ? 'Catatan (opsional)' : 'Catatan kondisi awal (opsional)')
                     ->maxLength(1000)
                     ->rows(2)
-                    ->helperText(fn (Borrowing $record): string => $record->isRequest()
+                    ->helperText($record->isRequest()
                         ? 'Stok langsung berkurang dan permintaan selesai.'
                         : 'Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
             ])
@@ -160,7 +163,7 @@ class BorrowingActions
                 $action,
                 fn () => $record->isRequest()
                     ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
-                    : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null),
+                    : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null, HandoverComponents::issued($record, $data)),
                 'Barang diserahkan',
                 $record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.',
             ));
@@ -175,20 +178,73 @@ class BorrowingActions
             ->icon(Heroicon::InboxArrowDown)
             ->modalHeading('Terima kembali')
             ->modalWidth(Width::TwoExtraLarge)
-            ->fillForm(fn (Borrowing $record): array => ['items' => self::issuedItems($record)->modelKeys()])
-            ->schema([
-                self::unitChecklist('Unit yang diterima sekarang', self::issuedItems(...))
-                    ->required()
-                    ->validationMessages(['required' => 'Pilih minimal satu unit yang diterima.'])
-                    ->helperText('Hapus centang pada unit yang belum dikembalikan.'),
-            ])
+            ->schema(fn (Borrowing $record): array => HandoverComponents::receiveFields($record))
             ->modalSubmitActionLabel('Terima kembali')
-            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
+                $received = HandoverComponents::received($record, $data);
+
+                Jalankan::aksi(
+                    $action,
+                    fn () => $workflow->receive($record, auth()->user(), $received['items'], $received['components'], $received['notes']),
+                    'Barang diterima',
+                    collect($received['components'])->contains(fn (array $result): bool => $result['status'] !== ComponentStatus::Matched->value)
+                        ? 'Ada kelengkapan yang belum selesai. Unitnya baru bisa diperiksa setelah diselesaikan lewat Kelengkapan.'
+                        : 'Unit belum tersedia sampai pemeriksaan selesai.',
+                );
+            });
+    }
+
+    /** Menyelesaikan kelengkapan yang belum kembali atau rusak, supaya unitnya bisa diperiksa. */
+    public static function components(): Action
+    {
+        return Action::make('kelengkapan')
+            ->label('Kelengkapan')
+            ->icon(Heroicon::PuzzlePiece)
+            ->button()
+            ->outlined(fn (?Borrowing $record): bool => $record !== null && self::readyItems($record)->isNotEmpty())
+            ->visible(fn (Borrowing $record): bool => Gate::allows('process', Borrowing::class) && self::heldComponents($record)->isNotEmpty())
+            ->modalHeading('Selesaikan kelengkapan')
+            ->modalWidth(Width::TwoExtraLarge)
+            ->stickyModalFooter()
+            ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record]))
+            ->schema([
+                CheckboxList::make('components')
+                    ->label('Kelengkapan yang diselesaikan')
+                    ->options(fn (Borrowing $record): array => self::heldComponents($record)->all())
+                    ->descriptions(fn (Borrowing $record): array => $record->items->flatMap->components->pluck('notes', 'id')->filter()->all())
+                    ->default(fn (Borrowing $record): array => self::heldComponents($record)->count() === 1 ? self::heldComponents($record)->keys()->all() : [])
+                    ->required()
+                    ->validationMessages(['required' => 'Pilih minimal satu kelengkapan.', 'in' => 'Ada kelengkapan yang sudah diselesaikan. Tutup jendela ini, lalu buka lagi.'])
+                    ->extraAttributes(['class' => 'pikat-pilih-kelengkapan']),
+                Radio::make('hasil')
+                    ->label('Penyelesaian')
+                    ->options(['susulan' => 'Terima susulan', 'tutup' => 'Tutup tanpa kelengkapan'])
+                    ->descriptions([
+                        'susulan' => 'Kelengkapannya sudah ada di Toolman, lengkap dan baik.',
+                        'tutup' => 'Unit dicatat tanpa kelengkapan ini. Peminjam berikutnya tidak menanggungnya, dan tidak ada denda.',
+                    ])
+                    ->required()
+                    ->validationMessages(['required' => 'Pilih penyelesaiannya.']),
+                Textarea::make('reason')
+                    ->label('Alasan ditutup')
+                    ->visibleJs("\$get('hasil') === 'tutup'")
+                    ->markAsRequired()
+                    // Bukan required(): atribut HTML-nya menahan simpan saat isian ini disembunyikan lagi.
+                    ->rule('required', fn (Get $get): bool => $get('hasil') === 'tutup')
+                    ->validationMessages(['required' => 'Alasan menutup tanpa kelengkapan wajib diisi.'])
+                    ->maxLength(1000)
+                    ->rows(2),
+            ])
+            ->modalSubmitActionLabel('Selesaikan')
+            ->action(fn (Action $action, Borrowing $record, array $data, LoanComponents $components) => Jalankan::aksi(
                 $action,
-                fn () => $workflow->receive($record, auth()->user(), $data['items']),
-                'Barang diterima',
-                'Unit belum tersedia sampai pemeriksaan selesai.',
-            ));
+                fn () => $data['hasil'] === 'tutup'
+                    ? $components->close($record, auth()->user(), $data['components'], $data['reason'] ?? null)
+                    : $components->receiveLate($record, auth()->user(), $data['components']),
+                $data['hasil'] === 'tutup' ? 'Kelengkapan ditutup' : 'Kelengkapan diterima',
+                'Unit yang kelengkapannya sudah selesai bisa diperiksa.',
+            ))
+            ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
     }
 
     /** Pemeriksaan satu unit dari satu transaksi. Unitnya dipilih di jendelanya bila yang menunggu lebih dari satu. */
@@ -200,34 +256,46 @@ class BorrowingActions
             ->extraModalWindowAttributes(fn (?Borrowing $record): array => TurDemo::tandaPinjaman('jendela-periksa', $record?->id))
             ->icon(Heroicon::MagnifyingGlass)
             ->button()
-            ->outlined(fn (?Borrowing $record): bool => $record !== null && self::receivedItems($record)->count() > 1)
-            ->visible(fn (Borrowing $record): bool => Gate::allows('process', Borrowing::class) && self::receivedItems($record)->isNotEmpty())
+            ->outlined(fn (?Borrowing $record): bool => $record !== null && self::readyItems($record)->count() > 1)
+            ->visible(fn (Borrowing $record): bool => Gate::allows('process', Borrowing::class) && self::readyItems($record)->isNotEmpty())
             ->modalHeading('Periksa barang')
             ->modalWidth(Width::Large)
             ->stickyModalFooter()
-            ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReceived($record)]))
+            ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReady($record)]))
             ->fillForm(fn (Borrowing $record): array => [
-                'item' => self::onlyReceived($record)?->id,
+                'item' => self::onlyReady($record)?->id,
                 'result' => InspectionResult::Passed->value,
-                'condition' => self::currentCondition(self::onlyReceived($record)),
+                'condition' => self::currentCondition(self::onlyReady($record)),
+                'notes' => self::onlyReady($record)?->returnInspection?->notes,
             ])
             ->schema([
+                self::heldNotice(),
                 Radio::make('item')
                     ->label('Unit yang diperiksa')
-                    ->options(fn (Borrowing $record): array => self::unitOptions(self::receivedItems($record)))
-                    ->descriptions(fn (Borrowing $record): array => $record->itemNames())
+                    ->options(fn (Borrowing $record): array => self::unitOptions(self::readyItems($record)))
+                    ->descriptions(fn (Borrowing $record): array => self::unitDescriptions($record))
                     ->columns(['default' => 1, 'sm' => 2])
                     ->gridDirection(GridDirection::Row)
                     ->extraAttributes(['class' => 'pikat-pilih-unit'])
                     // Satu unit tidak perlu dipilih. Muncul lagi bila unit itu selesai diperiksa petugas lain saat jendela terbuka,
                     // supaya pemeriksaannya tidak bergeser ke unit yang tersisa.
-                    ->visible(fn (Get $get, Borrowing $record): bool => self::onlyReceived($record)?->id !== (int) $get('item'))
+                    ->visible(fn (Get $get, Borrowing $record): bool => self::onlyReady($record)?->id !== (int) $get('item'))
                     ->dehydratedWhenHidden()
                     ->required()
                     ->validationMessages(['required' => 'Pilih unit yang diperiksa.', 'in' => 'Unit ini sudah selesai diperiksa. Pilih unit lain.'])
                     ->live()
-                    ->afterStateUpdated(fn (Get $get, Set $set, Borrowing $record, $state) => self::isDamaged($get('result'))
-                        ? null : $set('condition', self::currentCondition(self::receivedItems($record)->find($state)))),
+                    ->afterStateUpdated(function (Get $get, Set $set, Borrowing $record, $state): void {
+                        $item = self::readyItems($record)->find($state);
+
+                        if (! self::isDamaged($get('result'))) {
+                            $set('condition', self::currentCondition($item));
+                        }
+
+                        // Catatan yang sudah diketik tidak ditimpa.
+                        if (blank($get('notes')) || self::readyItems($record)->contains(fn (BorrowingItem $other): bool => $other->returnInspection?->notes === $get('notes'))) {
+                            $set('notes', $item?->returnInspection?->notes);
+                        }
+                    }),
                 Radio::make('result')
                     ->label('Hasil pemeriksaan')
                     ->options(InspectionResult::class)
@@ -244,6 +312,8 @@ class BorrowingActions
                 Textarea::make('notes')
                     ->label(fn (Get $get): string => self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
                     ->required(fn (Get $get): bool => self::isDamaged($get('result')))
+                    ->helperText(fn (Get $get, Borrowing $record): ?string => filled($record->items->find($get('item'))?->returnInspection?->notes)
+                        ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null)
                     ->maxLength(1000)
                     ->rows(3),
             ])
@@ -271,18 +341,20 @@ class BorrowingActions
             ->label('Periksa sekaligus')
             ->icon(Heroicon::ClipboardDocumentCheck)
             ->button()
-            ->visible(fn (Borrowing $record): bool => Gate::allows('process', Borrowing::class) && self::receivedItems($record)->count() > 1)
+            ->visible(fn (Borrowing $record): bool => Gate::allows('process', Borrowing::class) && self::readyItems($record)->count() > 1)
             ->modalHeading('Periksa sekaligus')
             ->modalDescription('Hanya untuk unit yang layak dengan kondisi yang sama. Unit rusak diperiksa satu per satu lewat Periksa.')
             ->modalWidth(Width::TwoExtraLarge)
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record]))
-            ->fillForm(fn (Borrowing $record): array => ['items' => self::receivedItems($record)->modelKeys()])
+            // Unit yang diterima dengan catatan tidak ikut tercentang, supaya kerusakannya tidak terlewat.
+            ->fillForm(fn (Borrowing $record): array => ['items' => self::readyItems($record)->filter(fn (BorrowingItem $item): bool => blank($item->returnInspection?->notes))->modelKeys()])
             ->schema([
-                self::unitChecklist('Unit yang layak', self::receivedItems(...))
+                self::heldNotice(),
+                self::unitChecklist('Unit yang layak', self::readyItems(...))
                     ->required()
                     ->validationMessages(['required' => 'Pilih minimal satu unit yang diperiksa.'])
-                    ->helperText('Hapus centang pada unit yang rusak atau kondisinya berbeda.'),
+                    ->helperText('Hapus centang pada unit yang rusak atau kondisinya berbeda. Unit yang diterima dengan catatan tidak tercentang dari awal.'),
                 Radio::make('condition')
                     ->label('Kondisi fisik sekarang')
                     ->options(collect([ConditionStatus::Good, ConditionStatus::Fair])
@@ -309,7 +381,7 @@ class BorrowingActions
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record]))
             ->after(function (Borrowing $record, Component $livewire): void {
-                $record->refresh()->load(['user', 'approver', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.followUp.resolver', 'items.followUp.asset']);
+                $record->refresh()->load(['user', 'approver', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components', 'items.followUp.resolver', 'items.followUp.asset']);
                 $livewire->dispatch(self::REFRESH_EVENT);
             });
     }
@@ -477,28 +549,50 @@ class BorrowingActions
         return CheckboxList::make('items')
             ->label($label)
             ->options(fn (Borrowing $record): array => self::unitOptions($units($record)))
-            ->descriptions(fn (Borrowing $record): array => $record->itemNames())
+            ->descriptions(fn (Borrowing $record): array => self::unitDescriptions($record))
             ->columns(['default' => 1, 'sm' => 2])
             ->gridDirection(GridDirection::Row)
             ->extraAttributes(['class' => 'pikat-pilih-unit']);
     }
 
-    /** @return EloquentCollection<int, BorrowingItem> unit yang masih dipegang siswa */
-    private static function issuedItems(Borrowing $record): EloquentCollection
+    /** @return EloquentCollection<int, BorrowingItem> unit yang sudah diterima, belum diperiksa, dan kelengkapannya beres */
+    private static function readyItems(Borrowing $record): EloquentCollection
     {
-        return $record->items->where('item_status', BorrowingItemStatus::Issued);
+        return $record->items->whereIn('item_status', BorrowingItemStatus::awaitingInspection())
+            ->reject(fn (BorrowingItem $item): bool => $item->hasUnresolvedComponents());
     }
 
-    /** @return EloquentCollection<int, BorrowingItem> unit yang sudah diterima dan belum diperiksa */
-    private static function receivedItems(Borrowing $record): EloquentCollection
+    /** @return Collection<int, string> [borrowing_component_id => "PIKAT-PERA-063: Adaptor belum kembali"] */
+    private static function heldComponents(Borrowing $record): Collection
     {
-        return $record->items->whereIn('item_status', BorrowingItemStatus::awaitingInspection());
+        return $record->items->toBase()->flatMap(fn (BorrowingItem $item): Collection => $item->components->toBase()
+            ->filter(fn (BorrowingComponent $component): bool => $component->isUnresolved())
+            ->map(fn (BorrowingComponent $component): array => ['id' => $component->id, 'label' => "{$item->asset->inventory_number}: {$component->problem()}"]))
+            ->pluck('label', 'id');
+    }
+
+    /** Unit yang belum bisa diperiksa, disebut di jendela Periksa. */
+    private static function heldNotice(): View
+    {
+        return View::make('filament.partials.kelengkapan-tertahan')
+            ->visible(fn (Borrowing $record): bool => self::heldComponents($record)->isNotEmpty())
+            ->viewData(fn (Borrowing $record): array => ['tertahan' => self::heldComponents($record)->values()->all()]);
+    }
+
+    /** @return array<int, string> [borrowing_item_id => nama dan catatan saat diterima] */
+    private static function unitDescriptions(Borrowing $record): array
+    {
+        $names = $record->itemNames();
+
+        return $record->items->mapWithKeys(fn (BorrowingItem $item): array => [
+            $item->id => $names[$item->id].(filled($item->returnInspection?->notes) ? ". Saat diterima: {$item->returnInspection->notes}" : ''),
+        ])->all();
     }
 
     /** Unit yang menunggu diperiksa bila tinggal satu. */
-    private static function onlyReceived(Borrowing $record): ?BorrowingItem
+    private static function onlyReady(Borrowing $record): ?BorrowingItem
     {
-        $received = self::receivedItems($record);
+        $received = self::readyItems($record);
 
         return $received->count() === 1 ? $received->first() : null;
     }
@@ -515,7 +609,7 @@ class BorrowingActions
      * @param  EloquentCollection<int, BorrowingItem>  $items
      * @return array<int, string> [borrowing_item_id => nomor inventaris], urut nomor
      */
-    private static function unitOptions(EloquentCollection $items): array
+    public static function unitOptions(EloquentCollection $items): array
     {
         return $items->mapWithKeys(fn (BorrowingItem $item): array => [$item->id => $item->asset->inventory_number])->sort(SORT_NATURAL)->all();
     }

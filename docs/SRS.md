@@ -18,12 +18,19 @@ PIKAT adalah aplikasi web untuk mengelola inventaris laboratorium TKJ, stok baha
 3. **Paket praktik:** template/pengelompokan item yang dapat digunakan untuk mempercepat transaksi; paket bukan otomatis aset fisik tersendiri.
 4. **Bahan habis pakai:** barang kuantitas yang dicatat keluar dan dikonsumsi, tanpa kewajiban pengembalian.
 
+### Masalah yang diselesaikan
+
+- Unit bisa kembali tanpa adaptor atau kabelnya. Tanpa catatan apa yang ikut diserahkan, tidak ada yang tahu siapa yang terakhir membawanya, dan alatnya tidak bisa dipakai peminjam berikutnya.
+- Ketersediaan, keterlambatan, dan kerusakan sulit ditelusuri dari catatan terpisah.
+
+Karena itu kelengkapan alat (adaptor, kabel power, dan lainnya) adalah kebutuhan inti, bukan fitur tambahan: menjadi bagian dari tanggung jawab peminjam, dicatat saat diserahkan, dan dicek saat kembali.
+
 ## 3. Tujuan bisnis
 
 - Memusatkan data inventaris TKJ.
 - Mengetahui lokasi, kondisi, dan ketersediaan aset.
 - Mencatat pengajuan, persetujuan, serah-terima, dan pengembalian.
-- Memeriksa kelengkapan komponen.
+- Memastikan alat kembali beserta kelengkapannya: yang diserahkan tercatat per unit, dan yang kurang diselesaikan sebelum unitnya dipinjamkan lagi.
 - Mencatat keterlambatan, kerusakan, dan tindak lanjut.
 - Menyediakan laporan inventaris dan transaksi.
 
@@ -40,7 +47,7 @@ PIKAT adalah aplikasi web untuk mengelola inventaris laboratorium TKJ, stok baha
 - Pengajuan transaksi dengan banyak item.
 - Persetujuan/penolakan oleh Toolman.
 - Serah-terima dan pengembalian.
-- Checklist komponen.
+- Kelengkapan per unit: dicatat saat diserahkan, dicek saat kembali, dan diselesaikan bila kurang.
 - Pemeriksaan kondisi.
 - Restriction keterlambatan yang aktif segera setelah melewati tenggat.
 - Pengecualian restriction oleh Toolman dengan alasan.
@@ -129,15 +136,15 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 ### FR-08 Checkout / Handover
 - FR-08.1 Toolman mencatat barang yang benar-benar diserahkan.
 - FR-08.2 Sistem mencatat waktu checkout, petugas, kuantitas, dan kondisi awal.
-- FR-08.3 Checklist komponen dapat dibuat dari template paket atau ditambahkan untuk transaksi.
+- FR-08.3 Kelengkapan tiap unit diisi dari Katalog (`catalog_items.kelengkapan`), dapat dikurangi, dan dapat ditambah untuk transaksi itu. Template paket belum dibuat.
 - FR-08.4 Aset individual berubah menjadi status dipinjam setelah checkout berhasil.
 - FR-08.5 Stok kuantitas berkurang sesuai jumlah yang benar-benar dikeluarkan.
 
 ### FR-09 Return & Inspection
 - FR-09.1 Toolman mencatat waktu barang diterima kembali.
 - FR-09.2 Sistem membedakan waktu penerimaan fisik dan waktu pemeriksaan selesai.
-- FR-09.3 Toolman memeriksa kuantitas, komponen, dan kondisi.
-- FR-09.4 Komponen yang belum ditemukan dicatat sebagai `pending_verification`, bukan otomatis hilang.
+- FR-09.3 Kuantitas dan kelengkapan dicek saat barang diterima kembali, kondisi dicek saat pemeriksaan. Kondisi yang sudah terlihat saat diterima dapat dicatat dan tampil saat pemeriksaan.
+- FR-09.4 Kelengkapan yang belum kembali dicatat sebagai `pending_verification`, bukan otomatis hilang. Unitnya belum bisa diperiksa sampai Toolman menerima susulannya atau menutupnya dengan alasan.
 - FR-09.5 Item yang membutuhkan pemeriksaan tetap berstatus belum siap sampai pemeriksaan selesai.
 - FR-09.6 Bahan habis pakai tidak diwajibkan kembali.
 - FR-09.7 Barang kuantitas yang reusable mencatat jumlah keluar dan jumlah kembali.
@@ -212,6 +219,8 @@ Akun siswa dibuat secara manual oleh Admin atau Toolman. Siswa tidak dapat menda
 - Kebijakan apakah siswa boleh mengajukan perpanjangan lebih dari sekali belum ditetapkan.
 - Kaprog pada MVP berperan sebagai viewer laporan; perubahan kewenangan memerlukan revisi dokumen.
 - Satuan stok harus konsisten per katalog barang.
+- Penahanan pinjaman baru selama kelengkapan belum selesai (BR-068) sudah disetujui pemilik, menunggu pengesahan sekolah. Bisa dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`.
+- Isi kelengkapan PC Rakitan belum disurvei, jadi dibiarkan "belum diisi".
 - Kebijakan penyelesaian kasus barang hilang/rusak perlu keputusan sekolah; aplikasi hanya menyediakan pencatatan dan status tindak lanjut.
 
 ## 10. Acceptance criteria MVP

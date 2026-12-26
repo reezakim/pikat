@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Widgets;
 use App\Enums\BorrowingItemStatus;
 use App\Filament\Admin\Actions\BorrowingActions;
 use App\Models\Borrowing;
+use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Support\Ringkas;
 use App\Support\Waktu;
@@ -27,13 +28,13 @@ class AntreanPemeriksaan extends Antrean
         $query = Borrowing::query()
             ->whereHas('items', $menunggu)
             ->search($this->cari)
-            ->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection'])
+            ->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components'])
             ->withMin(['items as menunggu_sejak' => $menunggu], 'updated_at')
             ->oldest('menunggu_sejak')->orderBy('id');
         $unit = $menunggu(BorrowingItem::query())->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))->count();
 
         return $this->siapkan($table, $query, 'Menunggu pemeriksaan', 'Tidak ada barang yang perlu diperiksa', 'Barang yang sudah diterima kembali muncul di sini.', "({$unit})")
-            ->recordActions([BorrowingActions::inspectMany(), BorrowingActions::inspect()]);
+            ->recordActions([BorrowingActions::inspectMany(), BorrowingActions::inspect(), BorrowingActions::components()]);
     }
 
     /** @param  Borrowing  $record */
@@ -48,6 +49,12 @@ class AntreanPemeriksaan extends Antrean
             'barang' => $menunggu->groupBy(fn (BorrowingItem $item): string => $nama[$item->id])
                 ->map(fn (Collection $sama, string $satu): array => [
                     'jumlah' => "{$sama->count()}x", 'nama' => $satu, 'nomor' => Ringkas::nomor($sama->pluck('asset.inventory_number')),
+                ])->values()->all(),
+            // Unit yang tertahan, digabung bila masalahnya sama: "Adaptor belum kembali: PIKAT-PERA-063".
+            'lencana' => $menunggu->flatMap(fn (BorrowingItem $item) => $item->components->filter->isUnresolved()
+                ->map(fn (BorrowingComponent $satu): array => ['teks' => $satu->problem(), 'nomor' => $item->asset->inventory_number, 'status' => $satu->verification_status]))
+                ->groupBy('teks')->map(fn ($sama, string $teks): array => [
+                    'teks' => "{$teks}: ".Ringkas::nomor($sama->pluck('nomor')), 'warna' => $sama->first()['status']->getColor(), 'ikon' => $sama->first()['status']->getIcon(),
                 ])->values()->all(),
             'waktu' => __('peminjaman.baris_diterima', [
                 'diterima' => Waktu::tampil($menunggu->min('returnInspection.received_at')),

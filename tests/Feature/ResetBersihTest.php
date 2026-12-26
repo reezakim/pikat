@@ -44,6 +44,9 @@ beforeEach(function () {
     $this->siswa = User::firstWhere('username', 'siswa');
 
     // Transaksi contoh dari demo-reset sudah mengisi pemeriksaan, sanksi, tambah waktu, dan tindak lanjut.
+    DB::table('borrowing_components')->insert([
+        'borrowing_item_id' => DB::table('borrowing_items')->min('id'), 'component_name_snapshot' => 'Adaptor', 'required_quantity' => 1, 'issued_quantity' => 1,
+    ]);
     $unit = Asset::firstWhere('inventory_number', 'DEMO-007');
     DB::table('follow_up_messages')->insert([
         'follow_up_id' => DB::table('follow_ups')->value('id'), 'sender_id' => $this->kaprog->id, 'body' => 'tes', 'created_at' => now(),

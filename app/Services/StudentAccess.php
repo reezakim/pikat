@@ -4,9 +4,12 @@ namespace App\Services;
 
 use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
+use App\Exceptions\WorkflowException;
 use App\Models\CatalogItem;
 use App\Models\User;
+use App\Support\Kelengkapan;
 use App\Support\Kunci;
+use App\Support\Ringkas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +35,7 @@ class StudentAccess
      * Yang cocok dengan berkas dibuka, semua jenis lain ditutup. Pratinjau menjalankan langkah yang sama tanpa menulis.
      *
      * @param  list<array{line: int, values: array<string, string>, raw: array<string, string>, error: ?string}>  $rows
-     * @return array{rows: list<array<string, mixed>>, failed: bool, opened: list<string>, closed: list<string>, updated: list<string>, unchanged: int, open: list<array<string, mixed>>}
+     * @return array{rows: list<array<string, mixed>>, failed: bool, opened: list<string>, closed: list<string>, updated: list<string>, incomplete: list<string>, unchanged: int, open: list<array<string, mixed>>}
      */
     public function run(array $rows, string $actor, bool $dryRun): array
     {
@@ -51,7 +54,7 @@ class StudentAccess
     }
 
     /**
-     * Aksi massal di menu Katalog.
+     * Aksi massal di menu Katalog. Membuka ditolak seluruhnya bila ada jenis yang kelengkapannya belum diisi, sama seperti formulirnya.
      *
      * @param  array<int, int>  $ids
      * @return int jumlah jenis yang berubah
@@ -63,6 +66,10 @@ class StudentAccess
         return DB::transaction(function () use ($ids, $open, $actor): int {
             $changed = CatalogItem::query()->whereKey($ids)->where('is_borrowable', ! $open)->orderBy('id')->lockForUpdate()->pluck('id')->all();
 
+            if ($open) {
+                $this->refuseWithoutKelengkapan($changed);
+            }
+
             if ($changed !== []) {
                 CatalogItem::query()->whereKey($changed)->update(['is_borrowable' => $open]);
                 $this->audit->record($open ? 'catalog.student_opened' : 'catalog.student_closed', 'catalog_items', $actor, null, ['ids' => $changed]);
@@ -70,6 +77,17 @@ class StudentAccess
 
             return count($changed);
         });
+    }
+
+    /** @param  array<int, int>  $ids */
+    private function refuseWithoutKelengkapan(array $ids): void
+    {
+        $missing = CatalogItem::query()->whereKey($ids)->withoutKelengkapan()->orderBy('name')->orderBy('id')->get()->map(Ringkas::lengkap(...));
+
+        if ($missing->isNotEmpty()) {
+            throw new WorkflowException("Tidak ada jenis yang dibuka. Kelengkapan {$missing->count()} jenis belum diisi: {$missing->take(10)->implode(', ')}"
+                .($missing->count() > 10 ? ', dan '.($missing->count() - 10).' lainnya' : '').'. Isi dulu lewat Ubah, atau pilih Tanpa kelengkapan.');
+        }
     }
 
     /**
@@ -104,13 +122,23 @@ class StudentAccess
                 return [...$entry, 'reason' => "{$clash->fullName()} sudah masuk kelompok {$wanted[$clash->id]['kelompok']} di baris {$wanted[$clash->id]['line']}"];
             }
 
+            $parts = Kelengkapan::uraikan($values['kelengkapan']);
+            $clash = $parts === null ? null : $matches->first(fn (CatalogItem $item): bool => ($wanted[$item->id]['kelengkapan'] ?? $parts) !== $parts);
+
+            if ($clash !== null) {
+                return [...$entry, 'reason' => "kelengkapan {$clash->fullName()} berbeda dengan baris {$wanted[$clash->id]['line']}"];
+            }
+
             // Jenis pinjaman tanpa unit aktif tetap ditutup, karena katalog siswa menampilkan jenis yang belum punya unit.
             $open = $matches->filter(fn (CatalogItem $item): bool => $item->is_consumable || $item->active_count > 0);
 
             foreach ($open as $item) {
                 // Baris lain bisa mencakup jenis yang sama. Batas yang terisi menang, dan yang terkecil dipakai.
                 $limits = array_filter([$wanted[$item->id]['maks'] ?? null, (int) $values['maks_unit'] ?: null]);
-                $wanted[$item->id] = ['line' => $row['line'], 'kelompok' => $values['kelompok'], 'maks' => $limits === [] ? null : min($limits)];
+                $wanted[$item->id] = [
+                    'line' => $row['line'], 'kelompok' => $values['kelompok'], 'maks' => $limits === [] ? null : min($limits),
+                    'kelengkapan' => $parts ?? $wanted[$item->id]['kelengkapan'] ?? null,
+                ];
             }
 
             return [...$entry, 'opened' => $open->count(), 'empty' => $matches->count() - $open->count()];
@@ -126,6 +154,9 @@ class StudentAccess
             'opened' => $opened->map($this->describe(...))->values()->all(),
             'closed' => $closed->map($this->describe(...))->values()->all(),
             'updated' => $updated->map(fn (array $row): string => $this->describe($row['item']).$this->describeSettings($row['changes']))->values()->all(),
+            // Dinilai setelah perubahan dari berkas ini.
+            'incomplete' => $items->filter(fn (CatalogItem $item): bool => isset($wanted[$item->id]) && ! $item->is_consumable
+                && $item->kelengkapan === null && $wanted[$item->id]['kelengkapan'] === null)->map($this->describe(...))->values()->all(),
             'unchanged' => $items->count() - $opened->count() - $closed->count(),
             'open' => $items->filter(fn (CatalogItem $item): bool => isset($wanted[$item->id]))->map($this->availability(...))->values()->all(),
         ];
@@ -136,7 +167,11 @@ class StudentAccess
 
         CatalogItem::query()->whereKey($opened->modelKeys())->update(['is_borrowable' => true]);
         CatalogItem::query()->whereKey($closed->modelKeys())->update(['is_borrowable' => false]);
-        $updated->each(fn (array $row) => CatalogItem::query()->whereKey($row['item']->id)->update($row['changes']));
+        $updated->each(fn (array $row) => CatalogItem::query()->whereKey($row['item']->id)->update([
+            ...$row['changes'],
+            // Lewat query builder, jadi tidak diubah ke JSON oleh modelnya.
+            ...(array_key_exists('kelengkapan', $row['changes']) ? ['kelengkapan' => json_encode($row['changes']['kelengkapan'], JSON_THROW_ON_ERROR)] : []),
+        ]));
         $this->audit->record('catalog.student_access', 'catalog_items', null, null, [
             'actor' => $actor, 'opened' => $opened->count(), 'closed' => $closed->count(), 'updated' => $updated->count(), 'unchanged' => $report['unchanged'],
         ]);
@@ -145,10 +180,10 @@ class StudentAccess
     }
 
     /**
-     * Kelompok hanya untuk barang pinjaman. maks_unit kosong berarti batas yang sudah diatur petugas tidak diubah.
+     * Kelompok dan kelengkapan hanya untuk barang pinjaman. maks_unit atau kelengkapan yang kosong berarti yang sudah diatur petugas tidak diubah.
      *
-     * @param  array{line: int, kelompok: string, maks: ?int}  $wanted
-     * @return array<string, int|string> kolom yang berbeda
+     * @param  array{line: int, kelompok: string, maks: ?int, kelengkapan: list<array{nama: string, jumlah: int}>|null}  $wanted
+     * @return array<string, mixed> kolom yang berbeda
      */
     private function settings(CatalogItem $item, array $wanted): array
     {
@@ -162,14 +197,19 @@ class StudentAccess
             $changes['max_per_request'] = $wanted['maks'];
         }
 
+        if (! $item->is_consumable && $wanted['kelengkapan'] !== null && $item->kelengkapan !== $wanted['kelengkapan']) {
+            $changes['kelengkapan'] = $wanted['kelengkapan'];
+        }
+
         return $changes;
     }
 
-    /** @param  array<string, int|string>  $changes */
+    /** @param  array<string, mixed>  $changes */
     private function describeSettings(array $changes): string
     {
         return (isset($changes['kelompok_siswa']) ? " | kelompok {$changes['kelompok_siswa']}" : '')
-            .(isset($changes['max_per_request']) ? " | maksimal {$changes['max_per_request']}" : '');
+            .(isset($changes['max_per_request']) ? " | maksimal {$changes['max_per_request']}" : '')
+            .(isset($changes['kelengkapan']) ? ' | '.($changes['kelengkapan'] === [] ? 'tanpa kelengkapan' : 'kelengkapan '.Kelengkapan::teks($changes['kelengkapan'])) : '');
     }
 
     /** @return Collection<int, CatalogItem> */
@@ -214,29 +254,19 @@ class StudentAccess
             }
         }
 
+        try {
+            Kelengkapan::uraikan($values['kelengkapan']);
+        } catch (WorkflowException $exception) {
+            return $exception->getMessage();
+        }
+
         return match (true) {
             mb_strlen($values['kelompok']) > 100 => 'kelompok lebih dari 100 karakter',
             ! in_array(Kunci::dari($values['izin']), [self::LOAN, self::REQUEST], true) => 'izin harus pinjam atau minta',
             $values['maks_unit'] !== '' && preg_match('/\A[1-9][0-9]{0,4}\z/', $values['maks_unit']) !== 1 => 'maks_unit harus bilangan bulat mulai dari 1, atau kosong',
             (int) $values['maks_unit'] > CatalogItem::MAX_PER_REQUEST => 'maks_unit paling besar '.CatalogItem::MAX_PER_REQUEST,
-            ! $this->validParts($values['kelengkapan']) => 'kelengkapan harus seperti "1 Adaptor; 1 Kabel USB", "-", atau kosong',
             default => null,
         };
-    }
-
-    private function validParts(string $parts): bool
-    {
-        if ($parts === '' || $parts === '-') {
-            return true;
-        }
-
-        foreach (explode(';', $parts) as $part) {
-            if (preg_match('/\A[1-9][0-9]{0,2} \S.{0,99}\z/u', trim($part)) !== 1) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /** @param  array<string, string>  $values */

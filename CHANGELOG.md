@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+- **Kelengkapan alat ikut dipertanggungjawabkan.** Adaptor, kabel, dan lainnya diatur per jenis di menu Katalog atau lewat `izin_siswa.csv`, dicatat saat diserahkan, dan dicek satu per satu saat kembali.
+- **Unit yang kelengkapannya kurang tidak dipinjamkan lagi** sampai Toolman menekan Kelengkapan: Terima susulan, atau Tutup tanpa kelengkapan dengan alasan. Unit lain di transaksi yang sama tetap bisa diperiksa.
+- **Siswa yang kelengkapannya belum selesai belum bisa mengajukan lagi**, dan mendapat notifikasi. Dimatikan lewat `PIKAT_TAHAN_KELENGKAPAN=false`. Menunggu pengesahan sekolah.
+- **Catatan kondisi saat barang diterima** tampil di jendela Periksa.
+- **Jenis baru dibuka untuk siswa setelah kelengkapannya diisi** atau dinyatakan "Tanpa kelengkapan". Menu Katalog mendapat filter "Kelengkapan belum diisi".
+- Migrasi `2026_12_26_000001` menambah tabel `borrowing_components` dan kolom `catalog_items.kelengkapan`. Pinjaman yang sudah berjalan selesai seperti biasa. Jalankan lagi `pikat:izin-siswa` sesudahnya supaya kelengkapannya terisi. Migrasi turun menghapus semua catatan kelengkapan.
 - **Meja Toolman lebih pendek.** Antrean kosong menjadi satu baris "Kosong: ..." dan muncul lagi sendiri saat ada isinya. "Perlu verifikasi" pindah ke paling bawah, dan unit yang ditunggu siswa tampil lebih dulu.
 - **Pencarian di Meja Toolman per kata**, jadi "Switch DGS-1100-08" dan "Budi switch" ditemukan.
 - **Tabel Pengajuan, Katalog, Aset, Stok, dan Tindak Lanjut** tidak perlu digulir ke samping. Kolom yang mengulang kolom lain disembunyikan dan bisa ditampilkan lewat pemilih kolom.

@@ -101,8 +101,8 @@ it('membuka yang cocok, menutup yang lain, dan mencatat satu audit', function ()
         ->toContain("Ditutup: Switch - SG95 - Cisco (id {$this->switchLain->id})")
         ->toContain('| 2 dari 2 unit bisa dipinjam')->toContain('| tersedia 100 pcs')
         ->toContain('Unit berstatus Tersedia pada jenis yang terbuka: 3, 0 di antaranya perlu verifikasi. Bisa dipinjam sekarang: 3.')
-        ->toContain("Diatur: Switch - DES-1008 - D-Link (id {$this->switch->id}) | kelompok Switch | maksimal 2")
-        ->toContain('maks_unit yang kosong tidak mengubah batas yang sudah diatur.')
+        ->toContain("Diatur: Switch - DES-1008 - D-Link (id {$this->switch->id}) | kelompok Switch | maksimal 2 | kelengkapan 1 Adaptor")
+        ->toContain('maks_unit dan kelengkapan yang kosong tidak mengubah yang sudah diatur.')
         ->toContain('Ringkasan: 3 dibuka, 2 ditutup, 0 tidak berubah.')->not->toContain('PERINGATAN');
 
     $audit = AuditLog::where('action', 'catalog.student_access')->sole();
@@ -217,10 +217,35 @@ it('membuat jenis bahan baru dalam keadaan tertutup', function () {
     ($this->katalog)()->call('pilihTab', 'minta')->assertSee('Protection Sleeve')->assertDontSee('Kabel UTP');
 });
 
+it('menyimpan kelengkapan dari berkas, dan kosong tidak mengubahnya', function () {
+    ($this->izin)(IZIN_LENGKAP);
+    expect($this->switch->fresh()->kelengkapan)->toBe([['nama' => 'Adaptor', 'jumlah' => 1]])
+        ->and($this->router->fresh()->kelengkapan)->toBe([['nama' => 'Adaptor', 'jumlah' => 1], ['nama' => 'Kabel USB', 'jumlah' => 1]])
+        ->and($this->rj45->fresh()->kelengkapan)->toBeNull();
+
+    // Kosong: tetap. "-": tanpa kelengkapan. Router dikosongkan dulu, jadi diperingatkan tetapi tetap terbuka.
+    $this->router->update(['kelengkapan' => null]);
+    $hasil = ($this->izin)(['Switch,Switch,,,,pinjam,,', 'Router,Router,,,,pinjam,,']);
+    expect($hasil['kode'])->toBe(0)->and($this->switch->fresh()->kelengkapan)->toBe([['nama' => 'Adaptor', 'jumlah' => 1]])
+        ->and($hasil['keluaran'])->toContain('PERINGATAN: kelengkapan belum diisi pada 2 jenis yang terbuka: ')->toContain("Router - RB941 - MikroTik (id {$this->router->id})")
+        ->and($this->router->fresh())->is_borrowable->toBeTrue()->kelengkapan->toBeNull();
+
+    $hasil = ($this->izin)(['Switch,Switch,,,,pinjam,,-', 'Router,Router,,,,pinjam,,-']);
+    expect($this->switch->fresh()->kelengkapan)->toBe([])->and($hasil['keluaran'])->toContain('| tanpa kelengkapan')->not->toContain('kelengkapan belum diisi');
+});
+
+it('menolak dua baris yang kelengkapannya berbeda untuk jenis yang sama', function () {
+    $hasil = ($this->izin)(['Switch,Switch,,,,pinjam,,1 Adaptor', 'Switch,Switch,D-Link,,,pinjam,,-']);
+
+    expect($hasil['kode'])->not->toBe(0)->and($hasil['keluaran'])->toContain('kelengkapan Switch - DES-1008 - D-Link berbeda dengan baris 2')
+        ->and($this->switch->fresh()->is_borrowable)->toBeFalse();
+});
+
 it('membuka dan menutup massal dari menu Katalog dengan audit', function () {
     Filament::setCurrentPanel('admin');
     $this->actingAs($this->toolman);
     $massal = fn (string $nama) => TestAction::make($nama)->table()->bulk();
+    $this->switch->update(['kelengkapan' => []]);
 
     Livewire::test(ManageCatalogItems::class)->assertTableColumnExists('is_borrowable')
         ->filterTable('is_borrowable', true)->assertCanSeeTableRecords([$this->switchLain, $this->sleeve])->assertCanNotSeeTableRecords([$this->switch])

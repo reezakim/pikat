@@ -86,6 +86,19 @@
                         </dd>
                     </div>
                 @endif
+                @if ($transaksi->componentLines() !== [])
+                    <div>
+                        <dt>Kelengkapan</dt>
+                        <dd>
+                            @foreach ($transaksi->componentLines() as $nomor => $isi)
+                                <span class="pikat-baris"><span class="pikat-nomor">{{ $nomor }}</span>: {{ $isi }}</span>
+                            @endforeach
+                            @if ($transaksi->items->contains(fn ($item) => $item->hasUnresolvedComponents()))
+                                <span class="pikat-baris pikat-bahaya">Bawa kelengkapan yang kurang atau rusak ke Toolman.</span>
+                            @endif
+                        </dd>
+                    </div>
+                @endif
                 @foreach ($transaksi->items->pluck('followUp')->filter() as $kasus)
                     <div>
                         <dt>Kerusakan</dt>

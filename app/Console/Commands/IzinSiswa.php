@@ -81,10 +81,14 @@ class IzinSiswa extends Command
             }
         }
 
+        if ($report['incomplete'] !== []) {
+            $this->note('PERINGATAN: kelengkapan belum diisi pada '.count($report['incomplete']).' jenis yang terbuka: '.implode(', ', $report['incomplete']).'.');
+        }
+
         $loans = array_filter($report['open'], fn (array $item): bool => $item['loan']);
         $this->note('Unit berstatus Tersedia pada jenis yang terbuka: '.array_sum(array_column($loans, 'ready'))
             .', '.array_sum(array_column($loans, 'ready_verify')).' di antaranya perlu verifikasi. Bisa dipinjam sekarang: '.array_sum(array_column($loans, 'available')).'.');
-        $this->note('maks_unit yang kosong tidak mengubah batas yang sudah diatur. Kolom kelengkapan sudah diperiksa bentuknya, tetapi belum disimpan.');
-        $this->note('Ringkasan: '.count($report['opened']).' dibuka, '.count($report['closed'])." ditutup, {$report['unchanged']} tidak berubah. Kelompok atau batas diatur: ".count($report['updated']).' jenis.');
+        $this->note('maks_unit dan kelengkapan yang kosong tidak mengubah yang sudah diatur.');
+        $this->note('Ringkasan: '.count($report['opened']).' dibuka, '.count($report['closed'])." ditutup, {$report['unchanged']} tidak berubah. Kelompok, batas, atau kelengkapan diatur: ".count($report['updated']).' jenis.');
     }
 }

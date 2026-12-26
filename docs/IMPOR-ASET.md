@@ -115,14 +115,17 @@ docker compose exec -T -u www-data app php artisan pikat:izin-siswa - < izin_sis
 | `pabrikan`, `model`, `spesifikasi` | Kosong berarti semua. Beda huruf besar/kecil dan spasi dianggap sama |
 | `izin` | `pinjam` atau `minta` |
 | `maks_unit` | Kosong atau bilangan bulat mulai dari 1. Disimpan sebagai "Maksimal unit per siswa" (`pinjam`) atau "Maksimal per permintaan" (`minta`). **Kosong berarti tidak diubah**, jadi batas yang diatur Toolman tetap ada |
-| `kelengkapan` | Misal `1 Adaptor; 1 Kabel USB`, `-`, atau kosong. Diperiksa bentuknya, belum disimpan |
+| `kelengkapan` | Per unit, misal `1 Adaptor; 1 Kabel USB`. `-` berarti tanpa kelengkapan. **Kosong berarti tidak diubah.** Hanya disimpan untuk `pinjam`. Dua baris yang cocok dengan jenis yang sama tidak boleh berbeda isinya |
 
 - **Berkas ini menentukan seluruh katalog.** Yang cocok dibuka, semua jenis lain ditutup, termasuk yang dibuka manual lewat menu Katalog.
 - Hanya jenis aktif yang dicocokkan. Jenis pinjaman tanpa unit aktif tetap ditutup walau cocok.
 - Batas satu kelompok adalah angka terkecil di antara jenis yang terisi. Bila semuanya kosong, berlaku `PIKAT_MAKS_UNIT_PER_JENIS` (bawaan 5).
 - Baris yang tidak cocok dengan apa pun adalah galat, dan satu galat membatalkan semuanya. Aman diulang.
 - `PERINGATAN` menandai jenis yang terbuka tetapi belum ada unit yang bisa dipinjam, beserta sebabnya.
+- `PERINGATAN: kelengkapan belum diisi` menyebut jenis terbuka yang kelengkapannya belum diatur. Jenis itu tetap bisa dipinjam, dan Toolman bisa mengetik kelengkapannya saat menyerahkan.
 - Pinjaman dan permintaan yang sudah berjalan tetap diproses walau jenisnya ditutup.
+
+> **Cocokkan kelengkapan dengan barang fisiknya sebelum dipakai di server sekolah.** Setelah diimpor, isinya wajib dikembalikan siswa. Di `izin_siswa.csv`, kabel USB tablet, adaptor laptop, dan "Unit utama" serta "Unit remote" LAN Tester masih usulan, belum diperiksa. PC Rakitan sengaja kosong karena belum disurvei. Bila berbeda, ubah CSV-nya dulu.
 
 ## 6. Langkah untuk server sekolah (dari v8 ke v9)
 
@@ -151,7 +154,7 @@ Jalankan berurutan. Baca laporan tiap `--dry-run` sebelum menjalankan yang sungg
      2. Cari `Kabel UTP` tanpa merek dan spesifikasi. Pastikan saldonya 0, lalu Ubah (menu titik tiga): satuan `meter`, keterangan kemasan dikosongkan.
      3. Pada tiap jenis lama, buka menu titik tiga, pilih "Gabungkan ke jenis lain", dan isi `isi_per_satuan` dari `konversi_stok_v1_v2.csv`. Jenis lama diarsipkan otomatis.
      4. Penggabungan ditolak selama jenis lama masih punya permintaan yang belum selesai. Selesaikan dulu.
-6. **Buka izin siswa** dengan `izin_siswa.csv` (bagian 5). Bila sudah pernah dijalankan sebelum versi P41, jalankan sekali lagi supaya kelompoknya terisi.
+6. **Buka izin siswa** dengan `izin_siswa.csv` (bagian 5). Bila sudah pernah dijalankan sebelum versi P42, jalankan sekali lagi segera setelah memasang versi baru, supaya kelompok dan kelengkapannya terisi. Cocokkan kelengkapannya dengan barang fisik lebih dulu (catatan di bagian 5).
 7. **Verifikasi unit.** Unit yang masih bertanda perlu verifikasi diperiksa satu per satu dengan tombol Verifikasi. Tidak ada perintah yang melepas tanda ini.
 
 Hasil latihan di stack sementara, 25 Desember 2026, dari v8 (971 unit, 192 jenis) dengan stok lama tiruan menurut `konversi_stok_v1_v2.csv`:

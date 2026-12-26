@@ -4,10 +4,13 @@ namespace App\Support;
 
 use Carbon\CarbonInterface;
 
-/** Keadaan sanksi seorang siswa, untuk pesan penolakan dan spanduk. */
+/** Keadaan yang menahan seorang siswa meminjam, untuk pesan penolakan dan spanduk. */
 readonly class BlokirPinjam
 {
     public const LEWAT_TENGGAT = 'lewat-tenggat';
+
+    /** Kelengkapan yang belum selesai. Bukan sanksi: lepas sendiri begitu semuanya diselesaikan. */
+    public const KELENGKAPAN = 'kelengkapan';
 
     public const BERJALAN = 'berjalan';
 

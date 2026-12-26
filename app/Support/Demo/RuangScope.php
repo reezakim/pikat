@@ -5,6 +5,7 @@ namespace App\Support\Demo;
 use App\Models\Approval;
 use App\Models\AuditLog;
 use App\Models\Borrowing;
+use App\Models\BorrowingComponent;
 use App\Models\BorrowingItem;
 use App\Models\BorrowingSanction;
 use App\Models\DueExtension;
@@ -47,6 +48,7 @@ final class RuangScope implements Scope
         AuditLog::class => 'user_id',
         Approval::class => ['borrowing_id', 'borrowings', 'user_id'],
         DueExtension::class => ['borrowing_id', 'borrowings', 'user_id'],
+        BorrowingComponent::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],
         Inspection::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],
         FollowUpMessage::class => ['follow_up_id', 'follow_ups', 'student_id'],
         StockMovement::class => ['borrowing_item_id', 'borrowing_items', 'borrower_id'],

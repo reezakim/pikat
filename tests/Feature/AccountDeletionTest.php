@@ -55,6 +55,10 @@ function riwayatAkun(string $kolom, User $akun): void
             'borrowing_id' => $transaksi(['user_id' => $akun->id]), 'borrower_id' => $akun->id,
             'catalog_item_id' => $unit->catalog_item_id, 'tracking_mode_snapshot' => 'individual', 'item_status' => 'rejected',
         ]),
+        'borrowing_components.resolved_by' => DB::table('borrowing_components')->insert([
+            'borrowing_item_id' => $item->id, 'component_name_snapshot' => 'Adaptor', 'required_quantity' => 1, 'issued_quantity' => 1,
+            'returned_quantity' => 1, 'verification_status' => 'matched', 'resolved_by' => $akun->id, 'resolved_at' => now(),
+        ]),
         'approvals.reviewer_id' => DB::table('approvals')->insert([
             'borrowing_id' => $pinjam->id, 'reviewer_id' => $akun->id, 'decision' => 'approved', 'decided_at' => now(),
         ]),
