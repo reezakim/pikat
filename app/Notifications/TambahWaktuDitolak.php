@@ -26,6 +26,11 @@ class TambahWaktuDitolak extends PemberitahuanPikat
             .': '.self::potong($this->tambahWaktu->decision_note);
     }
 
+    public function isiPush(): string
+    {
+        return 'Buka PIKAT untuk melihat alasannya.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->tambahWaktu->borrowing);

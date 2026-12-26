@@ -22,6 +22,11 @@ class PermintaanDiserahkan extends PemberitahuanPikat
         return "{$this->pinjaman->studentSummary()} sudah diserahkan dan tidak perlu dikembalikan.";
     }
 
+    public function isiPush(): string
+    {
+        return 'Bahannya sudah diserahkan dan tidak perlu dikembalikan.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

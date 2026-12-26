@@ -31,6 +31,11 @@ class BarangTerlambat extends PemberitahuanPikat
             .__('peminjaman.waktu_kembali').': '.Waktu::tampil($this->pinjaman->approved_due_at).'.';
     }
 
+    public function isiPush(): string
+    {
+        return 'Ada barang yang belum kembali. Cek Meja Toolman.';
+    }
+
     public function tautan(): string
     {
         return self::tautanPetugas($this->pinjaman);

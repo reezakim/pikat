@@ -27,6 +27,11 @@ class KelengkapanBelumKembali extends PemberitahuanPikat
             .(config('pikat.tahan_kelengkapan') && $this->pinjaman->user->terkenaPenahanan() ? ' '.__('peminjaman.sampai_beres') : '');
     }
 
+    public function isiPush(): string
+    {
+        return 'Buka PIKAT untuk melihat daftarnya.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

@@ -42,6 +42,10 @@ Saat menyala, `pikat:periksa-env` mencetak peringatan "tanpa https di production
 
 Opsional. Setelah lima baris di atas benar, jalankan `bin/siapkan-env realtime`, lalu `docker compose up -d --build --wait`. Skrip memakai IP di `APP_PORT` dan membuka port `8090` untuk WebSocket, jadi port itu juga harus bisa dijangkau dari komputer siswa. Sinyalnya kosong, tanpa nama atau barang. Lihat [RUNBOOK.md](RUNBOOK.md#notifikasi-real-time).
 
+### Notifikasi HP
+
+**Tidak bisa menyala di mode ini.** Browser HP hanya mengizinkannya di alamat HTTPS, dan tidak ada pengaturan PIKAT yang bisa melewatinya. Saklar di menu pengguna akan menjelaskan hal yang sama. Biarkan `PIKAT_PUSH=false`. Lonceng, suara, dan real time tetap berjalan. Setelah kembali ke HTTPS, ikuti [RUNBOOK.md](RUNBOOK.md#notifikasi-hp).
+
 ## Memeriksa
 
 1. Dari komputer lain di jaringan, buka `http://IP_SERVER:8081/up`.
@@ -65,6 +69,7 @@ Beralih bila salah satu terjadi:
 - Akun siswa dipakai rutin dalam jumlah besar, atau data yang disimpan bertambah sensitif.
 - Ada dugaan akun dipakai orang lain.
 - Domain atau sertifikat sudah tersedia.
+- Pengguna membutuhkan notifikasi di HP.
 
 ## Kembali ke HTTPS
 

@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Exceptions\WorkflowException;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Push;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -45,7 +46,7 @@ class AccountManager
     /** Yang boleh dikirim Toolman untuk akun siswa dan Guru. Nama pengguna dan peran tidak termasuk. */
     private const TOOLMAN_EDITABLE = ['name', 'class_name', 'student_number', 'avatar', 'password'];
 
-    public function __construct(private AuditLogger $audit, private ImageProcessor $images, private MeaningfulHistory $history, private AccountEraser $eraser) {}
+    public function __construct(private AuditLogger $audit, private ImageProcessor $images, private MeaningfulHistory $history, private AccountEraser $eraser, private LanggananPush $langganan) {}
 
     /** @param  array<string, mixed>  $data */
     public function create(array $data, User $actor): User
@@ -113,6 +114,10 @@ class AccountManager
             }
 
             $user->update($data);
+            if (isset($data['password'])) {
+                // Kata sandi diatur ulang karena perangkat lamanya mungkin dipegang orang lain.
+                $this->langganan->hapusSemua($user);
+            }
             $avatarChanged = $this->replaceAvatar($user, $avatar);
             $this->audit->record('user.updated', $user, $actor, $before, [
                 ...$user->only(self::AUDITED),
@@ -219,6 +224,7 @@ class AccountManager
 
         DB::transaction(function () use ($user, $new, $actor): void {
             $user->forceFill(['password' => $new, 'must_change_password' => false])->save();
+            $this->langganan->hapusSemua($user, kecuali: Push::perangkat());
             $this->audit->record('user.password_changed', $user, $actor);
         });
     }

@@ -5,8 +5,10 @@
 #   bin/siapkan-env production   data asli, Cloudflare Tunnel wajib
 #   bin/siapkan-env realtime     nyalakan notifikasi real time di .env yang sudah ada
 #   bin/siapkan-env realtime-mati
+#   bin/siapkan-env push         nyalakan notifikasi HP di .env yang sudah ada
+#   bin/siapkan-env push-mati
 #
-# APP_KEY, DB_PASSWORD, dan kunci Reverb lama dipakai ulang bila .env sudah ada. Nilai rahasia tidak pernah dicetak.
+# APP_KEY, DB_PASSWORD, kunci Reverb, dan kunci VAPID lama dipakai ulang bila .env sudah ada. Nilai rahasia tidak pernah dicetak.
 set -euo pipefail
 umask 077
 
@@ -18,7 +20,7 @@ gagal() {
 }
 
 pakai() {
-    printf 'Pakai: bin/siapkan-env demo | production | realtime | realtime-mati\n' >&2
+    printf 'Pakai: bin/siapkan-env demo | production | realtime | realtime-mati | push | push-mati\n' >&2
     exit 2
 }
 
@@ -27,7 +29,7 @@ mode=$1
 case $mode in
     demo) template=.env.example ;;
     production) template=.env.production.example ;;
-    realtime | realtime-mati) template= ;;
+    realtime | realtime-mati | push | push-mati) template= ;;
     *) pakai ;;
 esac
 
@@ -88,15 +90,22 @@ setel() {
     printf '%s\n' "$hasil" >.env
 }
 
+# Profil compose yang sedang dipakai, tanpa satu nama. Profil lain dipertahankan, jadi realtime dan push bisa menyala bersama.
+profil_tanpa() {
+    nilai COMPOSE_PROFILES .env | tr ',' '\n' | grep -vx "$1" | grep -v '^$' | paste -sd, - || true
+}
+
+periksa_env_ada() {
+    [ -f .env ] || gagal ".env belum ada. Jalankan dulu bin/siapkan-env demo atau production."
+    { [ -r .env ] && [ -w .env ]; } || gagal ".env tidak bisa dibaca atau ditulis. Jalankan dengan pengguna pemilik .env."
+}
+
 # Real time (P43): hanya baris miliknya yang berubah. Nilai lain di .env tidak disentuh.
 siapkan_realtime() {
     local alamat bind profil port
-    [ -f .env ] || gagal ".env belum ada. Jalankan dulu bin/siapkan-env demo atau production."
-    { [ -r .env ] && [ -w .env ]; } || gagal ".env tidak bisa dibaca atau ditulis. Jalankan dengan pengguna pemilik .env."
+    periksa_env_ada
     cadangkan
-
-    # Profil compose lain, bila ada, dipertahankan.
-    profil=$(nilai COMPOSE_PROFILES .env | tr ',' '\n' | grep -vx realtime | grep -v '^$' | paste -sd, - || true)
+    profil=$(profil_tanpa realtime)
 
     if [ "$mode" = realtime-mati ]; then
         setel PIKAT_REALTIME false
@@ -137,8 +146,69 @@ siapkan_realtime() {
     fi
 }
 
+base64url() {
+    base64 | tr -d '\n=' | tr '+/' '-_'
+}
+
+# Pasangan kunci P-256 untuk Web Push. Di DER, kunci privat adalah byte 8 sampai 39 dan kunci publik 65 byte terakhir.
+buat_kunci_vapid() {
+    local der publik privat
+    command -v openssl >/dev/null 2>&1 || gagal "openssl tidak ditemukan, jadi kunci VAPID tidak bisa dibuat. Pasang dulu: sudo apt install openssl"
+    der=$(mktemp)
+    trap 'rm -f "$der"' EXIT
+    openssl ecparam -name prime256v1 -genkey -noout -outform DER -out "$der" 2>/dev/null || gagal "openssl gagal membuat kunci VAPID. .env tidak diubah."
+    privat=$(tail -c +8 "$der" | head -c 32 | base64url)
+    publik=$(tail -c 65 "$der" | base64url)
+    rm -f "$der"
+    trap - EXIT
+    { [ ${#privat} -eq 43 ] && [ ${#publik} -eq 87 ] && [[ $publik == B* ]]; } || gagal "Kunci VAPID yang dibuat openssl tidak sah. .env tidak diubah."
+    vapid_publik=$publik
+    vapid_privat=$privat
+}
+
+# Notifikasi HP (P48): hanya baris miliknya yang berubah. Kunci yang sudah ada tidak pernah diganti, karena semua HP harus
+# mendaftar ulang.
+siapkan_push() {
+    local profil publik privat
+    periksa_env_ada
+    profil=$(profil_tanpa push)
+
+    if [ "$mode" = push-mati ]; then
+        cadangkan
+        setel PIKAT_PUSH false
+        setel COMPOSE_PROFILES "$profil"
+        printf '\nNotifikasi HP dimatikan di .env. Kunci VAPID tetap disimpan. Terapkan:\n'
+        printf '1. docker compose --profile push rm -sf worker\n'
+        printf '2. docker compose up -d --force-recreate app scheduler\n'
+        return
+    fi
+
+    publik=$(nilai VAPID_PUBLIC_KEY .env)
+    privat=$(nilai VAPID_PRIVATE_KEY .env)
+    if [ -z "$publik$privat" ]; then
+        buat_kunci_vapid
+        cadangkan
+        setel VAPID_PUBLIC_KEY "$vapid_publik"
+        setel VAPID_PRIVATE_KEY "$vapid_privat"
+    elif [ -z "$publik" ] || [ -z "$privat" ]; then
+        gagal "Hanya satu dari VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY yang terisi. Pulihkan pasangannya dari cadangan .env, atau kosongkan keduanya untuk membuat yang baru (semua HP harus mendaftar ulang)."
+    else
+        cadangkan
+    fi
+    setel COMPOSE_PROFILES "${profil:+$profil,}push"
+    setel PIKAT_PUSH true
+
+    printf '\nNotifikasi HP dinyalakan di .env. Kunci VAPID tidak ditampilkan. Terapkan:\n'
+    printf '1. docker compose up -d --build --wait\n'
+    printf '2. Cadangkan .env di tempat aman. Bila kunci VAPID hilang, semua HP harus mendaftar ulang.\n'
+    [[ $(nilai APP_URL .env) == https://* ]] || printf 'Peringatan: APP_URL belum https. Browser HP hanya mengizinkan notifikasi lewat https.\n' >&2
+}
+
 if [ -z "$template" ]; then
-    siapkan_realtime
+    case $mode in
+        realtime*) siapkan_realtime ;;
+        push*) siapkan_push ;;
+    esac
     exit 0
 fi
 
@@ -217,7 +287,7 @@ if [ -f .env ]; then
     db_password_lama=$(nilai DB_PASSWORD .env)
     [ -n "$app_key_lama" ] && ganti[APP_KEY]=$app_key_lama
     [ -n "$db_password_lama" ] && ganti[DB_PASSWORD]=$db_password_lama
-    for kunci in REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
+    for kunci in REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY; do
         lama=$(nilai "$kunci" .env)
         [ -z "$lama" ] || ganti[$kunci]=$lama
     done

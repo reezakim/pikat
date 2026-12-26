@@ -11,6 +11,7 @@
         "laravel/framework": "^13.17",
         "laravel/reverb": "^1.15",
         "laravel/tinker": "^3.0",
+        "minishlink/web-push": "^11.0",
         "openspout/openspout": "^4.33"
     },
     "require-dev": {

@@ -110,6 +110,11 @@
 - BR-073: Operasi stok, checkout, allocation, dan return menggunakan database transaction serta locking yang sesuai.
 - BR-074: Scheduler restriction harus idempotent.
 - BR-075: Semua waktu disimpan konsisten dan ditampilkan dengan zona `Asia/Jakarta`.
+- BR-076: Notifikasi HP dikirim ke penerima yang sama persis dengan lonceng, dan hanya ke perangkat yang dinyalakan sendiri oleh pemilik akunnya.
+  - Layar kunci tidak memuat nama orang, kelas, alasan, isi pesan, atau kata sanksi. Nama barang boleh.
+  - Akun arsip, akun ruang demo, dan akun yang wajib ganti kata sandi tidak mendapatkannya.
+  - Langganan perangkat dihapus saat dimatikan, saat Keluar, saat akun lain masuk di perangkat itu, dan saat akunnya diarsipkan, dihapus, atau diatur ulang kata sandinya oleh petugas. Mengganti kata sandi sendiri menghapus langganan di perangkat lain.
+- BR-077: Kegagalan mengirim notifikasi HP tidak pernah membatalkan atau menunda pengajuan, persetujuan, serah terima, atau pengembalian.
 
 ## 9. Pseudocode restriction
 

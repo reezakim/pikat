@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Mengirim notifikasi lonceng dari layanan domain. Pelaku aksi tidak pernah menerima notifikasinya sendiri,
  * dan akun yang diarsipkan tidak menerima apa pun. Bila PIKAT_REALTIME menyala, browser penerima ikut diberi sinyal.
+ * Bila PIKAT_PUSH menyala, HP penerima yang mendaftar ikut dikirimi.
  */
 class Pemberitahuan
 {
-    public function __construct(private SinyalRealtime $sinyal) {}
+    public function __construct(private SinyalRealtime $sinyal, private PengirimPush $push) {}
 
     /** @param  User|int|null  $penerima  pengguna, atau id-nya (misal user_id transaksi) */
     public function ke(User|int|null $penerima, PemberitahuanPikat $notifikasi, ?User $pelaku = null): void
@@ -29,6 +30,7 @@ class Pemberitahuan
 
         $penerima->notify($notifikasi);
         $this->sinyal->kirim([$penerima->id]);
+        $this->push->kirim([$penerima->id], $notifikasi, gabung: false);
     }
 
     /**
@@ -52,5 +54,7 @@ class Pemberitahuan
 
         Notification::send($penerima, $notifikasi);
         $this->sinyal->kirim($penerima->modelKeys());
+        // 30 siswa yang mengajukan bersamaan tidak menjadi 30 notifikasi di HP petugas.
+        $this->push->kirim($penerima->modelKeys(), $notifikasi, gabung: true);
     }
 }

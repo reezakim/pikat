@@ -35,6 +35,11 @@ class WaktuKembaliLewat extends PemberitahuanPikat
                 : '');
     }
 
+    public function isiPush(): string
+    {
+        return 'Ada barang yang belum dikembalikan.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

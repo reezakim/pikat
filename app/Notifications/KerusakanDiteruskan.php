@@ -29,6 +29,11 @@ class KerusakanDiteruskan extends PemberitahuanPikat
             .self::siswa($this->kasus->student).($this->kasus->student->hasRole(RoleName::Kaprog) ? '. Menunggu keputusan Admin atau Kaprog lain.' : '. Menunggu keputusan Kaprog.');
     }
 
+    public function isiPush(): string
+    {
+        return 'Ada kasus kerusakan yang menunggu keputusan.';
+    }
+
     public function tautan(): string
     {
         return FollowUpResource::getUrl('lihat', ['record' => $this->kasus], panel: 'admin');

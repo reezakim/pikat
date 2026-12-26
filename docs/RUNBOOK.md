@@ -162,6 +162,74 @@ Tanpa baris kedua, container `reverb` yang sudah berjalan tetap menyala. Aturan 
 
 Satu container `reverb` menampung sekitar 1.000 koneksi bersamaan. Pemakaian memorinya sekitar 60 MB, dan hampir tidak bertambah dengan 100 koneksi.
 
+## Notifikasi HP
+
+Container `worker` mengirim notifikasi ke HP lewat layanan push milik Google, Mozilla, Apple, atau Microsoft. Bawaannya mati. Lonceng, polling, dan real time tidak bergantung padanya.
+
+Syaratnya:
+- PIKAT dibuka lewat **HTTPS**. Di alamat `http://`, browser HP menolaknya.
+- Server bisa membuka koneksi keluar ke port 443.
+
+### Menyalakan
+
+```bash
+sh scripts/backup.sh
+bin/siapkan-env push
+docker compose up -d --build --wait
+```
+
+Skrip hanya mengubah baris miliknya di `.env`: `PIKAT_PUSH`, `COMPOSE_PROFILES` (real time yang sudah menyala tetap menyala), `VAPID_PUBLIC_KEY`, dan `VAPID_PRIVATE_KEY`. `.env` lama disalin ke `.env.bak-TANGGAL`. `bin/siapkan-env demo` dan `production` menulis ulang `.env` dengan notifikasi HP mati, tetapi membawa kuncinya, jadi jalankan `push` sekali lagi sesudahnya.
+
+Sesudah itu tiap pengguna menyalakannya sendiri di HP masing-masing: menu pengguna, **Notifikasi di perangkat ini**, lalu **Kirim percobaan**. Di iPhone, PIKAT harus dipasang ke layar utama dulu (Bagikan, Tambah ke Layar Utama) dan dibuka dari ikonnya.
+
+### Kunci VAPID
+
+- **Jangan pernah mengganti kunci yang sudah ada.** Semua HP harus mendaftar ulang satu per satu.
+- Kunci dibuat sekali. Menjalankan `bin/siapkan-env push` lagi memakai kunci yang sama.
+- `scripts/backup.sh` **tidak** memuat `.env`. Simpan salinan `.env` di tempat aman di luar server, bersama `APP_KEY`. Tanpa `APP_KEY` yang sama, langganan di database juga tidak bisa dibaca.
+- Saat pindah server, bawa kedua kunci itu.
+
+### Memeriksa
+
+```bash
+docker compose ps worker
+docker compose logs --tail 20 worker
+docker compose exec app sh -c 'grep -h "otifikasi HP" storage/logs/laravel*.log | tail'
+docker compose exec app php artisan tinker --execute="echo DB::table('jobs')->where('queue', 'push')->count();"
+```
+
+Baris terakhir adalah jumlah yang menunggu, biasanya 0. `worker` berhenti sendiri tiap jam lalu dinyalakan lagi oleh Docker. Itu wajar.
+
+| Gejala | Periksa |
+|---|---|
+| Container `app` berhenti dengan "PIKAT_PUSH=true tetapi ... kosong" | Pulihkan kunci dari salinan `.env`. Bila belum pernah ada, jalankan `bin/siapkan-env push` |
+| Saklarnya tidak ada di menu | `PIKAT_PUSH`, lalu buat ulang container. Akun ruang demo memang tidak mendapatkannya |
+| Saklar menyebut alamatnya bukan HTTPS | PIKAT dibuka lewat `http://`. Lihat [JARINGAN-LOKAL.md](JARINGAN-LOKAL.md#notifikasi-hp) |
+| Percobaan tidak sampai, jumlah yang menunggu bertambah | `docker compose ps worker`, dan `push` di `COMPOSE_PROFILES` |
+| Log "gagal dikirim setelah 3 kali ... tidak bisa dihubungi" | Koneksi keluar server, atau layanan push itu sedang mati |
+| Log "masalah kunci VAPID" | Kunci di `.env` berbeda dengan saat HP mendaftar. Pulihkan kunci lama |
+| Log "dibuang karena menunggu lebih dari 1 jam" | `worker` mati lebih dari 1 jam. Kabarnya tetap ada di lonceng |
+| Log bersih, tetapi HP diam | Izin notifikasi browser di HP, mode Jangan Ganggu, dan penghemat baterai |
+| HP lama masih mendapat kabar padahal sudah tidak dipakai | Atur ulang kata sandi akunnya, atau masuk di HP itu lalu matikan saklarnya |
+
+Notifikasi yang tertunda lebih dari 15 menit di server tidak dikirim. HP yang sedang mati atau tanpa sinyal menerimanya bila tersambung lagi dalam 4 jam.
+
+Sesi yang habis sendiri tidak mematikan notifikasi. Menekan **Keluar** setelah sesinya habis juga tidak, karena servernya tidak lagi tahu siapa yang keluar. Langganan itu dilepas saat akun lain masuk di HP yang sama.
+
+### Mematikan
+
+```bash
+bin/siapkan-env push-mati
+docker compose --profile push rm -sf worker
+docker compose up -d --force-recreate app scheduler
+```
+
+Kunci VAPID dan daftar perangkat tetap disimpan, jadi HP tidak perlu mendaftar ulang bila dinyalakan lagi. Selama mati, Keluar dan ganti akun **tidak** melepas langganan. Bila matinya lama atau HP sempat berpindah tangan, kosongkan daftarnya **sebelum** menyalakan lagi. Semua pengguna lalu menyalakan saklarnya sekali lagi:
+
+```bash
+docker compose exec app php artisan tinker --execute='App\Models\PushSubscription::query()->delete();'
+```
+
 ## Memeriksa celah keamanan paket
 
 Sebulan sekali, dan sebelum setiap rilis:

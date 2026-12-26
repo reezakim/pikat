@@ -39,6 +39,11 @@ class KelengkapanSelesai extends PemberitahuanPikat
             .($this->semuaSelesai ? ' Tidak ada lagi yang harus dibawa.' : ' Masih ada yang lain, cek Pinjaman saya.');
     }
 
+    public function isiPush(): string
+    {
+        return $this->semuaSelesai ? 'Tidak ada lagi yang harus dibawa.' : 'Masih ada yang lain, cek Pinjaman saya.';
+    }
+
     public function tautan(): string
     {
         return self::tautanSiswa($this->pinjaman);

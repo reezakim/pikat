@@ -41,6 +41,23 @@ abstract class PemberitahuanPikat extends Notification
     }
 
     /**
+     * Judul di layar HP (P48). Tampil juga saat HP terkunci, jadi tidak boleh menyebut nama orang atau sanksi.
+     */
+    public function judulPush(): string
+    {
+        return $this->judul();
+    }
+
+    /**
+     * Isi di layar HP. Bawaannya sengaja umum, bukan isi(): jenis baru yang lupa diatur tidak membocorkan nama siswa.
+     * Kelas yang menimpanya tidak boleh menyebut nama orang, kelas, alasan, isi pesan, atau sanksi.
+     */
+    public function isiPush(): string
+    {
+        return 'Buka PIKAT untuk melihat rinciannya.';
+    }
+
+    /**
      * Peminjam yang transaksinya diberitakan ke petugas. Petugas yang menerima adalah yang satu ruang demo dengannya (P35).
      * Null: bukan tentang transaksi peminjam.
      */

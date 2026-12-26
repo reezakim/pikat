@@ -67,7 +67,7 @@ Untuk server sungguhan, impor data, dan cadangan, ikuti [panduan pengoperasian](
 
 ## Dibangun dengan
 
-PHP 8.4, Laravel 13, Filament 5, Livewire 4, PostgreSQL 17, dan Docker Compose. Notifikasi real time memakai Laravel Reverb dan bersifat opsional. Akses dari internet lewat Cloudflare Tunnel. Tes memakai Pest.
+PHP 8.4, Laravel 13, Filament 5, Livewire 4, PostgreSQL 17, dan Docker Compose. Notifikasi real time memakai Laravel Reverb dan bersifat opsional. Notifikasi HP memakai Web Push, juga opsional. Akses dari internet lewat Cloudflare Tunnel. Tes memakai Pest.
 
 | Folder | Isi |
 |---|---|

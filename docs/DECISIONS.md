@@ -569,7 +569,7 @@ Keputusan awal proyek dicatat di bawah.
 
 2026-12-26 | "Khusus Guru dan Kaprog" adalah tanda per unit (`assets.khusus_guru`), bukan per jenis | Satu jenis bisa berisi unit untuk siswa dan unit yang hanya untuk guru. Dari 391 unit yang akan dibuka, 63 berada di jenis yang sudah terbuka untuk siswa | tidak
 2026-12-26 | Guru dan Kaprog memakai panel peminjam `/siswa`, tanpa panel baru | Halaman dan alurnya sama, dan tautan notifikasi sudah menunjuk ke sana | tidak
-2026-12-26 | Kaprog yang sudah masuk lalu membuka alamat `/` mendarat di Katalog | `/` mengarah ke `/siswa`, dan Kaprog sekarang boleh membukanya. Dari `/admin/login` tetap ke Ringkasan | tidak
+2026-12-26 | Kaprog yang sudah masuk lalu membuka alamat `/` mendarat di Katalog | `/` mengarah ke `/siswa`, dan Kaprog sekarang boleh membukanya. Dari `/admin/login` tetap ke Ringkasan. **Diganti P48**, lihat di bawah | tidak
 2026-12-26 | Guru dan Kaprog tidak ditahan dan tidak kena sanksi. Aturannya di `User::terkenaPenahanan()` | Diputuskan pemilik. Mereka tetap mendapat notifikasi terlambat, dan Toolman tetap melihat barangnya belum kembali | tidak
 2026-12-26 | Kasus kerusakan milik Kaprog ditangani Admin atau Kaprog lain, dan Admin ikut diberi tahu | Orang tidak memutuskan kasusnya sendiri. Bila hanya ada satu Kaprog, kasusnya tetap ada yang menangani | tidak
 2026-12-26 | Kaprog boleh membuka kasusnya sendiri tanpa dugaan penyebab, keterangan peminjam, dan catatan tambahan | Tiga bagian itu hanya untuk petugas dan tidak pernah tampil ke peminjamnya (BR-052e) | tidak
@@ -579,3 +579,19 @@ Keputusan awal proyek dicatat di bawah.
 2026-12-26 | "Jadikan terpasang tetap" tidak menghapus tanda khusus guru | Bila unitnya dibuka lagi lewat jalur lain, unit itu tidak mendadak tampil ke siswa | tidak
 2026-12-26 | Akun ruang demo tidak bisa menjalankan aksi massal penempatan atau membuat akun Guru | Aset dipakai bersama semua pengunjung, dan ruang demo hanya berisi Siswa, Toolman, dan Kaprog | tidak
 2026-12-26 | Migrasi peran dilewati bila tabel `roles` kosong | Instalasi baru membuat kelima peran lewat `pikat:setup` atau seeder | tidak
+
+**Notifikasi HP lewat PWA dan Web Push (P48)**
+
+2026-12-26 | Pengiriman dikerjakan container `worker` sendiri lewat antrean `database`, sedangkan `QUEUE_CONNECTION` tetap `sync` | Mengirim langsung, `defer()`, atau `afterResponse` di Apache mod_php bisa membuat browser ikut menunggu layanan push. Pekerjaan lain tidak perlu berpindah ke antrean | tidak
+2026-12-26 | Service worker tidak punya handler `fetch` dan tidak menyimpan halaman apa pun, jadi PIKAT tidak bisa dibuka tanpa jaringan | Halamannya berisi data siswa dan token CSRF, dan HP bisa dipakai bergantian | tidak
+2026-12-26 | `/sw.js` disajikan rute Laravel dengan `no-cache`, bukan berkas di `public/` | Cloudflare menyimpan berkas `.js`, sehingga HP bisa memakai versi lama setelah pembaruan | tidak
+2026-12-26 | Isi layar kunci bawaan "Buka PIKAT untuk melihat rinciannya.", dan tiap jenis harus menimpanya sendiri untuk lebih rinci. Sanksi dijatuhkan dan sanksi dicabut sama-sama berjudul "Kabar tentang pinjamanmu" | Layar kunci bisa dibaca orang lain. Jenis baru yang lupa diatur tetap aman. "Sanksi dicabut" juga memberi tahu bahwa pernah ada sanksi | tidak
+2026-12-26 | Alamat push hanya diterima dari `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`, `*.push.apple.com`, dan `*.notify.windows.com`. Diperiksa saat mendaftar dan sebelum mengirim, tanpa redirect | Alamatnya datang dari browser. Tanpa daftar ini, pemilik akun bisa menyuruh server memanggil alamat di jaringan dalam. Browser dengan layanan push lain tidak didukung | tidak
+2026-12-26 | Kabar untuk peran (`kePeran()`) saling menggantikan per jenis di HP, untuk Toolman, Kaprog, dan Admin. Kabar untuk peminjam tampil satu per satu | 30 siswa yang mengajukan bersamaan tidak menjadi 30 notifikasi. Antreannya tetap lengkap di PIKAT | tidak
+2026-12-26 | Header `Topic` berisi hash nama jenisnya, bukan namanya | Header itu terbaca layanan push, sedangkan isi notifikasinya terenkripsi | tidak
+2026-12-26 | Satu pekerjaan per perangkat, dan isinya terenkripsi di `jobs` dan `failed_jobs` | Perangkat yang gagal dicoba lagi tanpa mengirim ulang ke yang lain, dan tabelnya tidak membocorkan isi | tidak
+2026-12-26 | Tautan notifikasi membawa path beserta query dan fragmennya, tanpa domain | Tautan yang sudah ada memakainya untuk membuka bagian yang tepat | tidak
+2026-12-26 | `/` membawa pengguna yang sudah masuk ke panel utamanya. Tamu tetap ke `/siswa` | Ikon di layar utama membuka `/`. Tanpa ini Kaprog selalu mendarat di Katalog. Menggantikan keputusan P47 | tidak
+2026-12-26 | `pikat:reset-bersih` menghapus semua langganan, termasuk milik Admin | Data operasional dimulai dari nol. Admin menyalakan saklarnya sekali lagi | tidak
+2026-12-26 | Selama `PIKAT_PUSH` mati, Keluar dan ganti akun tidak melepas langganan | Syaratnya tidak ada query tambahan saat mati. Cara mengosongkannya sebelum dinyalakan lagi ada di RUNBOOK | tidak
+2026-12-26 | "Ingat saya" dan umur sesi tidak diubah | Keputusan terpisah milik pemilik | ya: bila pengguna HP keberatan masuk berulang kali

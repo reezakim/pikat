@@ -179,6 +179,6 @@ it('mengunci contoh konfigurasi production', function () {
     expect($compose)->not->toContain('10-test-database')->not->toContain('5432:')
         ->toContain('INSTALL_DEV: "false"')->toContain('max-size')->toContain('${APP_PORT');
     // app, scheduler, reverb, db.
-    expect(substr_count($compose, 'restart: unless-stopped'))->toBe(4);
+    expect(substr_count($compose, 'restart: unless-stopped'))->toBe(5);
     expect($compose)->toContain('APP_ENV: production')->toContain('APP_DEBUG: "false"');
 });

@@ -17,6 +17,10 @@
         </div>
     @endif
 
+    @if (\App\Support\Push::ajakan() && $pinjaman->contains('status', \App\Enums\BorrowingStatus::PendingApproval))
+        @include('filament.partials.ajakan-push', ['judul' => 'Mau dikabari saat disetujui?'])
+    @endif
+
     @forelse ($pinjaman as $transaksi)
         @php
             $status = StatusSiswa::untuk($transaksi);

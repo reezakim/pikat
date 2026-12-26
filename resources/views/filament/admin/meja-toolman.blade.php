@@ -1,4 +1,8 @@
 <x-filament-panels::page>
+    @if (\App\Support\Push::ajakan())
+        @include('filament.partials.ajakan-push', ['judul' => 'Mau dikabari di HP saat ada pengajuan?'])
+    @endif
+
     <div class="pikat-cari">
         <label for="cari-meja">Cari pekerjaan</label>
         <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">

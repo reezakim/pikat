@@ -26,6 +26,7 @@ erDiagram
     USERS ||--o{ INSPECTIONS : performs
     USERS ||--o{ USER_RESTRICTIONS : receives
     USERS ||--o{ AUDIT_LOGS : creates
+    USERS ||--o{ PUSH_SUBSCRIPTIONS : registers
 
     CATEGORIES ||--o{ CATALOG_ITEMS : classifies
     MANUFACTURERS o|--o{ CATALOG_ITEMS : identifies
@@ -339,6 +340,21 @@ Penanda tangan rekap KIR dan KIA. Tidak berelasi dengan tabel lain, dan dipertah
 - `nama` nullable
 - `nip` nullable, 18 angka tanpa spasi, disimpan sebagai teks
 - timestamps
+
+### `push_subscriptions`
+Perangkat yang menyalakan notifikasi HP. Bukan histori: barisnya dihapus saat dimatikan, saat Keluar, dan bersama akunnya.
+- `id`
+- `user_id` FK, hapus berantai
+- `perangkat` UUID unique, sama dengan isi cookie httpOnly di perangkat itu
+- `endpoint` alamat di layanan push
+- `endpoint_hash` SHA-256 dari `endpoint`, unique
+- `p256dh`, `auth` kunci perangkat, terenkripsi dengan `APP_KEY`
+- `nama_perangkat` misalnya "Android, Chrome"
+- `last_success_at` nullable
+- timestamps
+
+### `jobs`, `failed_jobs`
+Tabel antrean bawaan Laravel, hanya dipakai antrean `push`. Isi pekerjaannya terenkripsi. `failed_jobs` dibersihkan setelah 7 hari.
 
 ### `audit_logs`
 - `id`

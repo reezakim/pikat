@@ -21,7 +21,7 @@ class AccountArchive
 {
     private const REASON_MAX = 1000;
 
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private LanggananPush $langganan) {}
 
     public function archive(User $account, User $actor, ?string $reason = null): void
     {
@@ -133,6 +133,7 @@ class AccountArchive
         $account->save();
 
         DB::table(config('session.table', 'sessions'))->where('user_id', $account->id)->delete();
+        $this->langganan->hapusSemua($account);
         $this->audit->record('user.archived', $account, $actor, null, ['reason' => $reason, ...$extra]);
     }
 

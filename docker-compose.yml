@@ -77,6 +77,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # Pengirim notifikasi HP (P48), satu-satunya yang memanggil layanan push. Hanya menyala dengan push di COMPOSE_PROFILES,
+  # diatur oleh bin/siapkan-env push. Image dan .env sama dengan app, tanpa port. Berhenti sendiri tiap jam lalu dinyalakan
+  # lagi oleh Docker, supaya memorinya tidak menumpuk.
+  worker:
+    profiles: ["push"]
+    build: .
+    restart: unless-stopped
+    logging: *logging
+    user: www-data
+    entrypoint: ["php", "artisan"]
+    command: ["queue:work", "database", "--queue=push", "--sleep=2", "--tries=3", "--timeout=30", "--max-time=3600"]
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - app-logs:/var/www/html/storage/logs
+    depends_on:
+      app:
+        condition: service_healthy
+
   db:
     image: postgres:17.12-alpine
     restart: unless-stopped

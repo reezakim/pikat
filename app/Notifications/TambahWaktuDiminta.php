@@ -27,6 +27,11 @@ class TambahWaktuDiminta extends PemberitahuanPikat
             ." {$pinjaman->itemSummary()} menjadi ".Waktu::tampil($this->tambahWaktu->requested_due_at).'.';
     }
 
+    public function isiPush(): string
+    {
+        return 'Ada permintaan tambah waktu yang menunggu di Meja Toolman.';
+    }
+
     public function tautan(): string
     {
         return self::tautanPetugas($this->tambahWaktu->borrowing);

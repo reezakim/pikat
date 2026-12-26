@@ -48,6 +48,7 @@ class MeaningfulHistory
 
     /**
      * Rujukan ke users yang tidak menahan. Masukan survei tetap disimpan, rujukan akunnya menjadi null.
+     * Langganan notifikasi HP ikut terhapus.
      *
      * @var array<string, list<string>>
      */
@@ -55,6 +56,7 @@ class MeaningfulHistory
         'sessions' => ['user_id'],
         'users' => ['archived_by'],
         'survey_responses' => ['user_id'],
+        'push_subscriptions' => ['user_id'],
     ];
 
     /** Catatan audit atas nama sendiri yang timbul hanya karena pemilik akun masuk dan mengurus akunnya. */

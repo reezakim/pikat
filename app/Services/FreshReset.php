@@ -39,13 +39,14 @@ class FreshReset
         ],
         'Stok' => ['stock_balances', 'stock_movements'],
         'Audit log' => ['audit_logs'],
-        'Notifikasi' => ['notifications'],
+        // Termasuk HP milik Admin: notifikasinya dinyalakan lagi dari menu pengguna.
+        'Notifikasi' => ['notifications', 'push_subscriptions'],
         // Dipertahankan dengan --simpan-aset.
         self::ASSETS => ['assets', 'catalog_items', 'asset_types', 'categories', 'locations', 'manufacturers', 'photos'],
     ];
 
     /** Dikosongkan setelah transaksi selesai. */
-    public const TEMPORARY = ['sessions', 'cache', 'cache_locks'];
+    public const TEMPORARY = ['sessions', 'cache', 'cache_locks', 'jobs', 'failed_jobs'];
 
     public const AUDIT_ACTION = 'reset-bersih dijalankan';
 
