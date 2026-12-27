@@ -47,12 +47,22 @@ class MejaToolman extends Page
     /** @return array<int, class-string> */
     protected function antrean(): array
     {
-        return [AntreanPersetujuan::class, AntreanTambahWaktu::class, AntreanSiapDiambil::class, AntreanDipinjam::class, AntreanPemeriksaan::class, AntreanRusak::class, AntreanSanksi::class, AntreanStokMenipis::class, AntreanVerifikasi::class];
+        return [AntreanPersetujuan::class, AntreanTambahWaktu::class, AntreanSiapDiambil::class, AntreanDipinjam::class, AntreanPemeriksaan::class, AntreanRusak::class, AntreanSanksi::class];
+    }
+
+    /**
+     * Pekerjaan sela: tidak ada orang yang berdiri menunggu.
+     *
+     * @return array<int, class-string>
+     */
+    protected function sela(): array
+    {
+        return [AntreanStokMenipis::class, AntreanVerifikasi::class];
     }
 
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
-        return ['antrean' => $this->antrean()];
+        return ['antrean' => $this->antrean(), 'sela' => $this->sela()];
     }
 }

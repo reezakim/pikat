@@ -15,6 +15,19 @@ class Waktu
             : $time->avoidMutation()->setTimezone(config('pikat.display_timezone'))->translatedFormat('D, j M Y H.i').' WIB';
     }
 
+    /** "hari ini 21.49", "besok 08.00", selain itu sama dengan tampil(). Untuk daftar kerja, yang isinya hampir selalu hari ini. */
+    public static function dekat(CarbonInterface $time): string
+    {
+        $local = $time->avoidMutation()->setTimezone(config('pikat.display_timezone'));
+
+        return match (true) {
+            $local->isToday() => 'hari ini '.$local->format('H.i'),
+            $local->isTomorrow() => 'besok '.$local->format('H.i'),
+            $local->isYesterday() => 'kemarin '.$local->format('H.i'),
+            default => self::tampil($time),
+        };
+    }
+
     /** Kalimat utuh untuk isian, misal "Selasa, 1 Des 2026 pukul 15.00 WIB". */
     public static function lengkap(CarbonInterface $time): string
     {

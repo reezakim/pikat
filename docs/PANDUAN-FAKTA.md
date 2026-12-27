@@ -3,7 +3,7 @@
 Bahan mentah untuk buku panduan pengguna. Isinya hanya yang ada di kode pada commit `a80b708`. Teks dalam tanda kutip ditulis persis seperti di kode. Bila kode berubah, dokumen ini harus diperiksa ulang.
 
 Catatan umum:
-- Nama yang tampil di layar (logo kiri atas) adalah `PIKAT`. Teks di bawah form login: "Peminjaman Inventaris dan Kelola Aset TKJ". Sumber: `app/Providers/Filament/PikatPanelProvider.php`, `resources/views/filament/partials/merek.blade.php`, `resources/views/filament/partials/kaki-login.blade.php`.
+- Nama yang tampil di layar (logo kiri atas) adalah `PIKAT`. Teks di bawah form login: "Pusat Inventaris dan Kontrol Aset TKJ". Sumber: `app/Providers/Filament/PikatPanelProvider.php`, `resources/views/filament/partials/merek.blade.php`, `resources/views/filament/partials/kaki-login.blade.php`.
 - Semua waktu ditampilkan dalam WIB (`Asia/Jakarta`). Format pendek: `Sen, 5 Des 2026 13.00 WIB`. Format lengkap: `Senin, 5 Des 2026 pukul 13.00 WIB`. Hitung mundur: `JJ:MM:DD`. Sumber: `app/Support/Waktu.php`, `config/pikat.php`.
 - Mode gelap dimatikan. Pencarian global dimatikan. Sumber: `PikatPanelProvider.php`.
 - Admin memiliki semua kemampuan Toolman di bawah ini (aturan `isOperator()` = Toolman atau Admin). Sumber: `app/Models/User.php`.
@@ -62,17 +62,21 @@ Sumber: `app/Filament/Student/Pages/Katalog.php`, `resources/views/filament/stud
 5. Bila tidak ada hasil: "Barang tidak ditemukan" / "Coba kata lain atau pilih semua kategori."
 
 Isi kartu tab Pinjam:
-- Kategori, nama tipe, "Pabrikan: …", "Model: …" (bila kosong: "Tidak diketahui"), spesifikasi.
-- Lencana "Tersedia X dari Y unit".
-- "Sedang dipinjam: N".
+- Foto barang, atau siluet alatnya bila belum ada foto. Lalu nama tipe, merek dan model (kelompok: "N merek dan model"), "Tersedia X dari Y unit", dan tombol "Pinjam".
+- "Jatah untuk barang ini sudah penuh." bila batas per siswa tercapai.
+
+Isi "Rincian" di kartu itu:
+- Kategori, spesifikasi, dan daftar merek dan model bila kartunya kelompok.
+- "Maksimal N unit per siswa." dan "Sudah diajukan atau dipinjam: N unit" beserta nomornya.
+- "Sedang dipinjam: N", hanya bila ada.
 - Daftar peminjam yang barangnya sudah diserahkan: nama, kelas, "sampai <tenggat>". Bisa dimatikan lewat `PIKAT_SHOW_BORROWER`.
 - Bila barang punya batas jam: "Dipinjamkan sampai HH.MM WIB. Lewat jam itu masih bisa diajukan, Toolman yang memutuskan."
 - Bila tersedia 0: "Semua unit sedang dipakai atau belum layak dipinjam."
 
 Isi kartu tab Minta:
-- Kategori, nama, pabrikan dan spesifikasi.
+- Foto atau siluet, nama, pabrikan dan spesifikasi.
 - Lencana "Tersedia <jumlah satuan>" atau "Habis".
-- Bila ada batas: "Maksimal <jumlah> per permintaan".
+- Di "Rincian": kategori, spesifikasi, dan bila ada batas: "Maksimal <jumlah> per permintaan".
 
 Unit yang ikut dihitung "Tersedia": aktif, tidak perlu verifikasi, status "Tersedia", kondisi "Baik" atau "Kurang baik", dan tidak sedang dialokasikan ke pengajuan lain. Unit yang perlu verifikasi dan unit "Terpasang tetap" tidak ikut dihitung di total kartu.
 
@@ -85,7 +89,7 @@ Sumber: `Katalog.php` (`tambah`, `ajukanAction`), `katalog.blade.php`, `resource
 3. Bar keranjang menampilkan "Keranjang: N unit" dan tombol "Ajukan pinjaman". Bila kosong: "Keranjang kosong. Pilih barang yang ingin dipinjam."
 4. Tekan "Ajukan pinjaman". Jendela "Ajukan pinjaman" menampilkan daftar "Barang" dan kolom:
    - "Tujuan" (wajib, maks. 1000 karakter). Bantuan: "Contoh: praktik konfigurasi jaringan."
-   - "Akan dikembalikan paling lambat" (wajib). Petunjuk "Format 24 jam, WIB". Tombol bantu "Sekarang", "+30 menit", "+1 jam". Kalimat bantuan, misalnya "Dikembalikan <waktu lengkap> (<durasi> dari sekarang)." lalu "Toolman bisa mengubahnya saat menyetujui." Bila kosong: "Belum diisi. Tekan Sekarang, lalu tambah waktunya."
+   - "Waktu kembali" (wajib, kosong dari awal). Pilihan "1 jam", "2 jam", "3 jam" dihitung dari sekarang. Jamnya bisa digeser per 5 menit, atau ditambah dan dikurangi 15 menit. Di ujung kiri penggeser tertulis jam sekarang. "Tanggal" untuk mengembalikan di hari lain.
    - "Ajukan tetap" (kotak centang). Hanya tampil bila ada barang yang lewat batas jam. Lihat 6.2.
 5. Tekan "Ajukan" (atau "Ajukan tetap" bila ada barang lewat batas jam).
 6. Bila berhasil: notifikasi "Pengajuan terkirim" / "Tunggu persetujuan Toolman. Kamu bisa memantaunya di Pinjaman saya." Halaman pindah ke "Pinjaman saya". Keranjang dikosongkan.
@@ -138,7 +142,7 @@ Sumber: `PinjamanSaya.php` (`tambahWaktuAction`), `pinjaman-saya.blade.php`, `Is
 
 1. Di "Pinjaman saya", tekan "Ajukan tambah waktu" pada transaksi. Tombol hanya tampil bila semua syarat di 6.4 terpenuhi.
 2. Jendela "Ajukan tambah waktu". Kolom:
-   - "Tenggat baru" (wajib). Terisi tenggat sekarang. Tombol bantu "+30 menit" dan "+1 jam" (tanpa "Sekarang"). Bantuan: "Toolman yang memutuskan. Selama belum disetujui, tenggat lama tetap berlaku."
+   - "Tenggat baru" (wajib). Terisi tenggat sekarang. Pilihan "+30 menit", "+1 jam", dan "+2 jam" menambah dari waktu kembali itu. Bantuan: "Toolman yang memutuskan. Selama belum disetujui, tenggat lama tetap berlaku."
    - "Alasan" (wajib, maks. 1000 karakter).
 3. Tekan "Ajukan".
 4. Bila berhasil: "Permintaan terkirim" / "Tunggu keputusan Toolman."
@@ -194,13 +198,13 @@ Urutan grup: Operasional, Data, Admin, Akun. Di dalam grup diurutkan menurut `na
 | Operasional | Meja Toolman | Halaman kerja harian berisi semua antrean pekerjaan. |
 | Operasional | Pengajuan | Daftar semua transaksi Pinjam dan Minta dengan tab status. |
 | Operasional | Tindak lanjut | Daftar kasus kerusakan yang sudah diteruskan ke Kaprog (hanya baca untuk Toolman). |
-| Data | Katalog | Mengelola jenis barang. |
-| Data | Aset | Mengelola unit fisik per nomor inventaris, termasuk verifikasi. |
-| Data | Kategori | Mengelola kategori barang. |
-| Data | Stok | Mengelola barang habis pakai: tambah jenis, tambah stok, koreksi, riwayat. |
-| Data | Tipe | Mengelola tipe barang. |
-| Data | Lokasi | Mengelola lokasi. |
-| Data | Pabrikan | Mengelola pabrikan. |
+| Barang | Katalog | Mengelola jenis barang. |
+| Barang | Aset | Mengelola unit fisik per nomor inventaris, termasuk verifikasi. |
+| Data acuan | Kategori | Mengelola kategori barang. |
+| Barang | Stok | Mengelola barang habis pakai: tambah jenis, tambah stok, koreksi, riwayat. |
+| Data acuan | Tipe | Mengelola tipe barang. |
+| Data acuan | Lokasi | Mengelola lokasi. |
+| Data acuan | Pabrikan | Mengelola pabrikan. |
 | Admin | Pengguna | Melihat dan membuat akun siswa (Toolman hanya melihat akun siswa). |
 | Akun | Profil saya | Data akun sendiri dan ganti kata sandi. |
 
@@ -353,8 +357,8 @@ Sumber: `app/Filament/Admin/Pages/Ringkasan.php`, `app/Policies/*.php`.
 |---|---|---|
 | (tanpa grup, paling atas) | Ringkasan | Angka ringkas dan grafik keadaan aset. |
 | Operasional | Tindak lanjut | Menangani laporan kerusakan yang diteruskan Toolman. |
-| Data | Aset | Melihat unit aset (hanya baca). |
-| Data | Stok | Melihat stok barang habis pakai (hanya baca). |
+| Barang | Aset | Melihat unit aset (hanya baca). |
+| Barang | Stok | Melihat stok barang habis pakai (hanya baca). |
 | Admin | Pengguna | Melihat akun siswa (hanya baca). |
 | Akun | Profil saya | Data akun sendiri dan ganti kata sandi. |
 
@@ -469,9 +473,9 @@ Sumber: `app/Models/CatalogItem.php` (`isAfterCutoff`, `cutoffWarning`, `cutoffL
 
 Sumber: `IsianTenggat.php`, `BorrowingWorkflow.php` (`request`, `approve`), `Borrowing.php` (`dueAt`, `isPastDue`).
 
-- Siswa mengisi "Akan dikembalikan paling lambat". Harus setelah waktu sekarang.
+- Siswa mengisi "Waktu kembali". Harus setelah waktu sekarang.
 - Toolman menetapkan "Tenggat yang disetujui" saat menyetujui. Harus setelah waktu sekarang. Tenggat inilah yang berlaku.
-- Tombol "Sekarang" membulatkan ke 5 menit terdekat menurut jam server.
+- Pilihan lama pinjam dihitung dari jam server yang dibulatkan ke atas ke 5 menit, walau jam HP-nya salah.
 - Transaksi Minta tidak punya tenggat.
 - "Lewat tenggat" berarti tenggat yang disetujui sudah lewat dan masih ada unit yang belum diterima Toolman.
 

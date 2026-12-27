@@ -59,7 +59,7 @@ class CatalogItemResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Barang';
 
     protected static ?int $navigationSort = 1;
 
@@ -195,7 +195,7 @@ class CatalogItemResource extends Resource
             ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
-                    ->state(fn (CatalogItem $record): string => FotoBarang::url($record->coverPhoto)),
+                    ->state(fn (CatalogItem $record): string => FotoBarang::url($record->coverPhoto, $record)),
                 TextColumn::make('name')->label('Nama')->sortable()
                     ->searchable(query: fn (Builder $query, string $search) => $query->matching($search))
                     ->description(fn (CatalogItem $record) => $record->specification)->wrap(),

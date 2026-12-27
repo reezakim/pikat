@@ -22,17 +22,17 @@ Tujuan: Toolman menyelesaikan pekerjaan harian dengan sedikit klik dan tanpa ist
   - **Siap diambil** → tombol "Serahkan"
   - **Sedang dipinjam** (urut tenggat terdekat, tampilkan tenggat) → tombol "Terima kembali"
   - **Menunggu pemeriksaan** → tombol "Periksa". Satu baris per transaksi; bila unitnya lebih dari satu, tombol utamanya "Periksa sekaligus" dan "Periksa" memilih satu unit, misalnya yang rusak. Angka di judul tetap jumlah unit.
-- Satu tampilan baris untuk semua antrean, tata letaknya mengikuti lebar kotak antrean: foto, nama siswa, kelas, dan nomor transaksi; lalu satu baris per barang ("3x Switch DGS-1100-08 D-Link", nomor unit diringkas), paling banyak 3 lalu "+2 barang lain"; lalu waktu kembali. Tombolnya selalu utuh.
+- Satu tampilan baris untuk semua antrean, tata letaknya mengikuti lebar kotak antrean: foto orangnya (atau gambar barang pertama yang berlaku di baris itu), nama siswa, kelas, dan nomor transaksi; lalu satu baris per barang ("3x Switch DGS-1100-08 D-Link", nomor unit diringkas), paling banyak 3 lalu "+2 barang lain"; lalu waktu kembali. Tombolnya selalu utuh.
 - Hanya antrean yang ada isinya yang tampil sebagai kotak. Yang kosong menjadi satu baris: "Kosong: Pemeriksaan, Sanksi", dan kembali menjadi kotak sendiri saat ada isinya.
-- **Perlu verifikasi** paling bawah dan selebar halaman. Unit yang bisa langsung dipinjam siswa setelah diverifikasi tampil lebih dulu: "Perlu verifikasi (156), 48 teratas untuk siswa".
+- Kiri: orangnya sedang menunggu. Kanan (di HP: paling bawah): **Stok menipis** dan **Perlu verifikasi**, bisa dikerjakan saat sepi. Unit yang bisa langsung dipinjam siswa setelah diverifikasi tampil lebih dulu: "Perlu verifikasi (156), 48 teratas untuk siswa".
 - Pencarian dibaca per kata: "Switch DGS-1100-08" atau "Budi switch".
 - Statusnya adalah judul antreannya, jadi tidak diulang di tiap baris. Yang terlambat merah, dengan ikon dan kata "Terlambat".
 
 ### 2. Layar serah-terima / periksa
 - Ringkasan di atas: siapa, apa, kapan tenggat.
 - Ringkasan hanya menyebut kelompok dan jumlah. Nomor unitnya cukup sekali, di daftar di bawahnya.
-- Tinjau: satu bagian lipat per kelompok, "Dipilih 3 dari 5 yang diminta". Hanya yang pertama terbuka. Yang belum dipilih berlencana kuning "Belum dipilih".
-- Isinya "Bisa dipinjamkan (N)" berupa daftar centang, dan "Tidak bisa dipinjamkan (N)" yang tertutup dan dikelompokkan menurut alasannya: "Rusak berat", "Terpasang tetap".
+- Tinjau: satu bagian lipat per kelompok, "Dipilih 3 dari 5 yang diminta, 8 unit siap". Hanya yang pertama terbuka.
+- Isinya daftar centang unit yang siap (nama hanya bila mereknya campur, kondisi hanya bila bukan Baik), dan "Tidak bisa dipinjamkan (N)" yang tertutup dan dikelompokkan menurut alasannya: "Rusak berat", "Terpasang tetap".
 - Boleh memilih kurang dari yang diminta. Kelompok tanpa pilihan ditolak, kecuali "Tidak diberikan" dicentang.
 - Unit tidak pernah tercentang sendiri saat jendela dibuka. "Pilihkan N unit" mencentangnya atas permintaan Toolman.
 - Serahkan: unit yang punya kelengkapan mendapat bagian sendiri berisi jumlahnya, "1 dari 1". Unit lain diringkas di satu daftar dengan keterangan "Kelengkapan belum diatur" atau "Tanpa kelengkapan". Kelengkapan lain ditambah lewat "Tambah kelengkapan".
@@ -168,6 +168,6 @@ Jangan pernah menampilkan "hilang".
 
 - Label enum lewat kontrak label/warna/ikon bawaan Filament (cek dokumentasi versi yang terpasang).
 - Meja Toolman: halaman kustom dengan empat widget tabel. Tombol aksi sebagai action pada baris.
-- Pengelompokan navigasi: Operasional (Meja Toolman, Pengajuan), Data (Katalog, Aset), Admin (Pengguna).
+- Pengelompokan navigasi: Operasional (Meja Toolman, Pengajuan), Barang (Katalog, Aset, Stok), Laporan, Admin (Pengguna), Data acuan (Kategori, Tipe, Lokasi, Pabrikan; terlipat).
 - Tema: warna utama + logo sekolah. Jangan menulis CSS kustom yang berat.
 - Setelah selesai, periksa tampilan pada lebar ponsel.

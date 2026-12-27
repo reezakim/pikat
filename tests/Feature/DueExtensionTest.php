@@ -214,19 +214,16 @@ it('melarang mengajukan untuk transaksi orang lain, juga lewat layar', function 
     expect(DueExtension::count())->toBe(0);
 });
 
-it('mengajukan lewat Pinjaman saya dengan tombol yang menambah dari tenggat sekarang', function () {
+it('mengajukan lewat Pinjaman saya dengan pengatur jam yang mulai dari tenggat sekarang', function () {
     Filament::setCurrentPanel('student');
     $this->actingAs($this->student);
     $isian = 'mountedActions.0.data.requested_due_at';
-    $tombol = fn (string $name): TestAction => TestAction::make($name)->schemaComponent('requested_due_at');
 
     Livewire::test(PinjamanSaya::class)
         ->assertSee('Ajukan tambah waktu')
         ->mountAction(TestAction::make('tambahWaktu')->arguments(['pinjaman' => $this->borrowing->id]))
         ->assertSet($isian, '2026-12-01 11:00:00')
-        ->mountAction($tombol('tambahSetengahJam'))
-        ->mountAction($tombol('tambahSatuJam'))
-        ->assertSet($isian, '2026-12-01 12:30:00')
+        ->set($isian, '2026-12-01 12:30:00')
         ->fillForm(['reason' => 'Praktik belum selesai'])
         ->callMountedAction()
         ->assertHasNoFormErrors();

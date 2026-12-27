@@ -336,7 +336,7 @@ it('menampilkan satu daftar centang per kelompok dengan merek, nomor, dan alasan
     $unit = Asset::query()->allocatable()->whereIn('catalog_item_id', [$this->dlink->id, $this->tplink->id])->orderByDesc('id')->pluck('id');
 
     $layar = ($this->petugas)(AntreanPersetujuan::class)->mountAction(TestAction::make('tinjau')->table($pinjaman))
-        ->assertMountedActionModalSee(['dari 3 yang diminta', 'dari 1 yang diminta', 'Bisa dipinjamkan (5)', 'Tidak bisa dipinjamkan (1)', 'Rusak berat (1)', 'TES-RUSAK', 'Switch - TL-SF1008D - TP-Link']);
+        ->assertMountedActionModalSee(['dari 3 yang diminta', 'dari 1 yang diminta', '5 unit siap', 'Tidak bisa dipinjamkan (1)', 'Rusak berat (1)', 'TES-RUSAK', 'Switch - TL-SF1008D - TP-Link']);
 
     $layar->fillForm([$isian => $unit->take(4)->all()])->callMountedAction()->assertHasFormErrors([$isian])
         ->fillForm([$isian => [$rusak->id]])->callMountedAction()->assertHasFormErrors(["{$isian}.0"]);

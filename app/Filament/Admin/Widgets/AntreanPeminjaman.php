@@ -24,7 +24,7 @@ abstract class AntreanPeminjaman extends Antrean
         $query = Borrowing::query()
             ->where('status', $this->status())
             ->search($this->cari)
-            ->with(['user', 'items.catalogItem', 'items.asset', 'items.components'])
+            ->with(['user', 'items.catalogItem.coverPhoto', 'items.asset', 'items.components'])
             ->orderByRaw('COALESCE(approved_due_at, requested_due_at, requested_at)');
 
         return $this->siapkan($table, $query, ...$this->teks())
@@ -38,13 +38,14 @@ abstract class AntreanPeminjaman extends Antrean
 
         return [
             ...$this->peminjam($record->user),
+            ...$this->gambar($record->user, $record->grantedItems()),
             'nomor' => $record->transaction_number,
             'barang' => $this->barang($record),
             'lencana' => $batas === null ? [] : [['teks' => $batas, 'warna' => 'warning', 'ikon' => Heroicon::Clock]],
             'waktu' => match (true) {
-                $record->isRequest() => __('peminjaman.baris_tanpa_waktu_kembali', ['waktu' => Waktu::tampil($record->requested_at)]),
-                $record->isPastDue() => __('peminjaman.baris_terlambat', ['waktu' => Waktu::tampil($record->dueAt())]),
-                default => __('peminjaman.baris_waktu_kembali', ['waktu' => Waktu::tampil($record->dueAt())]),
+                $record->isRequest() => __('peminjaman.baris_tanpa_waktu_kembali', ['waktu' => Waktu::dekat($record->requested_at)]),
+                $record->isPastDue() => __('peminjaman.baris_terlambat', ['waktu' => Waktu::dekat($record->dueAt())]),
+                default => __('peminjaman.baris_waktu_kembali', ['waktu' => Waktu::dekat($record->dueAt())]),
             },
             'terlambat' => $record->isPastDue(),
         ];

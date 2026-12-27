@@ -3,7 +3,7 @@
 **Versi:** 1.0  
 **Status:** Baseline rancangan MVP  
 **Institusi:** SMKN 1 Katapang  
-**Nama sistem:** PIKAT (Peminjaman Inventaris dan Kelola Aset TKJ)
+**Nama sistem:** PIKAT (Pusat Inventaris dan Kontrol Aset TKJ)
 
 ## 1. Tujuan dokumen
 

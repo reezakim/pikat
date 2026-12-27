@@ -33,7 +33,6 @@ beforeEach(function () {
 
         return Livewire::test(Katalog::class)->call('tambah', $this->asset->catalog_item_id)->mountAction('ajukan');
     };
-    $this->tombol = fn (string $name, string $field = 'requested_due_at'): TestAction => TestAction::make($name)->schemaComponent($field);
     // Isian mentah di browser, jadi dalam WIB.
     $this->isian = 'mountedActions.0.data.requested_due_at';
 });
@@ -79,52 +78,30 @@ it('menulis durasi dalam kata', function (string $sampai, string $teks) {
     ['2026-12-01 11:00:00', '1 jam'],
 ]);
 
-it('menulis kalimat ringkasan', function () {
-    $this->travelTo(wib('2026-12-01 12:00:00'));
-
-    expect(IsianTenggat::ringkasan(wib('2026-12-01 15:00:00')))->toBe('Dikembalikan Selasa, 1 Des 2026 pukul 15.00 WIB (3 jam dari sekarang).')
-        ->and(IsianTenggat::ringkasan(wib('2026-12-01 11:00:00')))->toContain('sudah lewat')
-        ->and(IsianTenggat::ringkasan(null))->toContain('Belum diisi');
-});
-
-it('mengisi Sekarang dalam WIB yang dibulatkan', function () {
-    ($this->formulir)()
-        ->assertSet($this->isian, null)
-        ->mountAction(($this->tombol)('sekarang'))
-        ->assertSet($this->isian, '2026-12-01 14:40:00');
-});
-
-it('mengisi Sekarang lintas hari', function () {
+it('memberi pengatur jam waktu server dalam WIB dan pilihan lama pinjam', function () {
     $this->travelTo(wib('2026-12-01 23:58:00'));
 
-    ($this->formulir)()
-        ->mountAction(($this->tombol)('sekarang'))
-        ->assertSet($this->isian, '2026-12-02 00:00:00');
+    $pengaturan = IsianTenggat::buat('x', 'X')->getPengaturan();
+    expect(gmdate('Y-m-d H:i', $pengaturan['sekarang'] / 1000))->toBe('2026-12-01 23:58')
+        ->and($pengaturan['dari'])->toBeNull()
+        ->and(array_column($pengaturan['lama'], 'menit'))->toBe([60, 120, 180]);
+
+    $tambahan = IsianTenggat::buat('x', 'X', dari: wib('2026-12-02 01:00:00')->utc())->getPengaturan();
+    expect(gmdate('Y-m-d H:i', $tambahan['dari'] / 1000))->toBe('2026-12-02 01:00')
+        ->and(array_column($tambahan['lama'], 'menit'))->toBe([30, 60, 120]);
 });
 
-it('menambah ke nilai yang ada dan bisa ditekan berulang', function () {
+it('menampilkan pengatur jam tanpa tombol Sekarang, dan isiannya kosong dari awal', function () {
     ($this->formulir)()
-        ->fillForm(['requested_due_at' => '2026-12-01 16:10'])
-        ->mountAction(($this->tombol)('tambahSetengahJam'))
-        ->assertSet($this->isian, '2026-12-01 16:40:00')
-        ->mountAction(($this->tombol)('tambahSatuJam'))
-        ->mountAction(($this->tombol)('tambahSatuJam'))
-        ->assertSet($this->isian, '2026-12-01 18:40:00');
+        ->assertSet($this->isian, null)
+        ->assertMountedActionModalSeeHtml(['pikatJam(', '1 jam', '2 jam', '3 jam'])
+        ->assertMountedActionModalDontSee('Tekan Sekarang');
 });
-
-it('memulai dari Sekarang bila kosong', function (string $tombol, string $hasil) {
-    ($this->formulir)()
-        ->mountAction(($this->tombol)($tombol))
-        ->assertSet($this->isian, $hasil);
-})->with([
-    ['tambahSatuJam', '2026-12-01 15:40:00'],
-    ['tambahSetengahJam', '2026-12-01 15:10:00'],
-]);
 
 it('menyimpan UTC dan menampilkan WIB', function () {
     ($this->formulir)()
         ->fillForm(['purpose' => 'Praktik'])
-        ->mountAction(($this->tombol)('tambahSatuJam'))
+        ->set($this->isian, '2026-12-01 15:40:00')
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
@@ -143,8 +120,7 @@ it('memakai isian yang sama saat Toolman menyetujui', function () {
     Livewire::test(AntreanPersetujuan::class)
         ->mountAction(TestAction::make('tinjau')->table($borrowing))
         ->assertSet('mountedActions.0.data.approved_due_at', '2026-12-01 16:00:00')
-        ->mountAction(($this->tombol)('tambahSetengahJam', 'approved_due_at'))
-        ->assertSet('mountedActions.0.data.approved_due_at', '2026-12-01 16:30:00')
+        ->set('mountedActions.0.data.approved_due_at', '2026-12-01 16:30:00')
         ->fillForm(["unit_{$item->id}" => [$this->asset->id]])
         ->callMountedAction()
         ->assertHasNoFormErrors();

@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Model;
 /** Aset yang kondisinya belum dipastikan secara fisik. */
 class AntreanVerifikasi extends Antrean
 {
+    /** Kolom sela sempit dan antreannya bisa ratusan, jadi satu halaman pendek saja. */
+    protected const PER_HALAMAN = 5;
+
     private ?PohonLokasi $pohon = null;
 
     protected function sebutan(): string
@@ -51,12 +54,16 @@ class AntreanVerifikasi extends Antrean
         $status = fn (OperationalStatus|ConditionStatus $satu): array => ['teks' => $satu->getLabel(), 'warna' => $satu->getColor(), 'ikon' => $satu->getIcon()];
 
         return [
-            'foto' => FotoBarang::url($record->displayPhoto()),
+            'foto' => FotoBarang::url($record->displayPhoto(), $record->catalogItem),
             'kotak' => true,
             'judul' => $this->namaJenis($record->catalogItem),
             'nomor' => $record->inventory_number,
-            'catatan' => 'Lokasi: '.$this->pohon()->nama($record->location_id),
-            'lencana' => [$status($record->condition_status), $status($record->operational_status)],
+            'catatan' => $this->pohon()->nama($record->location_id),
+            // Baik dan Tersedia adalah keadaan biasa, jadi hanya penyimpangannya yang ditulis.
+            'lencana' => [
+                ...($record->condition_status === ConditionStatus::Good ? [] : [$status($record->condition_status)]),
+                ...($record->operational_status === OperationalStatus::Ready ? [] : [$status($record->operational_status)]),
+            ],
         ];
     }
 

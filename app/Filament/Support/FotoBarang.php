@@ -2,7 +2,9 @@
 
 namespace App\Filament\Support;
 
+use App\Models\CatalogItem;
 use App\Models\Photo;
+use App\Support\Ringkas;
 use Filament\Forms\Components\FileUpload;
 use Illuminate\Support\HtmlString;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -10,14 +12,10 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 /** Foto model dan aset: gambar yang tampil, isian unggah, dan pilihan bergambar. */
 class FotoBarang
 {
-    /** Alamat foto, atau ikon bawaan (Heroicons cube) bila belum ada foto. */
-    public static function url(?Photo $photo): string
+    /** Alamat foto, atau siluet alatnya bila belum ada foto. $barang: jenisnya, atau nama kelompok bila kartunya berisi banyak jenis. */
+    public static function url(?Photo $photo, CatalogItem|string $barang): string
     {
-        return $photo?->url() ?? 'data:image/svg+xml;base64,'.base64_encode(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 48 48"><rect x="-12" y="-12" width="48" height="48" fill="#F1F5F9"/>'
-            .'<path fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" '
-            .'d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>',
-        );
+        return $photo?->url() ?? SiluetAlat::url($barang instanceof CatalogItem ? Ringkas::tipe($barang) : $barang);
     }
 
     public static function isian(string $name, string $label): FileUpload

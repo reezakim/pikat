@@ -28,7 +28,7 @@ it('menampilkan logo PIKAT di atas form dan logo sekolah di kaki halaman login',
 it('menampilkan logo PIKAT di dalam kedua panel', function (RoleName $role, string $alamat) {
     $html = $this->actingAs(User::factory()->role($role)->create())->get($alamat)->assertOk()->getContent();
 
-    expect(berkasMerek($html))->toContain(...LOGO_PIKAT, ...IKON_SITUS)
+    expect(berkasMerek($html))->toContain('brand/pikat-logo-putih.svg', 'brand/pikat-ikon-putih.svg', ...IKON_SITUS)
         ->not->toContain('brand/logo-smkn1katapang.png');
 })->with([
     'siswa' => [RoleName::Student, '/siswa/katalog'],

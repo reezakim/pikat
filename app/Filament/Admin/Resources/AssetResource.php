@@ -21,6 +21,7 @@ use App\Services\AssetRegistry;
 use App\Services\LoanComponents;
 use App\Services\PhotoManager;
 use App\Support\PohonLokasi;
+use App\Support\Ringkas;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -62,7 +63,7 @@ class AssetResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Barang';
 
     protected static ?int $navigationSort = 2;
 
@@ -145,10 +146,11 @@ class AssetResource extends Resource
             ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
-                    ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto())),
+                    ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto(), $record->catalogItem)),
                 TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable(['inventory_number', 'serial_number'])->sortable()
                     ->extraAttributes(['class' => 'pikat-nomor']),
-                TextColumn::make('catalogItem.name')->label('Barang')->wrap()
+                TextColumn::make('catalogItem.name')->label('Barang')->wrap()->extraCellAttributes(['class' => 'pikat-kolom-barang'])
+                    ->formatStateUsing(fn (Asset $record): string => Ringkas::nama($record->catalogItem))
                     ->description(fn (Asset $record): ?string => $record->catalogItem->specification)
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('catalogItem', fn (Builder $item) => $item->matching($search))),
                 // Keempatnya sudah ada di kolom Barang. Jenis lama yang belum bertipe tampil dengan namanya.

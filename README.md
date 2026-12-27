@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>Peminjaman Inventaris dan Kelola Aset TKJ</b><br>
+  <b>Pusat Inventaris dan Kontrol Aset TKJ</b><br>
   Aplikasi web peminjaman alat untuk bengkel TKJ SMKN 1 Katapang.
 </p>
 

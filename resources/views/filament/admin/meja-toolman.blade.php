@@ -15,12 +15,17 @@
         </x-filament::input.wrapper>
     </div>
 
-    <div class="pikat-antrean">
-        @foreach ($antrean as $widget)
-            @livewire($widget, ['cari' => $cari], key($widget))
+    {{-- Kiri: orangnya sedang menunggu. Kanan: bisa dikerjakan saat sepi. --}}
+    <div class="pikat-meja">
+        @foreach (['pikat-meja-utama' => $antrean, 'pikat-meja-sela' => $sela] as $kolom => $daftar)
+            <div class="pikat-antrean {{ $kolom }}">
+                @foreach ($daftar as $widget)
+                    @livewire($widget, ['cari' => $cari], key($widget))
+                @endforeach
+                {{-- Pembuka baris antrean kosong. Urutannya diatur di pikat.css, jadi antrean berpindah sendiri saat polling. --}}
+                <span class="pikat-antre-putus" aria-hidden="true"></span>
+                <span class="pikat-antre-pembuka" aria-hidden="true">{{ filled($cari) ? 'Tidak ada yang cocok di:' : 'Kosong:' }}</span>
+            </div>
         @endforeach
-        {{-- Pembuka baris antrean kosong. Urutannya diatur di pikat.css, jadi antrean berpindah sendiri saat polling. --}}
-        <span class="pikat-antre-putus" aria-hidden="true"></span>
-        <span class="pikat-antre-pembuka" aria-hidden="true">{{ filled($cari) ? 'Tidak ada yang cocok di:' : 'Kosong:' }}</span>
     </div>
 </x-filament-panels::page>

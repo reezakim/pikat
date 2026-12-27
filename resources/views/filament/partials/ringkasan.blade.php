@@ -47,7 +47,7 @@
         @endif
         <div><dt>Tujuan</dt><dd>{{ $borrowing->purpose }}</dd></div>
         @unless ($borrowing->isRequest())
-            <div><dt>{{ $borrowing->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt><dd>{{ Waktu::tampil($borrowing->dueAt()) }}</dd></div>
+            <div><dt>{{ $borrowing->approved_due_at ? __('peminjaman.waktu_kembali') : __('peminjaman.waktu_kembali_diminta') }}</dt><dd>{{ ucfirst(Waktu::dekat($borrowing->dueAt())) }}</dd></div>
         @endunless
     </dl>
 </div>

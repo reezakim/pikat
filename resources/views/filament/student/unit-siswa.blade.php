@@ -6,7 +6,9 @@
                     <img class="pikat-foto-unit" src="{{ $satu['foto']->url() }}" alt="Foto {{ $satu['nama'] }}" loading="lazy">
                 @endif
                 <div>
-                    <p>{{ $satu['nama'] }}</p>
+                    @if (count($unit) > 1)
+                        <p>{{ $satu['nama'] }}</p>
+                    @endif
                     <p class="pikat-nomor">{{ $satu['nomor'] }}</p>
                 </div>
                 @if ($satu['lencana'])

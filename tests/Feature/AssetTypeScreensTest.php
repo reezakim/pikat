@@ -104,15 +104,15 @@ it('mencari nomor inventaris di menu Aset', function () {
 
 it('menyaring dan mengurutkan katalog siswa per nama', function () {
     $halaman = ($this->siswa)()
-        ->assertSeeInOrder(['Model: EAP110', 'Model: EAP225', 'Barang lama', 'Model: C6N'])
-        ->assertSee(['Pabrikan: TP-Link', 'Model: EAP110']);
+        ->assertSeeInOrder(['TP-Link EAP110', 'TP-Link EAP225', 'Barang lama', 'Ezviz C6N'])
+        ->assertSee('TP-Link EAP110');
 
-    $halaman->set('kategori', (string) $this->jaringan->id)->assertSee('Model: EAP110')->assertDontSee('Model: C6N')->assertDontSee('Barang lama');
-    $halaman->set('kategori', '')->set('tipe', (string) $this->cam->id)->assertSee('Model: C6N')->assertDontSee('Model: EAP110');
+    $halaman->set('kategori', (string) $this->jaringan->id)->assertSee('TP-Link EAP110')->assertDontSee('Ezviz C6N')->assertDontSee('Barang lama');
+    $halaman->set('kategori', '')->set('tipe', (string) $this->cam->id)->assertSee('Ezviz C6N')->assertDontSee('TP-Link EAP110');
     // Tipe dari kategori lain tidak tertinggal.
-    $halaman->set('kategori', (string) $this->jaringan->id)->assertSet('tipe', '')->assertSee('Model: EAP110');
-    $halaman->set('kategori', '')->set('cari', 'access tp-link eap225')->assertSee('Model: EAP225')->assertDontSee('Model: EAP110');
-    $halaman->set('cari', '')->set('tipe', 'ngawur')->assertSee('Model: EAP110');
+    $halaman->set('kategori', (string) $this->jaringan->id)->assertSet('tipe', '')->assertSee('TP-Link EAP110');
+    $halaman->set('kategori', '')->set('cari', 'access tp-link eap225')->assertSee('TP-Link EAP225')->assertDontSee('TP-Link EAP110');
+    $halaman->set('cari', '')->set('tipe', 'ngawur')->assertSee('TP-Link EAP110');
 });
 
 it('tidak menampilkan tipe teknis tanpa pabrikan dan model ke siswa', function () {

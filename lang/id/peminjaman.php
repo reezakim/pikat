@@ -16,16 +16,15 @@ return [
 
     // Baris ringkas di antrean dan profil
     'baris_tanpa_waktu_kembali' => 'Diminta :waktu, tanpa waktu kembali',
-    'baris_terlambat' => 'Terlambat, waktu kembali :waktu',
-    'baris_waktu_kembali' => 'Waktu kembali: :waktu',
-    'baris_diterima' => 'Diterima: :diterima, waktu kembali: :waktu',
+    'baris_terlambat' => 'Terlambat, harusnya kembali :waktu',
+    'baris_waktu_kembali' => 'Kembali :waktu',
+    'baris_diterima' => 'Diterima :diterima, batasnya :waktu',
     'baris_waktu_kembali_sekarang' => 'Waktu kembali sekarang: :waktu. Diminta: :diminta',
     'baris_profil_terlambat' => 'Waktu kembali :waktu, diterima :diterima',
 
     // Bantuan dan keadaan kosong
     'saran_dipinjam' => 'Barang yang sudah diserahkan muncul di sini, waktu kembali terdekat di atas.',
     'saran_tambah_waktu' => 'Permintaan tambah waktu muncul di sini.',
-    'bantuan_disetujui' => 'Awalnya sama dengan waktu kembali yang diminta peminjam.',
     'bantuan_tambah_waktu_siswa' => 'Toolman yang memutuskan. Selama belum disetujui, waktu kembali lama tetap berlaku.',
     'bantuan_tolak_tambah_waktu' => 'Peminjam akan membaca alasan ini. Waktu kembalinya tetap.',
 

@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Student\Pages\Katalog;
 use App\Filament\Support\FotoBarang;
 use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\CatalogItem;
 use App\Models\Photo;
 use App\Models\User;
@@ -20,6 +21,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -43,10 +45,12 @@ beforeEach(function () {
     $this->tampil = fn (Asset $asset): ?int => Asset::with(['photo', 'catalogItem.coverPhoto'])->find($asset->id)->displayPhoto()?->id;
 });
 
-it('menampilkan foto aset, lalu sampul model, lalu ikon bawaan', function () {
+it('menampilkan foto aset, lalu sampul model, lalu siluet alatnya', function () {
     $unit = $this->units[0];
     expect(($this->tampil)($unit))->toBeNull()
-        ->and(FotoBarang::url(null))->toStartWith('data:image/svg+xml');
+        ->and(FotoBarang::url(null, 'Laptop ACER'))->toStartWith('data:image/svg+xml')
+        ->and(FotoBarang::url(null, 'Laptop ACER'))->not->toBe(FotoBarang::url(null, 'Router 750'))
+        ->and(base64_decode(Str::after(FotoBarang::url(null, 'Lemari <b>'), 'base64,')))->toContain('Lemari')->not->toContain('<b>');
 
     $sampul = ($this->fotoLaptop)();
     expect(($this->tampil)($unit))->toBe($sampul->id);
@@ -57,6 +61,32 @@ it('menampilkan foto aset, lalu sampul model, lalu ikon bawaan', function () {
 
     $this->photos->detachFromAssets([$unit->id], $this->toolman);
     expect(($this->tampil)($unit))->toBe($sampul->id);
+});
+
+it('memilih siluet dari nama tipe saja, dan menulis nama tipe yang belum punya siluet', function () {
+    $isi = fn (CatalogItem|string $barang): string => base64_decode(Str::after(FotoBarang::url(null, $barang), 'base64,'));
+    $bertipe = function (string $tipe, ?string $model = null) use ($isi): string {
+        $jenis = CatalogItem::factory()->create([
+            'type_id' => AssetType::resolve($this->laptop->category_id, $tipe)->id, 'model' => $model, 'manufacturer_id' => null, 'specification' => null,
+        ]);
+
+        return $isi($jenis);
+    };
+
+    // Model yang menyebut alat lain tidak ikut dicocokkan, dan tanda hubung nama turunan tidak ikut ditulis.
+    expect($lemari = $bertipe('Lemari'))->toContain('>Lemari<')->not->toContain('>-<')
+        ->and($bertipe('Lemari', 'Router 750'))->toBe($lemari)
+        ->and($bertipe('Meja', 'Laptop'))->toBe($isi('Meja'))->not->toContain('<text')
+        ->and($bertipe('Power Supply (PSU)'))->not->toContain('<text')
+        ->and($bertipe('Power Supply CCTV'))->toContain('>Power<')->toContain('>Supply<')
+        ->and($bertipe('ATA (Telephone Adapter)'))->toContain('>ATA<')->not->toContain('Telephone')
+        ->and($isi('PC Rakitan'))->toBe($isi('PC Desktop'))
+        ->and($isi('ONT'))->toBe($isi('Router'));
+
+    $beda = array_map($isi, ['IP Camera', 'Kamera CCTV', 'Wire Stripper', 'Tang Crimping', 'Kursi', 'Keyboard', 'Mouse', 'Rak Server', 'IP Phone']);
+    expect(array_unique($beda))->toHaveCount(9)->each->not->toContain('<text');
+    // Jenis tanpa tipe memakai seluruh namanya.
+    expect($isi($this->router))->toBe($isi('Router'));
 });
 
 it('menyimpan beberapa foto model sebagai JPEG kecil dan menandai satu sampul', function () {

@@ -19,7 +19,7 @@
                 <strong>{{ $kasus->student->name }}</strong>
                 <span class="pikat-baris pikat-bantu">{{ $kasus->student->keteranganPeminjam() }}</span>
             </div>
-            <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto()) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
+            <img class="pikat-foto-aset" src="{{ FotoBarang::url($kasus->asset->displayPhoto(), $kasus->asset->catalogItem) }}" alt="Foto {{ $kasus->asset->inventory_number }}">
         </div>
 
         <dl class="pikat-ringkasan" @if ($penanda = \App\Filament\Support\TurDemo::tandaPinjaman('kasus-ringkasan', $kasus->borrowingItem->borrowing_id)) data-tour="{{ $penanda['data-tour'] }}" @endif>

@@ -1,5 +1,5 @@
 <div class="pikat-pinjaman">
-    <img class="pikat-foto-aset" src="{{ \App\Filament\Support\FotoBarang::url($aset->displayPhoto()) }}" alt="Foto {{ $aset->inventory_number }}">
+    <img class="pikat-foto-aset" src="{{ \App\Filament\Support\FotoBarang::url($aset->displayPhoto(), $aset->catalogItem) }}" alt="Foto {{ $aset->inventory_number }}">
 
     <dl class="pikat-ringkasan">
         <div><dt>Barang</dt><dd>{{ $aset->catalogItem->name }}</dd></div>
