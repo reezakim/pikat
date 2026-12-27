@@ -2,6 +2,13 @@
 
 ## Belum dirilis
 
+- **Tampilan bengkel.** Kepala halaman biru tua, daftar tanpa kotak, dan kabel T568B di halaman masuk layar lebar. Aturan pinjam, izin, dan alamat halaman tidak berubah. Alasannya di DESIGN.md bagian 11.
+- **Meja Toolman mendahulukan orang yang menunggu.** Stok menipis dan Perlu verifikasi pindah ke samping, atau ke bawah di HP. Tombol penuh hanya untuk yang ditunggu orang atau terlambat.
+- **Barang tanpa foto tampil sebagai siluet alatnya**, bukan kubus. Foto asli tetap didahulukan. Tipe yang belum punya siluet menampilkan namanya.
+- **Kartu Katalog lebih ringkas.** Kategori, spesifikasi, batas, kelengkapan, dan peminjam pindah ke "Rincian".
+- **Waktu kembali diatur dengan pilihan 1, 2, 3 jam, penggeser, dan tombol 15 menit.** Tombol "Sekarang" dihapus. Waktu yang sudah lewat tetap ditolak server.
+- Menu "Data" dipecah menjadi "Barang" dan "Data acuan" yang terlipat. Di browser yang pernah membuka PIKAT, "Data acuan" tetap terbuka sampai dilipat sekali.
+- Kepanjangan PIKAT menjadi "Pusat Inventaris dan Kontrol Aset TKJ". Tidak ada migrasi. Perlu build ulang.
 - **Notifikasi HP, walau PIKAT dan browsernya ditutup.** Dinyalakan per perangkat lewat "Notifikasi di perangkat ini" di menu pengguna, untuk semua peran. Layar kunci tidak menampilkan nama orang, alasan, isi pesan, atau sanksi. Lonceng dan suara tidak berubah. Bawaannya mati dan butuh HTTPS. Nyalakan dengan `bin/siapkan-env push`, lihat RUNBOOK.
 - **PIKAT bisa dipasang ke layar utama HP** dan terbuka tanpa bilah alamat. Ini berlaku walau notifikasi HP mati.
 - Alamat `/` membawa pengguna yang sudah masuk ke halaman utamanya sendiri. Kaprog kembali mendarat di Ringkasan, bukan Katalog.

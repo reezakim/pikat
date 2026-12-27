@@ -40,7 +40,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\JsContent;
-use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\GridDirection;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -74,7 +73,7 @@ class BorrowingActions
                 : ['approved_due_at' => $record->requested_due_at])
             ->schema(fn (Borrowing $record): array => $record->isRequest() ? self::quantityInputs($record) : [
                 Group::make(self::unitPickers($record))->dense(),
-                IsianTenggat::buat('approved_due_at', __('peminjaman.waktu_kembali_disetujui'), __('peminjaman.bantuan_disetujui')),
+                IsianTenggat::buat('approved_due_at', __('peminjaman.waktu_kembali_disetujui')),
             ])
             ->modalSubmitActionLabel('Setujui')
             ->extraModalFooterActions([self::reject()->cancelParentActions()])
@@ -503,21 +502,17 @@ class BorrowingActions
             ->dense()
             ->collapsible()
             ->collapsed($collapsed)
-            ->description(new HtmlString(JsContent::make("`Dipilih \${{$chosen}} dari {$wanted} yang diminta`")->toHtml()))
+            ->description(new HtmlString(JsContent::make("`Dipilih \${{$chosen}} dari {$wanted} yang diminta, {$ready->count()} unit siap`")->toHtml()))
             ->afterHeader([
                 ...(($cutoff = $items->map(fn (BorrowingItem $item): ?string => $item->cutoffLabel())->filter()->first()) === null
                     ? [] : [Text::make($cutoff)->badge()->color('warning')->icon(Heroicon::Clock)]),
-                Text::make('Belum dipilih')->badge()->color('warning')->icon(Heroicon::ExclamationTriangle)
-                    ->visibleJs("{$chosen} === 0 && ! \$get('{$skip}')"),
                 Text::make('Tidak diberikan')->badge()->color('gray')->icon(Heroicon::NoSymbol)->visibleJs("!! \$get('{$skip}')"),
             ])
             ->schema([
                 Flex::make([
-                    Text::make("Bisa dipinjamkan ({$ready->count()})")->color('neutral')->weight(FontWeight::Medium),
                     ...($first === [] ? [] : [Actions::make([
                         Action::make("pilihkan_{$id}")
                             ->label('Pilihkan '.count($first).' unit')
-                            ->icon(Heroicon::ClipboardDocumentCheck)
                             ->button()->outlined()
                             ->actionJs("\$set('{$field}', ".Js::from($first)."); \$set('{$skip}', false)"),
                     ])->grow(false)]),
@@ -534,7 +529,12 @@ class BorrowingActions
                     ->hiddenLabel()
                     ->options($ready->mapWithKeys(fn (Asset $asset): array => [$asset->id => $asset->inventory_number])->all())
                     ->descriptions($ready->mapWithKeys(fn (Asset $asset): array => [
-                        $asset->id => "{$names[$asset->catalog_item_id]}, {$asset->condition_status->getLabel()}, {$asset->location->name}",
+                        // Nama hanya bila mereknya campur, kondisi hanya bila bukan Baik.
+                        $asset->id => implode(', ', array_filter([
+                            count($names) > 1 ? $names[$asset->catalog_item_id] : null,
+                            $asset->condition_status === ConditionStatus::Good ? null : $asset->condition_status->getLabel(),
+                            $asset->location->name,
+                        ])),
                     ])->all())
                     ->columns(['default' => 1, 'lg' => 2])
                     ->gridDirection(GridDirection::Row)

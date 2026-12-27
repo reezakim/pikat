@@ -21,7 +21,7 @@ class AntreanTambahWaktu extends Antrean
         $query = DueExtension::query()
             ->where('status', ExtensionStatus::Pending)
             ->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))
-            ->with(['borrowing.user', 'borrowing.items.catalogItem', 'borrowing.items.asset'])
+            ->with(['borrowing.user', 'borrowing.items.catalogItem.coverPhoto', 'borrowing.items.asset'])
             ->orderBy('previous_due_at');
 
         return $this->siapkan($table, $query, 'Tambah waktu menunggu', 'Tidak ada permintaan tambah waktu', __('peminjaman.saran_tambah_waktu'))
@@ -33,6 +33,7 @@ class AntreanTambahWaktu extends Antrean
     {
         return [
             ...$this->peminjam($record->borrowing->user),
+            ...$this->gambar($record->borrowing->user, $record->borrowing->grantedItems()),
             'nomor' => $record->borrowing->transaction_number,
             'barang' => $this->barang($record->borrowing),
             'catatan' => 'Alasan: '.$record->reason,

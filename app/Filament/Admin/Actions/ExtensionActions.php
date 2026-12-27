@@ -30,8 +30,7 @@ class ExtensionActions
                 IsianTenggat::buat(
                     'granted_due_at',
                     __('peminjaman.waktu_kembali_baru'),
-                    'Awalnya sama dengan yang diminta peminjam.',
-                    $record->previous_due_at,
+                    dari: $record->previous_due_at,
                 ),
             ])
             ->modalSubmitActionLabel('Setujui')

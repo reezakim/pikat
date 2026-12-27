@@ -22,7 +22,7 @@ class AntreanStokMenipis extends Antrean
     {
         $query = StockBalance::query()->low()
             ->whereHas('catalogItem', fn (Builder $item) => collect(KataCari::pisah($this->cari))->each(fn (string $kata) => $item->matching($kata)))
-            ->with(['catalogItem.category', 'catalogItem.coverPhoto'])
+            ->with(['catalogItem.coverPhoto'])
             ->orderBy('quantity')->orderBy('id');
 
         return $this->siapkan($table, $query, 'Stok menipis', 'Tidak ada stok yang menipis', 'Barang habis pakai yang saldonya mencapai ambang muncul di sini.')
@@ -33,10 +33,9 @@ class AntreanStokMenipis extends Antrean
     protected function baris(Model $record): array
     {
         return [
-            'foto' => FotoBarang::url($record->catalogItem->coverPhoto),
+            'foto' => FotoBarang::url($record->catalogItem->coverPhoto, $record->catalogItem),
             'kotak' => true,
             'judul' => $this->namaJenis($record->catalogItem),
-            'bawah' => $record->catalogItem->category->name,
             'catatan' => 'Sisa '.$record->label().', ambang '.$record->label($record->catalogItem->low_stock_threshold),
             'lencana' => [$record->quantity === 0 ? ['teks' => 'Habis', 'warna' => 'danger'] : ['teks' => 'Menipis', 'warna' => 'warning']],
         ];

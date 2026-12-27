@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CatalogItem;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /** Nama jenis dan nomor inventaris dalam bentuk pendek, untuk semua layar selain menu Katalog dan Aset. Hanya tampilan. */
 final class Ringkas
@@ -23,6 +24,12 @@ final class Ringkas
         }
 
         return implode(' ', array_filter([$bagian[0], $item->model, $bagian[1] === CatalogItem::TANPA_PABRIKAN ? null : $bagian[1]], filled(...)));
+    }
+
+    /** Nama tipenya saja, tanpa model dan pabrikan. Jenis tanpa tipe memakai namanya. */
+    public static function tipe(CatalogItem $item): string
+    {
+        return $item->type_id === null ? $item->name : Str::before($item->name, ' - ');
     }
 
     /** Nama pendek dengan spesifikasinya. */

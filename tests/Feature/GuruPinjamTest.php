@@ -285,7 +285,7 @@ it('menampilkan peminjam unit khusus guru hanya kepada Guru dan Kaprog, tanpa na
     expect($baris($this->siswa))->toBe([])
         ->and($baris($this->kaprog))->toHaveCount(1)
         ->and($baris($this->kaprog)[0])->toStartWith('Bu Guru, Guru, ')->not->toContain($this->guru->username);
-    ($this->layar)($this->siswa)->assertSee('Sedang dipinjam: 0')->assertSee('Tersedia 1 dari 1 unit')->assertDontSee('Bu Guru');
+    ($this->layar)($this->siswa)->assertDontSee('Sedang dipinjam')->assertSee('Tersedia 1 dari 1 unit')->assertDontSee('Bu Guru');
 });
 
 it('tidak menambah kueri katalog mengikuti jumlah aset', function (User $siapa) {

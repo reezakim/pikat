@@ -401,3 +401,129 @@
 .pikat-demo-galat { padding: 12px; border: 1px solid var(--pk-bad); border-radius: 8px; color: var(--pk-bad); font-size: 14px; }
 .pikat-demo-pemisah { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--pk-text-2); }
 .pikat-demo-pemisah::before, .pikat-demo-pemisah::after { content: ""; flex: 1; border-top: 1px solid var(--pk-line); }
+
+/* Tampilan bengkel (P50). Alasan tiap keputusan: DESIGN.md bagian 11. */
+:root { --pk-tua: #064E77; --pk-muda: #DCEAF5; --pk-emas: #F2B705; }
+.fi-body { background: var(--pk-surface); }
+.fi-header-heading { font-size: 28px !important; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
+
+/* Kepala biru tua: satu bidang warna merek yang ada di semua halaman. */
+.fi-topbar { background: var(--pk-tua); border-bottom: 0; box-shadow: none; }
+.fi-topbar .fi-icon-btn, .fi-topbar .fi-icon-btn .fi-icon { color: #fff; }
+.fi-topbar .fi-icon-btn:hover { background: #075E8F; }
+.fi-topbar :focus-visible { outline-color: var(--pk-emas); }
+.fi-topbar .fi-icon-btn .fi-badge { background: var(--pk-emas); color: var(--pk-text); font-weight: 700; }
+.fi-topbar .fi-user-menu-trigger .fi-avatar { border: 2px solid #fff; }
+.fi-topbar .pikat-merek, .fi-topbar .pikat-merek img { height: 34px; }
+
+.fi-main-sidebar { background: var(--pk-page); border-inline-end: 1px solid var(--pk-line); }
+.fi-main-sidebar.fi-sidebar-open .fi-sidebar-nav { padding-inline: 20px; row-gap: 20px; }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--pk-muda); }
+.fi-sidebar-item.fi-active .fi-sidebar-item-label, .fi-sidebar-item.fi-active .fi-icon { color: var(--pk-tua); font-weight: 700; }
+.fi-sidebar-group-label { font-weight: 600; color: var(--pk-text-2); }
+
+/* Menu geser di HP memuat logo putih, jadi kepalanya ikut biru tua. */
+@media (max-width: 1023px) {
+    .fi-main-sidebar .fi-sidebar-header, .fi-main-sidebar .fi-sidebar-header-ctn { background: var(--pk-tua); }
+}
+
+/* Meja: daftar kerja tanpa kotak. Jarak dan garis yang mengelompokkan. */
+.pikat-meja { display: grid; gap: 32px 40px; }
+@media (min-width: 1280px) { .pikat-meja { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } }
+.pikat-meja .pikat-antrean > .fi-wi-table:not(.is-kosong) { flex-basis: 100%; margin-bottom: 28px; }
+.pikat-meja .fi-ta-ctn { border: 0; border-radius: 0; background: none; }
+.pikat-meja .fi-ta-header { padding: 0 0 8px; border-bottom: 2px solid var(--pk-text); }
+.pikat-meja .fi-ta-header-heading { font-size: 18px; font-weight: 700; }
+.pikat-meja .fi-ta-record { background: none; border-radius: 0; }
+.pikat-meja .fi-ta-record-content { padding: 14px 0; }
+.pikat-meja .fi-ta-actions { padding-inline: 0; }
+.pikat-meja .fi-ta-actions .fi-btn > .fi-icon { display: none; }
+.pikat-meja .pikat-antre { grid-template-columns: 64px minmax(0, 1fr); gap: 2px 16px; }
+.pikat-meja .pikat-antre > * { grid-column: 2; }
+.pikat-meja .pikat-antre-foto { grid-column: 1; grid-row: 1 / span 3; width: 64px; height: 64px; border: 0; }
+.pikat-meja .pikat-antre-siapa strong { display: inline; font-size: 16px; font-weight: 700; margin-right: 8px; }
+.pikat-meja .pikat-antre-waktu .pikat-ikon { display: none; }
+.pikat-meja .pikat-bahaya .pikat-ikon { display: block; }
+@container (min-width: 520px) { .pikat-meja .fi-ta-actions .fi-btn { min-width: 132px; } }
+
+/* Tombol penuh hanya untuk yang menunggu Toolman: persetujuan, serah terima, pemeriksaan, dan pinjaman yang terlambat. */
+.pikat-meja-sela .fi-ta-actions .fi-btn, .pikat-meja .is-tenang .fi-ta-record:not(:has(.pikat-bahaya)) .fi-ta-actions .fi-btn { background: none; border: 1px solid var(--pk-primary); color: var(--pk-primary); }
+.pikat-meja-sela .fi-ta-actions .fi-btn:hover, .pikat-meja .is-tenang .fi-ta-record:not(:has(.pikat-bahaya)) .fi-ta-actions .fi-btn:hover { background: var(--pk-muda) !important; }
+.pikat-meja-sela { padding: 20px; border-radius: 8px; background: var(--pk-page); }
+.pikat-meja-sela .pikat-antre { grid-template-columns: 48px minmax(0, 1fr); gap: 2px 12px; }
+.pikat-meja-sela .pikat-antre-foto { width: 48px; height: 48px; }
+.pikat-meja-sela .fi-ta-header { border-bottom-width: 1px; border-color: var(--pk-input); }
+.pikat-meja-sela .fi-ta-header-heading { font-size: 16px; }
+.pikat-meja-sela .pikat-antre-siapa strong { display: block; font-size: 14px; }
+@media (max-width: 1023px) { .pikat-meja-sela { padding: 20px 0; background: none; } }
+
+/* Katalog: barangnya yang bicara, bukan kotaknya. */
+.pikat-kartu-daftar { gap: 28px 20px; grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr)); }
+.pikat-kartu { padding: 0; border: 0; gap: 8px; background: none; justify-content: flex-start; }
+.pikat-kartu .pikat-foto-kartu { border: 0; border-radius: 8px; }
+.pikat-kartu .pikat-kartu-bawah { min-height: 0; }
+.pikat-kartu .pikat-spek { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.5em; }
+.pikat-kartu .pikat-rincian[open] { display: grid; gap: 6px; }
+.pikat-kartu .pikat-rincian ul { margin: 0; }
+.pikat-kartu .pikat-kartu-bawah > .fi-btn { width: 100%; min-height: 44px; }
+.pikat-kartu h2 { font-size: 17px; font-weight: 700; margin: 0; }
+.pikat-ada { font-size: 15px; font-weight: 700; color: var(--pk-ok); }
+.pikat-ada.is-habis { font-weight: 500; color: var(--pk-text-2); }
+.pikat-kartu.is-habis .pikat-foto-kartu { opacity: .45; }
+.pikat-saring + .pikat-keranjang { border: 0; background: var(--pk-muda); color: var(--pk-tua); }
+.fi-main .fi-tabs:not(.fi-vertical) { margin-inline: 0; width: fit-content; }
+.pikat-peminjam :is(.fi-badge, .fi-badge-label) { white-space: normal; overflow: visible; border-radius: 12px; text-align: start; }
+@media (max-width: 767px) { .pikat-saring { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .pikat-saring .pikat-cari { grid-column: 1 / -1; } }
+
+/* Ringkasan: satu pita angka, bukan empat kartu kembar. */
+.fi-wi-stats-overview-stat { border: 0; border-top: 2px solid var(--pk-text); border-radius: 0; padding: 12px 0; background: none; }
+.fi-wi-stats-overview-stat .fi-icon { display: none; }
+.fi-wi-stats-overview-stat-value { font-size: 40px !important; font-weight: 800; }
+
+.pikat-kolom-barang { min-width: 150px; }
+
+/* Halaman masuk: kabel dengan urutan warna T568B, seperti yang dipasang siswa TKJ ke konektor RJ45. */
+@media (min-width: 1024px) {
+    .fi-simple-layout:has(.pikat-kaki-login) { display: grid; grid-template-columns: 5fr 7fr; align-items: stretch; }
+    .fi-simple-layout:has(.pikat-kaki-login)::before { content: ""; min-height: 100vh; background: var(--pk-tua) url('../brand/kabel-t568b.svg') center top / auto 86vh no-repeat; }
+    .fi-simple-layout:has(.pikat-kaki-login) .fi-simple-main-ctn { align-items: center; }
+}
+.fi-simple-main { border: 0; }
+.pikat-meja .pikat-antre-siapa .pikat-nomor { display: inline-block; }
+.pikat-meja .pikat-antre-siapa span + .pikat-nomor { margin-left: 4px; }
+.pikat-meja-sela .fi-ta-record-content { padding: 12px 0 8px; }
+.pikat-meja-sela .fi-ta-actions { padding: 0 0 12px 60px; }
+.pikat-meja-sela .fi-ta-actions .fi-btn { min-height: 36px; padding-block: 6px; }
+@media (max-width: 1023px) { .pikat-meja-sela .fi-ta-actions .fi-btn { min-height: 44px; } }
+.fi-topbar .pikat-merek { vertical-align: middle; }
+/* Di HP logonya ikut tampil di kepala. Tombol ciut menu hanya untuk layar lebar. */
+@media (max-width: 1023px) { .fi-topbar .fi-topbar-start { display: flex; margin-inline-end: 0; } .fi-topbar .fi-topbar-start > :not(a:has(.fi-logo), .fi-logo) { display: none; } .fi-topbar .pikat-merek, .fi-topbar .pikat-merek img { height: 28px; } }
+.fi-ta-table .fi-ta-actions .fi-link .fi-icon { display: none; }
+.fi-tabs-item.fi-active { background: var(--pk-muda); }
+.fi-tabs-item.fi-active .fi-tabs-item-label { color: var(--pk-tua); font-weight: 700; }
+
+/* Pengatur waktu kembali. Angkanya besar karena itu yang dicari mata, penggesernya setinggi jari. */
+.pikat-jam { display: grid; gap: 12px; }
+.pikat-jam button { min-height: 44px; border: 1px solid var(--pk-input); border-radius: 8px; background: #fff; color: var(--pk-text); font-weight: 600; cursor: pointer; }
+.pikat-jam button:hover:not(:disabled, [aria-pressed="true"]) { background: var(--pk-muda); border-color: var(--pk-primary); }
+.pikat-jam button:disabled { opacity: .4; cursor: not-allowed; }
+.pikat-jam :is(button, input):focus-visible { outline: 3px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-jam-lama { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.pikat-jam-lama button[aria-pressed="true"] { background: var(--pk-tua); border-color: var(--pk-tua); color: #fff; }
+.pikat-jam-angka { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 12px; text-align: center; }
+.pikat-jam-angka button { font-size: 24px; line-height: 1; min-height: 52px; }
+.pikat-jam-angka strong { display: block; font-size: 40px; line-height: 1.1; font-weight: 800; color: var(--pk-tua); font-variant-numeric: tabular-nums; }
+.pikat-jam-angka span { font-size: 14px; color: var(--pk-text-2); }
+.pikat-jam.is-kosong .pikat-jam-angka strong { color: var(--pk-input); }
+.pikat-jam.is-lewat .pikat-jam-angka :is(strong, span) { color: var(--pk-bad); }
+.pikat-jam input[type="range"] { appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+.pikat-jam input[type="range"]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--pk-primary) var(--isi, 0%), var(--pk-muda) var(--isi, 0%)); }
+.pikat-jam input[type="range"]::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--pk-primary) var(--isi, 0%), var(--pk-muda) var(--isi, 0%)); }
+.pikat-jam input[type="range"]::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -9px; border: 3px solid #fff; border-radius: 50%; background: var(--pk-tua); box-shadow: 0 0 0 1px var(--pk-tua); }
+.pikat-jam input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #fff; border-radius: 50%; background: var(--pk-tua); box-shadow: 0 0 0 1px var(--pk-tua); }
+.pikat-jam-ujung { display: flex; justify-content: space-between; margin-top: -12px; font-size: 13px; color: var(--pk-text-2); font-variant-numeric: tabular-nums; }
+.pikat-jam-hari { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--pk-text-2); }
+.pikat-jam-hari input { min-height: 44px; padding: 0 12px; border: 1px solid var(--pk-input); border-radius: 8px; background: #fff; color: var(--pk-text); }
+
+/* Jendela Tinjau: siapa dan untuk apa cukup jadi teks, tidak perlu kotak di dalam kotak. */
+.fi-modal .pikat-ringkas { padding: 0 0 16px; border: 0; border-bottom: 1px solid var(--pk-line); border-radius: 0; background: none; }

@@ -22,9 +22,11 @@ class AdminPanelProvider extends PikatPanelProvider
             ->strictAuthorization()
             ->navigationGroups([
                 NavigationGroup::make('Operasional'),
-                NavigationGroup::make('Data'),
+                NavigationGroup::make('Barang'),
                 NavigationGroup::make('Laporan'),
                 NavigationGroup::make('Admin'),
+                // Jarang dibuka, jadi terlipat. Isinya diatur sekali lalu dipakai lewat Aset dan Katalog.
+                NavigationGroup::make('Data acuan')->collapsed(),
                 NavigationGroup::make('Akun'),
             ])
             // Kaprog meminjam di panel peminjam (P47). Toolman dan Admin tidak meminjam.

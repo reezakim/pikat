@@ -51,7 +51,7 @@ it('menampilkan jumlah tersedia yang benar dan membatasi keranjang', function ()
     $this->actingAs($this->student);
 
     $page = Livewire::test(Katalog::class)->set('cari', 'Laptop')
-        ->assertSee(['Pabrikan: Acer', 'Model: ONE 14.Z1402-3563', 'Tersedia 2 dari 2 unit'])->assertDontSee('Mikrotik');
+        ->assertSee(['Acer ONE 14.Z1402-3563', 'Tersedia 2 dari 2 unit'])->assertDontSee('Mikrotik');
 
     foreach (range(1, 5) as $ignored) {
         $page->call('tambah', $this->unit->catalog_item_id);

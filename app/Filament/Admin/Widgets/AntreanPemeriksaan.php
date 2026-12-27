@@ -28,7 +28,7 @@ class AntreanPemeriksaan extends Antrean
         $query = Borrowing::query()
             ->whereHas('items', $menunggu)
             ->search($this->cari)
-            ->with(['user', 'items.catalogItem', 'items.asset', 'items.returnInspection', 'items.components'])
+            ->with(['user', 'items.catalogItem.coverPhoto', 'items.asset', 'items.returnInspection', 'items.components'])
             ->withMin(['items as menunggu_sejak' => $menunggu], 'updated_at')
             ->oldest('menunggu_sejak')->orderBy('id');
         $unit = $menunggu(BorrowingItem::query())->whereHas('borrowing', fn ($borrowing) => $borrowing->search($this->cari))->count();
@@ -45,6 +45,7 @@ class AntreanPemeriksaan extends Antrean
 
         return [
             ...$this->peminjam($record->user),
+            ...$this->gambar($record->user, $menunggu),
             'nomor' => $record->transaction_number,
             'barang' => $menunggu->groupBy(fn (BorrowingItem $item): string => $nama[$item->id])
                 ->map(fn (Collection $sama, string $satu): array => [
@@ -57,8 +58,8 @@ class AntreanPemeriksaan extends Antrean
                     'teks' => "{$teks}: ".Ringkas::nomor($sama->pluck('nomor')), 'warna' => $sama->first()['status']->getColor(), 'ikon' => $sama->first()['status']->getIcon(),
                 ])->values()->all(),
             'waktu' => __('peminjaman.baris_diterima', [
-                'diterima' => Waktu::tampil($menunggu->min('returnInspection.received_at')),
-                'waktu' => Waktu::tampil($record->dueAt()),
+                'diterima' => Waktu::dekat($menunggu->min('returnInspection.received_at')),
+                'waktu' => Waktu::dekat($record->dueAt()),
             ]),
         ];
     }

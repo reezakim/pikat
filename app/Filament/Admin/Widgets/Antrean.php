@@ -3,7 +3,9 @@
 namespace App\Filament\Admin\Widgets;
 
 use App\Filament\Admin\Actions\BorrowingActions;
+use App\Filament\Support\FotoBarang;
 use App\Models\Borrowing;
+use App\Models\BorrowingItem;
 use App\Models\CatalogItem;
 use App\Models\User;
 use App\Support\Ringkas;
@@ -12,6 +14,7 @@ use Filament\Tables\Columns\Layout\View;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Reactive;
@@ -25,7 +28,7 @@ abstract class Antrean extends TableWidget
     /** Memuat elemen polling di luar tabel (lihat view-nya). */
     protected string $view = 'filament.admin.widgets.antrean';
 
-    private const PER_HALAMAN = 10;
+    protected const PER_HALAMAN = 10;
 
     private int $jumlah = 0;
 
@@ -66,8 +69,8 @@ abstract class Antrean extends TableWidget
             ->query($query)
             ->heading("{$judul} ".($hitungan ?? "({$jumlah})"))
             // Satu halaman tidak perlu bilah halaman di kakinya.
-            ->paginated($jumlah > self::PER_HALAMAN ? [self::PER_HALAMAN] : false)
-            ->defaultPaginationPageOption(self::PER_HALAMAN)
+            ->paginated($jumlah > static::PER_HALAMAN ? [static::PER_HALAMAN] : false)
+            ->defaultPaginationPageOption(static::PER_HALAMAN)
             ->columns([
                 View::make('filament.admin.widgets.baris-antrean')->viewData(['isi' => fn (Model $record): array => $this->baris($record)]),
             ])
@@ -96,6 +99,21 @@ abstract class Antrean extends TableWidget
             'judul' => $peminjam->name,
             'bawah' => $peminjam->keteranganPeminjam(),
         ];
+    }
+
+    /**
+     * Foto orangnya bila ada. Tanpa foto, gambar barang pertama: itu yang diambil Toolman dari rak, dan lebih berguna daripada inisial.
+     *
+     * @param  Collection<int, BorrowingItem>  $barang  yang berlaku di baris itu, bukan yang ditolak atau sudah selesai
+     * @return array{foto: string, kotak: bool}
+     */
+    protected function gambar(User $peminjam, Collection $barang): array
+    {
+        $item = $barang->first()?->catalogItem;
+
+        return $peminjam->getFilamentAvatarUrl() !== null || $item === null
+            ? ['foto' => filament()->getUserAvatarUrl($peminjam), 'kotak' => false]
+            : ['foto' => FotoBarang::url($item->coverPhoto, $item), 'kotak' => true];
     }
 
     /**

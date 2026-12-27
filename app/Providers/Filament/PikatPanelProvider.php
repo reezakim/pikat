@@ -48,7 +48,7 @@ abstract class PikatPanelProvider extends PanelProvider
             ->databaseNotificationsPollingInterval(fn (): string => config('pikat.poll_lonceng_detik').'s')
             ->defaultAvatarProvider(AvatarInisial::class)
             ->brandName('PIKAT')
-            ->brandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek')->render()))
+            ->brandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek', ['gelap' => Filament::auth()->check()])->render()))
             // Belum terlihat selama darkMode(false). Disiapkan supaya logonya benar bila mode gelap dinyalakan.
             ->darkModeBrandLogo(fn (): HtmlString => new HtmlString(view('filament.partials.merek', ['gelap' => true])->render()))
             ->brandLogoHeight('2.5rem')
@@ -56,6 +56,7 @@ abstract class PikatPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): View => view('filament.partials.ikon-situs'))
             // Di layar lebar menu samping bisa diciutkan menjadi ikon; logonya ikut menjadi ikon.
             ->sidebarCollapsibleOnDesktop()
+            ->sidebarWidth('15rem')
             ->font('Plus Jakarta Sans', provider: LocalFontProvider::class)
             ->colors([
                 // Biru turunan logo (DESIGN.md bagian 2). 600 = primer, 700 = hover.
@@ -75,6 +76,9 @@ abstract class PikatPanelProvider extends PanelProvider
             // Menahan polling selama modal terbuka atau kursor di kolom isian (App\Filament\Support\Polling).
             ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString(
                 '<script src="'.e(asset('js/pikat-polling.js')).'?v='.filemtime(public_path('js/pikat-polling.js')).'"></script>',
+            ))
+            ->renderHook(PanelsRenderHook::SCRIPTS_BEFORE, fn (): HtmlString => new HtmlString(
+                '<script src="'.e(asset('js/pikat-jam.js')).'?v='.filemtime(public_path('js/pikat-jam.js')).'"></script>',
             ))
             // Notifikasi real time (P43). Echo dan pendengarnya hanya untuk pengguna yang sudah login, jadi halaman masuk tidak menyambung.
             ->broadcasting(fn (): bool => Realtime::aktif() && Filament::auth()->check())

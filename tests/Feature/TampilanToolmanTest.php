@@ -16,6 +16,7 @@ use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Admin\Widgets\AntreanSiapDiambil;
 use App\Filament\Admin\Widgets\AntreanStokMenipis;
 use App\Filament\Admin\Widgets\AntreanVerifikasi;
+use App\Filament\Support\FotoBarang;
 use App\Filament\Support\RincianBarang;
 use App\Models\Asset;
 use App\Models\AssetType;
@@ -259,6 +260,23 @@ it('menampilkan hanya unit yang sudah diterima bila sebagian masih dipinjam', fu
 
     ($this->layar)(AntreanPemeriksaan::class)->assertSee(['Menunggu pemeriksaan (2)', '2x Switch'])
         ->assertDontSee($pinjaman->items()->where('item_status', BorrowingItemStatus::Issued)->sole()->asset->inventory_number);
+});
+
+it('memakai gambar barang pertama yang berlaku di baris itu, bukan yang ditolak atau masih dipinjam', function () {
+    $gambar = fn (string $nama): string => FotoBarang::url(null, $nama);
+    $pinjaman = ($this->ajukan)([$this->switch->id => 1, $this->tester->id => 1]);
+    [$switch, $tester] = $pinjaman->items()->orderBy('id')->get()->all();
+    ($this->layar)(AntreanPersetujuan::class)->assertSeeHtml($gambar('Switch'));
+
+    // Switch ditolak, jadi yang diambil dari rak hanya LAN Tester.
+    $this->flow->approve($pinjaman, $this->toolman, [$tester->id => $this->tester->assets()->value('id')], now()->addDay());
+    expect($switch->fresh()->item_status)->toBe(BorrowingItemStatus::Rejected);
+    ($this->layar)(AntreanSiapDiambil::class)->assertSeeHtml($gambar('LAN Tester'))->assertDontSeeHtml($gambar('Switch'));
+
+    $lain = ($this->setujui)(($this->ajukan)([$this->switch->id => 1, $this->tester->id => 1], User::factory()->create()));
+    $this->flow->checkout($lain, $this->toolman);
+    $this->flow->receive($lain, $this->toolman, [$lain->items()->where('catalog_item_id', $this->tester->id)->value('id')]);
+    ($this->layar)(AntreanPemeriksaan::class)->assertSeeHtml($gambar('LAN Tester'))->assertDontSeeHtml($gambar('Switch'));
 });
 
 it('tidak memindahkan pilihan ke unit lain bila unitnya selesai diperiksa saat jendela terbuka', function () {

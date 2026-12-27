@@ -4,7 +4,7 @@
         <img src="{{ asset('brand/logo-tjkt.png') }}" alt="Logo TJKT">
     </div>
     <p class="pikat-kaki-login-sekolah">SMKN 1 Katapang</p>
-    <p>Peminjaman Inventaris dan Kelola Aset TKJ</p>
+    <p>Pusat Inventaris dan Kontrol Aset TKJ</p>
     @if (filament()->getCurrentPanel()->getId() === 'student')
         <a href="{{ url('/admin/login') }}">Petugas sekolah? Masuk di sini</a>
     @else
