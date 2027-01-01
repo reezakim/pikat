@@ -27,6 +27,8 @@ abstract class ProfilSaya extends Page
 
     protected static ?int $navigationSort = 9;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected string $view = 'filament.profil-saya';
 
     public function ubahProfilAction(): Action

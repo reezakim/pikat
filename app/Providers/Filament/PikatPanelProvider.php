@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Support\AvatarInisial;
 use App\Filament\Support\LoncengPikat;
 use App\Filament\Support\MisiDemo;
+use App\Filament\Support\Pengenalan;
 use App\Filament\Support\TurDemo;
 use App\Http\Middleware\ArahkanKePanelSendiri;
 use App\Http\Middleware\CatatAktivitasRuang;
@@ -42,6 +43,17 @@ abstract class PikatPanelProvider extends PanelProvider
             ->login(Login::class)
             ->darkMode(false)
             ->globalSearch(false)
+            // Mode SPA + prefetching untuk navigasi cepat. Dinonaktifkan hanya saat tur demo atau pengenalan pertama tampil.
+            ->spa(
+                condition: fn (): bool => ! TurDemo::aktif() && ! Pengenalan::tampil(Filament::auth()->user()),
+                hasPrefetching: true,
+            )
+            ->spaUrlExceptions(fn (): array => [
+                url('/siswa/logout'),
+                url('/admin/logout'),
+                url('/demo').'/*',
+                url('/pengenalan').'/*',
+            ])
             // Lonceng notifikasi (App\Notifications), diperbarui lewat polling, dan lebih cepat lewat sinyal bila PIKAT_REALTIME menyala.
             // Lonceng Filament ditambah event untuk suara notifikasi.
             ->databaseNotifications(livewireComponent: LoncengPikat::class)
@@ -89,7 +101,6 @@ abstract class PikatPanelProvider extends PanelProvider
             // Notifikasi HP (P48): saklar di bawahnya, dan skripnya. Kosong bila PIKAT_PUSH mati atau akunnya tidak berhak.
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, fn (): View|string => Push::tampil() ? view('filament.partials.saklar-push') : '')
             ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): View|string => Push::tampil() ? view('filament.partials.push') : '')
-            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.partials.kaki-sidebar'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.partials.kaki-login'))
             // Ruang demo (P35): "Mulai demo" di halaman login dan pemilih peran di menu pengguna. Kosong bila fitur demo mati.
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn (): View|string => RuangDemo::aktif() ? view('filament.partials.mulai-demo') : '')

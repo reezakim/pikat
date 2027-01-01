@@ -19,10 +19,29 @@ class StudentPanelProvider extends PikatPanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        $userMenu = [
+            Action::make('profilSaya')
+                ->label('Profil saya')
+                ->icon(Heroicon::OutlinedUserCircle)
+                ->url(fn (): string => ProfilSaya::getUrl(panel: 'student')),
+        ];
+
         $panel = $this->base($panel)
             ->default()
             ->id('student')
             ->path('siswa')
+            ->topNavigation()
+            ->spaUrlExceptions(fn (): array => [
+                url('/admin'),
+                url('/admin').'/*',
+                url('/siswa/logout'),
+                url('/demo').'/*',
+                url('/pengenalan').'/*',
+            ])
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): View|string => Filament::auth()->check() ? view('filament.partials.topbar-siswa') : '',
+            )
             // Hanya Kaprog yang punya kedua panel (P47).
             ->navigationItems([
                 NavigationItem::make('Kembali ke Ringkasan')
@@ -35,19 +54,15 @@ class StudentPanelProvider extends PikatPanelProvider
             // Survei evaluasi (P33): saat mati, halamannya tidak didaftarkan sama sekali (tanpa rute dan menu).
             ->pages(GerbangSurvei::aktif() ? [IsiSurveiSiswa::class] : []);
 
-        // Pengenalan siswa (P37). Saat PIKAT_PENGENALAN=false tidak ada hook maupun menu.
+        // Pengenalan siswa (P37). Saat PIKAT_PENGENALAN=false tidak ada hook maupun menu putar ulang.
         if (! Pengenalan::aktif()) {
-            return $panel;
+            return $panel->userMenuItems($userMenu);
         }
 
         return $panel
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => Pengenalan::render())
             ->userMenuItems([
-                Action::make('profilSaya')
-                    ->label('Profil saya')
-                    ->icon(Heroicon::OutlinedUserCircle)
-                    ->url(fn (): string => ProfilSaya::getUrl(panel: 'student'))
-                    ->visible(fn (): bool => Pengenalan::berhak(Filament::auth()->user())),
+                ...$userMenu,
                 Action::make('pengenalanUlang')
                     ->label('Lihat pengenalan lagi')
                     ->icon(Heroicon::OutlinedPlayCircle)

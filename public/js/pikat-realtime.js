@@ -72,6 +72,12 @@
             });
     };
 
+    document.addEventListener('livewire:navigated', () => {
+        tertunda.clear();
+        clearTimeout(pemeriksa);
+        pemeriksa = null;
+    });
+
     if (window.Echo) {
         pasang();
     } else {

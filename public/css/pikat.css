@@ -19,22 +19,39 @@
 :root {
     --font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     --mono-font-family: ui-monospace, Consolas, monospace;
-    --pk-page: #F8FAFC;
+    --pk-page: #F4F6F9;
     --pk-surface: #FFFFFF;
+    --pk-surface-muted: #F8FAFC;
     --pk-line: #E2E8F0;
     --pk-input: #64748B;
     --pk-text: #0F172A;
     --pk-text-2: #475569;
     --pk-primary: #0B6BA8;
     --pk-primary-hover: #075E8F;
+    --pk-deep: #064E77;
+    --pk-tint: #DCEAF5;
+    --pk-gold: #F2B705;
+    --pk-tua: var(--pk-deep);
+    --pk-muda: var(--pk-tint);
+    --pk-emas: var(--pk-gold);
     --pk-ok: #166534;
     --pk-warn: #78350F;
     --pk-bad: #991B1B;
     --pk-run: #075985;
+    --pk-elev-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --pk-elev-hover: 0 6px 16px rgba(15, 23, 42, 0.07);
     --radius-md: 6px;
     --radius-lg: 6px;
-    --radius-xl: 8px;
-    --radius-2xl: 8px;
+    --radius-xl: 10px;
+    --radius-2xl: 10px;
+}
+
+/* Affordance kursor konsisten untuk seluruh kontrol interaktif (WCAG / antislop R-39). */
+:where(a[href], button:not(:disabled):not([aria-disabled="true"]), summary, select:not(:disabled), label[for], input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"]) {
+    cursor: pointer;
+}
+:where(button, input, select, textarea):disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
 }
 
 /* Skala tipografi DESIGN.md */
@@ -43,11 +60,17 @@
 
 .fi-body { background: var(--pk-page); color: var(--pk-text); }
 
-/* Datar: bayangan hanya untuk modal dan dropdown. */
-.fi-ta-ctn, .fi-section, .fi-wi-stats-overview-stat, .fi-simple-main, .fi-btn, .fi-input-wrp, .fi-fo-field .fi-input-wrp, .fi-topbar > nav {
+/* Elevasi halus (00-REDESIGN-SPEC.md meng-override aturan datar DESIGN.md): kartu terangkat halus di atas kanvas #F4F6F9. */
+.fi-btn, .fi-input-wrp, .fi-fo-field .fi-input-wrp, .fi-topbar > nav {
     box-shadow: none !important;
 }
-.fi-ta-ctn, .fi-section:not(.fi-section-not-contained), .fi-wi-stats-overview-stat, .fi-simple-main { border: 1px solid var(--pk-line); }
+.fi-ta-ctn, .fi-section:not(.fi-section-not-contained) {
+    border: 1px solid var(--pk-line);
+    border-radius: 10px;
+    background: var(--pk-surface);
+    box-shadow: var(--pk-elev-card);
+}
+.fi-wi-stats-overview-stat { border: 1px solid var(--pk-line); box-shadow: none; }
 
 /* Input */
 .fi-input-wrp { border: 1px solid var(--pk-input); }
@@ -103,8 +126,14 @@
     .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar { justify-content: center; padding: 16px 8px; }
     .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar span { display: none; }
 }
-.pikat-kaki-sidebar { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--pk-line); font-size: 12px; color: var(--pk-text-2); }
-.pikat-kaki-sidebar img { height: 40px; width: auto; }
+.pikat-kaki-sidebar { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--pk-line); background: var(--pk-surface); font-size: 12px; line-height: 1.35; color: var(--pk-text-2); }
+.pikat-kaki-sidebar-logo { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.pikat-kaki-sidebar img { height: 32px; width: auto; object-fit: contain; }
+@media (min-width: 1024px) {
+    .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar { padding: 12px 6px; }
+    .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar-logo { flex-direction: column; gap: 4px; }
+    .fi-main-sidebar:not(.fi-sidebar-open) .pikat-kaki-sidebar img { height: 24px; }
+}
 .pikat-kaki-login { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--pk-line); text-align: center; font-size: 14px; color: var(--pk-text-2); }
 .pikat-kaki-login-logo { display: flex; align-items: center; gap: 16px; }
 .pikat-kaki-login img { height: 40px; width: auto; }
@@ -402,25 +431,107 @@
 .pikat-demo-pemisah { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--pk-text-2); }
 .pikat-demo-pemisah::before, .pikat-demo-pemisah::after { content: ""; flex: 1; border-top: 1px solid var(--pk-line); }
 
-/* Tampilan bengkel (P50). Alasan tiap keputusan: DESIGN.md bagian 11. */
-:root { --pk-tua: #064E77; --pk-muda: #DCEAF5; --pk-emas: #F2B705; }
-.fi-body { background: var(--pk-surface); }
+/* Tampilan bengkel & upgrade P1 (00-REDESIGN-SPEC.md + DESIGN.md bagian 11). */
+.fi-body { background: var(--pk-page); }
 .fi-header-heading { font-size: 28px !important; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
 
 /* Kepala biru tua: satu bidang warna merek yang ada di semua halaman. */
-.fi-topbar { background: var(--pk-tua); border-bottom: 0; box-shadow: none; }
+.fi-topbar { background: var(--pk-deep); border-bottom: 0; box-shadow: none; gap: 12px; }
 .fi-topbar .fi-icon-btn, .fi-topbar .fi-icon-btn .fi-icon { color: #fff; }
-.fi-topbar .fi-icon-btn:hover { background: #075E8F; }
-.fi-topbar :focus-visible { outline-color: var(--pk-emas); }
-.fi-topbar .fi-icon-btn .fi-badge { background: var(--pk-emas); color: var(--pk-text); font-weight: 700; }
+.fi-topbar .fi-icon-btn:hover { background: var(--pk-primary-hover); }
+.fi-topbar :focus-visible { outline: 2px solid var(--pk-gold); outline-offset: 2px; }
+.fi-topbar .fi-icon-btn .fi-badge { background: var(--pk-gold); color: var(--pk-text); font-weight: 700; }
 .fi-topbar .fi-user-menu-trigger .fi-avatar { border: 2px solid #fff; }
 .fi-topbar .pikat-merek, .fi-topbar .pikat-merek img { height: 34px; }
 
-.fi-main-sidebar { background: var(--pk-page); border-inline-end: 1px solid var(--pk-line); }
-.fi-main-sidebar.fi-sidebar-open .fi-sidebar-nav { padding-inline: 20px; row-gap: 20px; }
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--pk-muda); }
-.fi-sidebar-item.fi-active .fi-sidebar-item-label, .fi-sidebar-item.fi-active .fi-icon { color: var(--pk-tua); font-weight: 700; }
-.fi-sidebar-group-label { font-weight: 600; color: var(--pk-text-2); }
+/* Top Navigation Panel Siswa */
+.fi-topbar .fi-topbar-nav-groups { gap: 4px; }
+.fi-topbar .fi-topbar-item-btn { border-radius: 6px; padding-inline: 12px; min-height: 38px; transition: background-color 140ms ease, color 140ms ease; }
+.fi-topbar .fi-topbar-item-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.fi-topbar .fi-topbar-item-label, .fi-topbar .fi-topbar-item-icon { color: #E2F1FA; font-weight: 600; }
+.fi-topbar .fi-topbar-item-btn:hover :is(.fi-topbar-item-label, .fi-topbar-item-icon) { color: #FFFFFF; }
+.fi-topbar .fi-topbar-item.fi-active > .fi-topbar-item-btn { background: var(--pk-tint); }
+.fi-topbar .fi-topbar-item.fi-active :is(.fi-topbar-item-label, .fi-topbar-item-icon) { color: var(--pk-deep); font-weight: 700; }
+.fi-topbar .fi-topbar-item-btn .fi-badge { background: var(--pk-gold); color: var(--pk-text); font-weight: 700; }
+
+/* Identitas peminjam & tombol Keluar red-outlined langsung di topbar Panel Siswa */
+.pikat-topbar-siswa { display: inline-flex; align-items: center; gap: 12px; margin-inline-start: 4px; flex-shrink: 0; }
+.pikat-topbar-identitas { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.pikat-topbar-nama { font-size: 13px; font-weight: 700; color: #FFFFFF; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pikat-topbar-kelas { font-size: 12px; font-weight: 500; color: #DEEDF6; }
+.pikat-keluar-form { margin: 0; display: inline-flex; }
+.pikat-keluar-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 38px; padding: 0 12px; border-radius: 6px;
+    border: 1.5px solid #FCA5A5; background: #FEF2F2; color: #991B1B;
+    font-size: 13px; font-weight: 700; white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.pikat-keluar-btn:hover { background: #FEE2E2; border-color: #F87171; }
+.pikat-keluar-btn:active { transform: translateY(1px); }
+@media (max-width: 1023px) {
+    .pikat-keluar-btn { min-height: 44px; padding: 0 12px; }
+}
+@media (max-width: 639px) {
+    .pikat-topbar-identitas { display: none; }
+}
+
+/* Global Search / Command Palette (Ctrl+K) di topbar Panel Petugas */
+.fi-topbar .fi-global-search-ctn { width: min(100%, 340px); }
+.fi-topbar .fi-global-search-field .fi-input-wrp {
+    background: var(--pk-surface); border: 1px solid #CBD5E1; border-radius: 6px;
+    color: var(--pk-text);
+}
+.fi-topbar .fi-global-search-field .fi-input-wrp:focus-within {
+    border-color: var(--pk-gold); outline: 2px solid var(--pk-gold); outline-offset: 1px;
+}
+.fi-topbar .fi-global-search-field .fi-input {
+    color: var(--pk-text); font-size: 14px !important;
+}
+.fi-topbar .fi-global-search-field .fi-input::placeholder { color: var(--pk-text-2); opacity: 1; }
+.fi-topbar .fi-global-search-field .fi-input-wrp-prefix .fi-icon { color: var(--pk-text-2); }
+.fi-topbar .fi-global-search-field .fi-input-wrp-suffix {
+    padding-inline: 8px;
+}
+.fi-topbar .fi-global-search-field .fi-input-wrp-suffix-label {
+    display: inline-block; padding: 2px 6px; border-radius: 4px;
+    border: 1px solid var(--pk-line); background: var(--pk-surface-muted);
+    color: var(--pk-text-2); font-family: var(--mono-font-family); font-size: 11px; font-weight: 600;
+}
+.fi-global-search-results-ctn {
+    border: 1px solid var(--pk-line); border-radius: 10px; background: var(--pk-surface);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+/* Sidebar Panel Petugas: indikator aktif bertahan saat diciutkan jadi ikon */
+.fi-main-sidebar { background: var(--pk-surface-muted); border-inline-end: 1px solid var(--pk-line); }
+.fi-main-sidebar.fi-sidebar-open .fi-sidebar-nav { padding-inline: 16px; row-gap: 18px; }
+.fi-sidebar-item-btn { border-radius: 6px; min-height: 40px; transition: background-color 140ms ease, color 140ms ease; }
+.fi-sidebar-item-btn:hover { background: #EEF2F7; }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: var(--pk-tint);
+    box-shadow: inset 3px 0 0 var(--pk-primary);
+}
+.fi-sidebar-item.fi-active .fi-sidebar-item-label, .fi-sidebar-item.fi-active .fi-icon { color: var(--pk-deep); font-weight: 700; }
+.fi-sidebar-group-label { font-size: 12px; font-weight: 700; color: var(--pk-text-2); }
+.fi-sidebar-item .fi-badge {
+    font-family: var(--mono-font-family); font-variant-numeric: tabular-nums;
+    background: var(--pk-tint); color: var(--pk-deep); border: 1px solid #B9D6EA; font-weight: 700;
+}
+@media (max-width: 1023px) {
+    .fi-sidebar-item-btn { min-height: 44px; }
+}
+
+/* Sub-navigasi horizontal Filament Clusters (Inventaris & Pengaturan) */
+.fi-page-sub-navigation-top {
+    margin-bottom: 16px; padding: 4px; border: 1px solid var(--pk-line);
+    border-radius: 10px; background: var(--pk-surface); box-shadow: var(--pk-elev-card);
+    overflow-x: auto; max-width: 100%;
+}
+.fi-page-sub-navigation-top .fi-tabs { border: 0; border-radius: 6px; background: transparent; }
+.fi-page-sub-navigation-top .fi-tabs-item { min-height: 40px; border-radius: 6px; font-weight: 600; }
+.fi-page-sub-navigation-top .fi-tabs-item.fi-active { background: var(--pk-tint); }
+.fi-page-sub-navigation-top .fi-tabs-item.fi-active :is(.fi-tabs-item-label, .fi-icon) { color: var(--pk-deep); font-weight: 700; }
 
 /* Menu geser di HP memuat logo putih, jadi kepalanya ikut biru tua. */
 @media (max-width: 1023px) {
@@ -482,13 +593,212 @@
 
 .pikat-kolom-barang { min-width: 150px; }
 
-/* Halaman masuk: kabel dengan urutan warna T568B, seperti yang dipasang siswa TKJ ke konektor RJ45. */
-@media (min-width: 1024px) {
-    .fi-simple-layout:has(.pikat-kaki-login) { display: grid; grid-template-columns: 5fr 7fr; align-items: stretch; }
-    .fi-simple-layout:has(.pikat-kaki-login)::before { content: ""; min-height: 100vh; background: var(--pk-tua) url('../brand/kabel-t568b.svg') center top / auto 86vh no-repeat; }
-    .fi-simple-layout:has(.pikat-kaki-login) .fi-simple-main-ctn { align-items: center; }
+/* Halaman masuk 50/50 Split Desktop Full Viewport (100dvh) & Editorial Status Motion (P1). */
+.fi-body:has(.pikat-login-shell) {
+    background: var(--pk-surface);
 }
-.fi-simple-main { border: 0; }
+.fi-simple-layout:has(.pikat-login-shell) {
+    width: 100%; max-width: none; min-height: 100dvh;
+    padding: 0; margin: 0; background: var(--pk-surface);
+}
+.fi-simple-layout:has(.pikat-login-shell) .fi-simple-main-ctn {
+    width: 100%; max-width: none; min-height: 100dvh;
+    padding: 0; margin: 0; align-items: stretch;
+}
+.fi-simple-layout:has(.pikat-login-shell) .fi-simple-main {
+    display: flex; flex-direction: column;
+    width: 100%; max-width: none; min-height: 100dvh;
+    margin: 0; margin-block: 0; padding: 0; padding-inline: 0; padding-block: 0;
+    border: 0; border-radius: 0; background: transparent;
+    box-shadow: none !important; --tw-ring-shadow: 0 0 #0000;
+}
+
+.pikat-login-shell {
+    display: flex; flex-direction: column; flex: 1 0 auto; min-height: 100dvh;
+}
+/* Wrapper grid terpisah dari <x-filament-actions::modals /> agar tidak membentuk baris grid kosong di bawah. */
+.pikat-login-split {
+    display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 0 auto; min-height: 100dvh;
+}
+@media (min-width: 1024px) {
+    .pikat-login-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.pikat-login-kiri {
+    display: flex; flex-direction: column; justify-content: center;
+    background: var(--pk-deep); color: #FFFFFF;
+    padding: 28px 20px 32px;
+}
+@media (min-width: 640px) {
+    .pikat-login-kiri { padding: 36px 40px; }
+}
+@media (min-width: 1024px) {
+    .pikat-login-kiri { padding: 36px 52px; }
+}
+.pikat-login-kiri-isi {
+    width: 100%; max-width: 500px; margin-inline: auto;
+    display: flex; flex-direction: column; gap: 24px;
+}
+.pikat-login-brand .pikat-merek,
+.pikat-login-brand .pikat-merek img { height: 40px; }
+.pikat-login-judul {
+    margin: 0; font-size: clamp(28px, 3.2vw, 44px); line-height: 1.12;
+    font-weight: 800; letter-spacing: -0.035em; color: #FFFFFF;
+}
+.pikat-login-sub {
+    margin: 12px 0 0; max-width: 42ch; font-size: 15px; line-height: 1.55; color: #DEEDF6;
+}
+
+/* Kartu simulasi status editorial PIKAT + strip 8 warna standar T568B */
+.pikat-login-sim {
+    margin: 4px 0 0; display: flex; flex-direction: column; gap: 14px;
+}
+.pikat-login-sim-card {
+    overflow: hidden; border-radius: 10px;
+    background: var(--pk-surface); color: var(--pk-text);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 34px rgba(3, 39, 60, 0.28), 0 2px 6px rgba(3, 39, 60, 0.14);
+}
+
+/* Strip tipis 8 warna standar kabel TIA/EIA-568B dengan link-pulse sangat halus */
+.pikat-t568b-strip {
+    position: relative; display: grid; grid-template-columns: repeat(8, 1fr);
+    height: 6px; overflow: hidden; background: #E2E8F0;
+}
+.pikat-t568b-wire { display: block; height: 100%; }
+.pikat-t568b-wire.is-putih-oranye { background: repeating-linear-gradient(135deg, #FFFFFF 0 3px, #EA580C 3px 6px); }
+.pikat-t568b-wire.is-oranye { background: #EA580C; }
+.pikat-t568b-wire.is-putih-hijau { background: repeating-linear-gradient(135deg, #FFFFFF 0 3px, #16A34A 3px 6px); }
+.pikat-t568b-wire.is-biru { background: #0B6BA8; }
+.pikat-t568b-wire.is-putih-biru { background: repeating-linear-gradient(135deg, #FFFFFF 0 3px, #0B6BA8 3px 6px); }
+.pikat-t568b-wire.is-hijau { background: #16A34A; }
+.pikat-t568b-wire.is-putih-cokelat { background: repeating-linear-gradient(135deg, #FFFFFF 0 3px, #7C4A2D 3px 6px); }
+.pikat-t568b-wire.is-cokelat { background: #7C4A2D; }
+
+.pikat-t568b-pulse {
+    position: absolute; inset: 0; width: 32%; pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+    will-change: transform, opacity;
+    animation: pikat-t568b-shimmer 9s ease-in-out infinite;
+}
+
+.pikat-login-sim-card-body {
+    padding: 20px 22px;
+}
+
+/* 3 fase bergantian di satu slot tetap (0 CLS, GPU-accelerated opacity + translateY) */
+.pikat-login-sim-phases {
+    display: grid; list-style: none; margin: 0; padding: 0; min-height: 76px;
+}
+.pikat-login-sim-phase {
+    grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+    opacity: 0; will-change: transform, opacity;
+    animation: pikat-sim-phase 9s ease-in-out infinite;
+}
+.pikat-login-sim-phase.is-phase-1 { animation-delay: -0.45s; }
+.pikat-login-sim-phase.is-phase-2 { animation-delay: -6.45s; }
+.pikat-login-sim-phase.is-phase-3 { animation-delay: -3.45s; }
+
+.pikat-login-sim-phase-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.pikat-login-sim-step {
+    font-size: 12px; font-weight: 600; color: var(--pk-text-2); font-variant-numeric: tabular-nums;
+}
+.pikat-login-sim-detail {
+    margin: 0; font-size: 15px; line-height: 1.5; color: var(--pk-text-2);
+}
+.pikat-login-sim-detail strong { color: var(--pk-text); font-weight: 700; }
+.pikat-login-sim-dot { margin-inline: 4px; color: var(--pk-text-2); }
+.pikat-login-sim-code {
+    display: inline-block; padding: 1px 6px; border-radius: 6px;
+    background: #EFF6FB; color: var(--pk-deep); border: 1px solid #B9D6EA;
+    font-size: 13px; font-weight: 700;
+}
+
+/* 3 indikator progres tipis (pill bar) di bawah kartu */
+.pikat-login-sim-progress {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+.pikat-login-sim-pill {
+    position: relative; display: block; height: 4px; border-radius: 9999px;
+    overflow: hidden; background: rgba(121, 178, 210, 0.42);
+}
+.pikat-login-sim-pill-fill {
+    display: block; width: 100%; height: 100%; border-radius: 9999px;
+    background: #FFFFFF; transform-origin: left center; transform: scaleX(0);
+    will-change: transform, opacity;
+    animation: pikat-sim-bar 9s linear infinite;
+}
+.pikat-login-sim-pill.is-pill-1 .pikat-login-sim-pill-fill { animation-delay: -0.45s; }
+.pikat-login-sim-pill.is-pill-2 .pikat-login-sim-pill-fill { animation-delay: -6.45s; }
+.pikat-login-sim-pill.is-pill-3 .pikat-login-sim-pill-fill { animation-delay: -3.45s; }
+
+@keyframes pikat-t568b-shimmer {
+    0%, 26% { transform: translateX(-120%); opacity: 0; }
+    30% { opacity: 1; }
+    42% { transform: translateX(340%); opacity: 0; }
+    59% { transform: translateX(-120%); opacity: 0; }
+    63% { opacity: 1; }
+    75% { transform: translateX(340%); opacity: 0; }
+    92% { transform: translateX(-120%); opacity: 0; }
+    96% { opacity: 1; }
+    100% { transform: translateX(340%); opacity: 0; }
+}
+@keyframes pikat-sim-phase {
+    0% { opacity: 0; transform: translateY(8px); }
+    5%, 29% { opacity: 1; transform: translateY(0); }
+    34%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes pikat-sim-bar {
+    0% { transform: scaleX(0); opacity: 0.95; }
+    31% { transform: scaleX(1); opacity: 1; }
+    34%, 100% { transform: scaleX(1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pikat-t568b-pulse,
+    .pikat-login-sim-progress { display: none; }
+    .pikat-login-sim-phases { gap: 12px; min-height: 0; }
+    .pikat-login-sim-phase {
+        grid-area: auto; opacity: 1; transform: none; animation: none;
+        padding-top: 12px; border-top: 1px solid var(--pk-line);
+    }
+    .pikat-login-sim-phase:first-child { padding-top: 0; border-top: 0; }
+}
+
+/* Sisi kanan Login (#FFFFFF) */
+.pikat-login-kanan {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--pk-surface); padding: 28px 20px 36px;
+}
+@media (min-width: 640px) {
+    .pikat-login-kanan { padding: 36px 40px; }
+}
+@media (min-width: 1024px) {
+    .pikat-login-kanan { padding: 28px 44px; }
+}
+@media (min-width: 1024px) and (min-height: 820px) {
+    .pikat-login-kiri { padding: 48px 56px; }
+    .pikat-login-kanan { padding: 44px 48px; }
+}
+.pikat-login-panel { width: 100%; max-width: 404px; }
+.pikat-login-panel-logo { margin-bottom: 20px; }
+.pikat-login-panel-logo .pikat-merek,
+.pikat-login-panel-logo .pikat-merek img { height: 38px; }
+@media (min-width: 1024px) {
+    .pikat-login-panel-logo { display: none; }
+}
+.pikat-login-form-header { margin-bottom: 20px; }
+.pikat-login-form-judul {
+    margin: 0; font-size: 28px; line-height: 1.2; font-weight: 800;
+    letter-spacing: -0.025em; color: var(--pk-text);
+}
+.pikat-login-form-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--pk-text-2); }
+.pikat-login-form-wrap .fi-btn { min-height: 44px; }
+.pikat-login-form-wrap .fi-form-actions { margin-top: 8px; }
+.pikat-login-kanan .pikat-kaki-login { margin-top: 4px; }
+.pikat-kaki-login img { height: 40px; width: auto; object-fit: contain; }
 .pikat-meja .pikat-antre-siapa .pikat-nomor { display: inline-block; }
 .pikat-meja .pikat-antre-siapa span + .pikat-nomor { margin-left: 4px; }
 .pikat-meja-sela .fi-ta-record-content { padding: 12px 0 8px; }

@@ -7,6 +7,7 @@ use App\Enums\RoleName;
 use App\Filament\Admin\Actions\AccountActions;
 use App\Filament\Admin\Actions\ArchiveActions;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Clusters\Pengaturan;
 use App\Filament\Admin\Filters\ClassFilters;
 use App\Filament\Admin\Pages\ProfilSaya;
 use App\Filament\Admin\Resources\UserResource\Pages\ManageUsers;
@@ -34,6 +35,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use UnitEnum;
@@ -50,9 +52,59 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengguna';
 
+    protected static ?string $cluster = Pengaturan::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static bool $isGloballySearchable = true;
+
+    protected static int $globalSearchResultsLimit = 6;
+
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = true;
+
+    protected static ?int $globalSearchSort = 3;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Admin';
+    protected static string|UnitEnum|null $navigationGroup = null;
+
+    protected static ?int $navigationSort = 5;
+
+    /** @return array<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'username', 'class_name', 'student_number'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return static::getEloquentQuery()
+            ->select(['users.id', 'users.role_id', 'users.name', 'users.username', 'users.class_name', 'users.student_number', 'users.archived_at'])
+            ->with(['role:id,name'])
+            ->unless(auth()->user()?->can('viewArchive', User::class), fn (Builder $query) => $query->active());
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var User $record */
+        return [
+            'Username' => $record->username,
+            'Keterangan' => $record->keteranganPeminjam(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        if (! static::canView($record)) {
+            return null;
+        }
+
+        /** @var User $record */
+        return ($record->isStudent() || $record->isTeacher())
+            ? static::getUrl('profil', ['record' => $record])
+            : static::getUrl('index', ['tableSearch' => $record->username]);
+    }
 
     /** Toolman dan Kaprog hanya melihat akun siswa dan Guru, sama dengan UserPolicy::view(). */
     public static function getEloquentQuery(): Builder

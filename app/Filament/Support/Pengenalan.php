@@ -121,7 +121,7 @@ class Pengenalan
                 'id' => 'pinjaman',
                 'judul' => 'Pinjaman saya',
                 'teks' => 'Status pengajuanmu ada di sini. Statusnya berubah sendiri tanpa memuat ulang halaman.',
-                'sasaran' => ['.fi-sidebar a[href="'.$pinjaman.'"]'],
+                'sasaran' => ['.fi-topbar a[href="'.$pinjaman.'"]', '.fi-sidebar a[href="'.$pinjaman.'"]'],
                 'cadangan' => [
                     'sasaran' => '[aria-controls="fi-main-sidebar"]',
                     'teks' => 'Pinjaman saya ada di menu ini. Status pengajuanmu ada di sana, dan berubah sendiri tanpa memuat ulang halaman.',

@@ -9,6 +9,7 @@ use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Actions\PlacementActions;
+use App\Filament\Admin\Clusters\Inventaris;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
@@ -45,6 +46,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
@@ -59,13 +61,59 @@ class AssetResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Aset';
 
+    protected static ?string $cluster = Inventaris::class;
+
+    protected static ?string $navigationLabel = 'Unit Aset';
+
     protected static ?string $recordTitleAttribute = 'inventory_number';
+
+    protected static bool $isGloballySearchable = true;
+
+    protected static int $globalSearchResultsLimit = 6;
+
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = true;
+
+    protected static ?int $globalSearchSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Barang';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
     protected static ?int $navigationSort = 2;
+
+    /** @return array<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['inventory_number', 'serial_number', 'catalogItem.name', 'catalogItem.model', 'catalogItem.type.name', 'catalogItem.manufacturer.name'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->select(['assets.id', 'assets.catalog_item_id', 'assets.location_id', 'assets.inventory_number', 'assets.serial_number', 'assets.operational_status', 'assets.condition_status', 'assets.is_active'])
+            ->with(['catalogItem:id,name,type_id,manufacturer_id,model', 'catalogItem.type:id,name', 'catalogItem.manufacturer:id,name', 'location:id,name']);
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Asset $record */
+        return [
+            'Barang' => Ringkas::nama($record->catalogItem),
+            'Lokasi' => $record->location?->name ?? '-',
+            'Status' => $record->operational_status->getLabel(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        if (! static::canView($record)) {
+            return null;
+        }
+
+        /** @var Asset $record */
+        return static::getUrl('index', ['tableSearch' => $record->inventory_number]);
+    }
 
     public static function getEloquentQuery(): Builder
     {

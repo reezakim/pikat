@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Clusters\Pengaturan;
 use App\Filament\Admin\Resources\LocationResource\Pages\ManageLocations;
 use App\Models\Location;
 use BackedEnum;
@@ -32,11 +33,13 @@ class LocationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Lokasi';
 
+    protected static ?string $cluster = Pengaturan::class;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data acuan';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {
