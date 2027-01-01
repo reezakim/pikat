@@ -109,7 +109,7 @@ class Pengenalan
                 'id' => 'tab',
                 'judul' => 'Tab Pinjam dan tab Minta',
                 'teks' => 'Pinjam untuk barang yang dikembalikan setelah dipakai. Minta untuk bahan habis pakai, yang tidak dikembalikan.',
-                'sasaran' => ['.fi-page .fi-tabs'],
+                'sasaran' => ['.pikat-segmen', '.fi-page .fi-tabs'],
             ],
             [
                 'id' => 'keranjang',
