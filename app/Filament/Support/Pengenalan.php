@@ -109,7 +109,7 @@ class Pengenalan
                 'id' => 'tab',
                 'judul' => 'Tab Pinjam dan tab Minta',
                 'teks' => 'Pinjam untuk barang yang dikembalikan setelah dipakai. Minta untuk bahan habis pakai, yang tidak dikembalikan.',
-                'sasaran' => ['.fi-page .fi-tabs'],
+                'sasaran' => ['.pikat-segmen', '.fi-page .fi-tabs'],
             ],
             [
                 'id' => 'keranjang',
@@ -121,7 +121,7 @@ class Pengenalan
                 'id' => 'pinjaman',
                 'judul' => 'Pinjaman saya',
                 'teks' => 'Status pengajuanmu ada di sini. Statusnya berubah sendiri tanpa memuat ulang halaman.',
-                'sasaran' => ['.fi-sidebar a[href="'.$pinjaman.'"]'],
+                'sasaran' => ['.fi-topbar a[href="'.$pinjaman.'"]', '.fi-sidebar a[href="'.$pinjaman.'"]'],
                 'cadangan' => [
                     'sasaran' => '[aria-controls="fi-main-sidebar"]',
                     'teks' => 'Pinjaman saya ada di menu ini. Status pengajuanmu ada di sana, dan berubah sendiri tanpa memuat ulang halaman.',

@@ -15,6 +15,9 @@ return [
     'tahan_kelengkapan' => in_array(env('PIKAT_TAHAN_KELENGKAPAN'), [null, ''], true)
         || filter_var(env('PIKAT_TAHAN_KELENGKAPAN'), FILTER_VALIDATE_BOOL),
 
+    // Jeda hitung mundur keluar otomatis (detik) di layar Konfirmasi ATM Katalog siswa. 0 = nonaktif.
+    'kiosk_auto_logout_detik' => max(0, (int) (in_array(env('PIKAT_KIOSK_AUTO_LOGOUT_DETIK'), [null, ''], true) ? 15 : env('PIKAT_KIOSK_AUTO_LOGOUT_DETIK'))),
+
     // Polling Livewire (detik) untuk Pinjaman saya, Katalog, Meja Toolman, Ringkasan, dan Tindak lanjut.
     // Paling cepat 5 detik supaya jaringan sekolah tidak dibanjiri permintaan.
     'poll_detik' => max(5, (int) env('PIKAT_POLL_DETIK', 10)),

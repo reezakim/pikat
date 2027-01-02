@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources;
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Actions\IzinSiswaMassal;
+use App\Filament\Admin\Clusters\Inventaris;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\KelolaFoto;
 use App\Filament\Admin\Resources\CatalogItemResource\Pages\ManageCatalogItems;
@@ -57,9 +58,11 @@ class CatalogItemResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Katalog';
 
+    protected static ?string $cluster = Inventaris::class;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Barang';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
     protected static ?int $navigationSort = 1;
 

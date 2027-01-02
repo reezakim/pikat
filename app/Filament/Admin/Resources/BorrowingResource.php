@@ -21,6 +21,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class BorrowingResource extends Resource
@@ -35,11 +36,51 @@ class BorrowingResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'transaction_number';
 
+    protected static bool $isGloballySearchable = true;
+
+    protected static int $globalSearchResultsLimit = 6;
+
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = true;
+
+    protected static ?int $globalSearchSort = 2;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static string|UnitEnum|null $navigationGroup = 'Operasional';
 
     protected static ?int $navigationSort = 2;
+
+    /** @return array<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['transaction_number', 'user.name', 'user.class_name'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->select(['borrowings.id', 'borrowings.user_id', 'borrowings.transaction_number', 'borrowings.type', 'borrowings.status'])
+            ->with(['user:id,role_id,name,class_name', 'user.role:id,name']);
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Borrowing $record */
+        return [
+            'Peminjam' => "{$record->user->name} ({$record->user->keteranganPeminjam()})",
+            'Status' => $record->status->getLabel(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        if (! static::canView($record)) {
+            return null;
+        }
+
+        return static::getUrl('view', ['record' => $record]);
+    }
 
     public static function getEloquentQuery(): Builder
     {

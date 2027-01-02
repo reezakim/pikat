@@ -26,11 +26,16 @@ class AntreanVerifikasi extends Antrean
         return 'Perlu verifikasi';
     }
 
+    protected function nada(): string
+    {
+        return 'siap';
+    }
+
     public function table(Table $table): Table
     {
         $query = Asset::query()
             ->where('needs_verification', true)->where('assets.is_active', true)
-            ->with(['photo', 'catalogItem.coverPhoto']);
+            ->with(['photo', 'catalogItem.coverPhoto', 'catalogItem.type']);
 
         foreach (KataCari::pisah($this->cari) as $kata) {
             $query->where(fn (Builder $query) => $query->where('inventory_number', 'ilike', KataCari::pola($kata))

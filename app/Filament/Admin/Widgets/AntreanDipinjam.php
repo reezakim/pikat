@@ -13,6 +13,11 @@ class AntreanDipinjam extends AntreanPeminjaman
         return 'Dipinjam';
     }
 
+    protected function nada(): string
+    {
+        return 'pinjam';
+    }
+
     protected function status(): BorrowingStatus
     {
         return BorrowingStatus::Active;

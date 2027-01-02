@@ -43,7 +43,7 @@ class Masukan extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Laporan';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.survei.masukan';
 

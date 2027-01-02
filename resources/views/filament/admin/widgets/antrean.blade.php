@@ -6,7 +6,13 @@
 --}}
 {{-- data-tour: penanda tur demo, misalnya antrean-persetujuan. Tidak dirender di luar demo. --}}
 <x-filament-widgets::widget
-    @class(['fi-wi-table', 'is-kosong' => $kosong, 'is-tenang' => $this instanceof \App\Filament\Admin\Widgets\AntreanDipinjam, 'is-penuh' => $this instanceof \App\Filament\Admin\Widgets\AntreanVerifikasi])
+    @class([
+        'fi-wi-table',
+        'is-kosong' => $kosong,
+        'is-tenang' => $this instanceof \App\Filament\Admin\Widgets\AntreanDipinjam,
+        'is-penuh' => $this instanceof \App\Filament\Admin\Widgets\AntreanVerifikasi,
+        'is-nada-'.$nada,
+    ])
     :data-tour="\App\Filament\Support\TurDemo::nilai('antrean-'.\Illuminate\Support\Str::kebab(\Illuminate\Support\Str::after(class_basename($this), 'Antrean')))"
 >
     <div hidden data-pikat-segar @if ($jedaPoll = \App\Filament\Support\Polling::bila($this)) wire:poll.{{ $jedaPoll }} @endif></div>

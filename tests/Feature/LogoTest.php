@@ -25,15 +25,24 @@ it('menampilkan logo PIKAT di atas form dan logo sekolah di kaki halaman login',
     expect(berkasMerek($html))->toContain(...LOGO_PIKAT, ...IKON_SITUS);
 })->with(['/siswa/login', '/admin/login']);
 
-it('menampilkan logo PIKAT di dalam kedua panel', function (RoleName $role, string $alamat) {
-    $html = $this->actingAs(User::factory()->role($role)->create())->get($alamat)->assertOk()->getContent();
+it('menampilkan logo PIKAT di panel siswa tanpa logo sekolah di topbar', function () {
+    $siswa = $this->actingAs(User::factory()->role(RoleName::Student)->create())->get('/siswa/katalog')->assertOk()->getContent();
 
-    expect(berkasMerek($html))->toContain('brand/pikat-logo-putih.svg', 'brand/pikat-ikon-putih.svg', ...IKON_SITUS)
+    expect(berkasMerek($siswa))->toContain('brand/pikat-logo-putih.svg', 'brand/pikat-ikon-putih.svg', ...IKON_SITUS)
         ->not->toContain('brand/logo-smkn1katapang.png');
-})->with([
-    'siswa' => [RoleName::Student, '/siswa/katalog'],
-    'toolman' => [RoleName::Toolman, '/admin/meja'],
-]);
+});
+
+it('menampilkan logo PIKAT dan logo resmi sekolah di kaki sidebar panel petugas', function () {
+    $toolman = $this->actingAs(User::factory()->role(RoleName::Toolman)->create())->get('/admin/meja')->assertOk()->getContent();
+
+    expect(berkasMerek($toolman))->toContain(
+        'brand/pikat-logo-putih.svg',
+        'brand/pikat-ikon-putih.svg',
+        'brand/logo-smkn1katapang.png',
+        'brand/logo-tjkt.png',
+        ...IKON_SITUS,
+    );
+});
 
 it('memakai alt PIKAT di setiap img logo', function () {
     preg_match_all('~<img[^>]*brand/pikat-[^>]*>~', $this->get('/siswa/login')->getContent(), $img);

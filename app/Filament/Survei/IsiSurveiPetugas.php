@@ -5,6 +5,7 @@ namespace App\Filament\Survei;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use UnitEnum;
 
 /** /admin/survei untuk Toolman dan Kaprog. Admin hanya membaca hasil di Masukan. Didaftarkan bila survei menyala. */
 class IsiSurveiPetugas extends Page
@@ -21,7 +22,9 @@ class IsiSurveiPetugas extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
 
-    protected static ?int $navigationSort = 90;
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan';
+
+    protected static ?int $navigationSort = 3;
 
     protected string $view = 'filament.survei.isi';
 }

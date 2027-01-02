@@ -13,6 +13,11 @@ class AntreanSiapDiambil extends AntreanPeminjaman
         return 'Siap diambil';
     }
 
+    protected function nada(): string
+    {
+        return 'siap';
+    }
+
     protected function status(): BorrowingStatus
     {
         return BorrowingStatus::Approved;

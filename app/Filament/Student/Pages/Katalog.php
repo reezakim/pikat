@@ -6,6 +6,7 @@ use App\Filament\Support\IsianTenggat;
 use App\Filament\Support\Jalankan;
 use App\Filament\Support\TurDemo;
 use App\Models\AssetType;
+use App\Models\Borrowing;
 use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\User;
@@ -17,13 +18,18 @@ use App\Services\SanctionService;
 use App\Support\KartuPinjam;
 use App\Support\KataCari;
 use App\Support\Keranjang;
+use App\Support\Waktu;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,6 +85,21 @@ class Katalog extends Page
     #[Session]
     public array $keranjangMinta = [];
 
+    /**
+     * Ringkasan layar Konfirmasi ATM setelah siswa berhasil mengirim pengajuan. Dikunci agar kode tidak bisa diubah client.
+     *
+     * @var ?array{
+     *   kode: string,
+     *   jenis: 'pinjam'|'minta',
+     *   ringkasan_jumlah: string,
+     *   daftar_barang: list<array{nama: string, jumlah: string}>,
+     *   waktu_kembali: ?string,
+     *   auto_logout_detik: int,
+     * }
+     */
+    #[Locked]
+    public ?array $konfirmasiAtm = null;
+
     /** Dibaca sekali per permintaan. Private, jadi tidak ikut dikirim Livewire ke browser. */
     private ?SupportCollection $kartu = null;
 
@@ -107,6 +128,42 @@ class Katalog extends Page
     public function updatedTipe(): void
     {
         $this->resetPage();
+    }
+
+    public function pilihKategori(string $id): void
+    {
+        $this->kategori = $id;
+        $this->tipe = '';
+        $this->resetPage();
+    }
+
+    public function pilihTipe(string $id): void
+    {
+        $this->tipe = $id;
+        $this->resetPage();
+    }
+
+    /** Keluar dari sesi PC meja Toolman/kiosk secara resmi setelah siswa menekan "Selesai & Keluar Akun" atau saat hitung mundur habis. */
+    public function keluarKiosk(): void
+    {
+        Filament::auth()->logout();
+        session()->invalidate();
+        session()->regenerateToken();
+
+        $this->redirect(Filament::getLoginUrl(), navigate: false);
+    }
+
+    /** Membatalkan hitung mundur ATM, mempertahankan sesi, dan mengarahkan siswa ke halaman Pinjaman saya. */
+    public function lanjutkanSesi(): void
+    {
+        $this->konfirmasiAtm = null;
+        $this->redirect(PinjamanSaya::getUrl());
+    }
+
+    /** Menutup overlay Konfirmasi ATM dan tetap berada di halaman Katalog. */
+    public function tutupKonfirmasiAtm(): void
+    {
+        $this->konfirmasiAtm = null;
     }
 
     /** Satu unit lagi dari kartu ini, sampai unit tersedia atau sisa jatahnya habis. */
@@ -183,35 +240,53 @@ class Katalog extends Page
         return Action::make('ajukanMinta')
             ->label('Ajukan permintaan')
             ->icon(Heroicon::PaperAirplane)
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-ajukan-permintaan'))
+            ->extraAttributes(fn (): array => Keranjang::bersihkan($this->keranjangMinta) !== [] ? TurDemo::tanda('aksi-ajukan-permintaan') : [])
             ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-minta'))
             ->disabled(Keranjang::bersihkan($this->keranjangMinta) === [])
             ->modalHeading('Ajukan permintaan')
             ->modalDescription('Toolman menentukan jumlah yang diberikan. Barang ini tidak perlu dikembalikan.')
             ->modalWidth(Width::Large)
             ->schema(fn (): array => [
-                ...$this->barangMinta()->map(fn (CatalogItem $item): TextInput => $this->isianJumlah($item))->all(),
+                ...$this->barangMinta()->map(fn (CatalogItem $item): Group => $this->isianJumlah($item))->all(),
                 Textarea::make('purpose')->label('Tujuan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)
                     ->validationMessages(['required' => 'Tulis untuk apa barang ini diminta.']),
             ])
             ->modalSubmitActionLabel('Ajukan')
             ->action(function (Action $action, array $data, ConsumableWorkflow $workflow): void {
+                $barangDipilih = $this->barangMinta();
                 $jumlah = [];
 
                 // Hanya barang yang tampil di jendela. Yang sudah tidak dapat diminta ikut hilang dari keranjang.
-                foreach ($this->barangMinta()->modelKeys() as $id) {
+                foreach ($barangDipilih->modelKeys() as $id) {
                     $jumlah[$id] = (int) ($data["jumlah_{$id}"] ?? 0);
                 }
 
-                Jalankan::aksi(
+                /** @var Borrowing $borrowing */
+                $borrowing = Jalankan::coba(
                     $action,
-                    fn () => $workflow->request(auth()->user(), $data['purpose'], $jumlah),
-                    'Permintaan terkirim',
-                    'Tunggu keputusan Toolman. Statusnya ada di Pinjaman saya.',
+                    fn (): Borrowing => $workflow->request(auth()->user(), $data['purpose'], $jumlah),
                 );
 
+                Notification::make()
+                    ->title('Permintaan terkirim')
+                    ->body('Tunggu keputusan Toolman. Statusnya ada di Pinjaman saya.')
+                    ->success()
+                    ->send();
+
+                $daftar = $barangDipilih->map(fn (CatalogItem $item): array => [
+                    'nama' => $item->name,
+                    'jumlah' => $item->stockBalance->label($jumlah[$item->id]),
+                ])->values()->all();
+
                 $this->keranjangMinta = [];
-                $this->redirect(PinjamanSaya::getUrl());
+                $this->konfirmasiAtm = [
+                    'kode' => $borrowing->transaction_number,
+                    'jenis' => 'minta',
+                    'ringkasan_jumlah' => count($daftar).' jenis barang',
+                    'daftar_barang' => $daftar,
+                    'waktu_kembali' => null,
+                    'auto_logout_detik' => $this->detikAutoLogoutKiosk(),
+                ];
             });
     }
 
@@ -220,7 +295,7 @@ class Katalog extends Page
         return Action::make('ajukan')
             ->label('Ajukan pinjaman')
             ->icon(Heroicon::PaperAirplane)
-            ->extraAttributes(fn (): array => TurDemo::tanda('aksi-ajukan-pinjaman'))
+            ->extraAttributes(fn (): array => Keranjang::bersihkan($this->keranjang) !== [] ? TurDemo::tanda('aksi-ajukan-pinjaman') : [])
             ->extraModalWindowAttributes(fn (): array => TurDemo::tanda('jendela-ajukan'))
             ->disabled(Keranjang::bersihkan($this->keranjang) === [])
             ->modalHeading('Ajukan pinjaman')
@@ -241,24 +316,43 @@ class Katalog extends Page
             ])
             ->modalSubmitActionLabel(fn (): string => $this->lewatBatas()->isNotEmpty() ? 'Ajukan tetap' : 'Ajukan')
             ->action(function (Action $action, array $data, BorrowingWorkflow $workflow): void {
+                $baris = $this->barisKeranjang();
                 // Hanya barang yang tampil di jendela. Yang sudah tidak dapat dipinjam ikut hilang dari keranjang.
-                $jumlah = $this->barisKeranjang()->mapWithKeys(fn (array $baris): array => [$baris['kartu']->id() => $baris['jumlah']])->all();
+                $jumlah = $baris->mapWithKeys(fn (array $satu): array => [$satu['kartu']->id() => $satu['jumlah']])->all();
 
-                Jalankan::aksi(
+                /** @var Borrowing $borrowing */
+                $borrowing = Jalankan::coba(
                     $action,
-                    fn () => $workflow->request(
+                    fn (): Borrowing => $workflow->request(
                         auth()->user(),
                         $data['purpose'],
                         Carbon::parse($data['requested_due_at'], 'UTC'),
                         $jumlah,
                         (bool) ($data['konfirmasi_batas'] ?? false),
                     ),
-                    'Pengajuan terkirim',
-                    'Tunggu persetujuan Toolman. Statusnya ada di Pinjaman saya.',
                 );
 
+                Notification::make()
+                    ->title('Pengajuan terkirim')
+                    ->body('Tunggu persetujuan Toolman. Statusnya ada di Pinjaman saya.')
+                    ->success()
+                    ->send();
+
+                $totalUnit = $baris->sum('jumlah');
+                $totalJenis = $baris->count();
+
                 $this->keranjang = [];
-                $this->redirect(PinjamanSaya::getUrl());
+                $this->konfirmasiAtm = [
+                    'kode' => $borrowing->transaction_number,
+                    'jenis' => 'pinjam',
+                    'ringkasan_jumlah' => $totalJenis > 1 ? "{$totalUnit} unit ({$totalJenis} jenis)" : "{$totalUnit} unit",
+                    'daftar_barang' => $baris->map(fn (array $satu): array => [
+                        'nama' => $satu['kartu']->nama,
+                        'jumlah' => "{$satu['jumlah']} unit",
+                    ])->values()->all(),
+                    'waktu_kembali' => Waktu::tampil($borrowing->requested_due_at),
+                    'auto_logout_detik' => $this->detikAutoLogoutKiosk(),
+                ];
             });
     }
 
@@ -289,14 +383,33 @@ class Katalog extends Page
             'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->getCollection(), $pengguna),
             'isiKeranjang' => $minta ? [] : $this->isiKeranjang(),
             'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))->orderBy('name')->pluck('name', 'id'),
-            'daftarTipe' => AssetType::query()->with('category')
-                ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
-                ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))
-                ->orderBy('name')->orderBy('id')->get()
-                ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
+            'daftarTipe' => ctype_digit($this->kategori)
+                ? AssetType::query()
+                    ->where('category_id', (int) $this->kategori)
+                    ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))
+                    ->orderBy('name')->orderBy('id')
+                    ->pluck('name', 'id')
+                : collect(),
             'totalKeranjang' => array_sum($this->isiKeranjang()),
             'totalMinta' => count(Keranjang::bersihkan($this->keranjangMinta)),
+            'barisKeranjang' => $minta ? collect() : $this->barisKeranjang(),
+            'daftarMintaKeranjang' => $minta && Keranjang::bersihkan($this->keranjangMinta) !== [] ? $this->barangMinta() : collect(),
+            'lewatBatas' => $minta ? collect() : $this->lewatBatas(),
+            'maksKeranjang' => Keranjang::MAKS_BARANG,
         ];
+    }
+
+    /** Akun ruang demo tidak di-auto-logout diam-diam supaya alur tur demo tidak terputus. */
+    private function detikAutoLogoutKiosk(): int
+    {
+        /** @var ?User $pengguna */
+        $pengguna = auth()->user();
+
+        if ($pengguna?->demo_room_id !== null) {
+            return 0;
+        }
+
+        return max(0, (int) config('pikat.kiosk_auto_logout_detik', 15));
     }
 
     private function beriTahuPenuh(string $satuan): void
@@ -374,22 +487,38 @@ class Katalog extends Page
         return $this->kartu()->only(array_keys($this->isiKeranjang()))->filter(fn (KartuPinjam $kartu): bool => $kartu->lewatBatasJam(now()));
     }
 
-    private function isianJumlah(CatalogItem $item): TextInput
+    private function isianJumlah(CatalogItem $item): Group
     {
         $tersedia = $item->availableStock();
         $batas = min($tersedia, $item->max_per_request ?? $tersedia);
+        $field = "jumlah_{$item->id}";
 
-        return TextInput::make("jumlah_{$item->id}")
-            ->label($item->name)
-            ->numeric()->integer()->minValue(1)->maxValue($batas)->required()
-            ->suffix($item->stockBalance->unit)
-            ->helperText("Tersedia {$item->stockBalance->label($tersedia)}."
-                .($item->max_per_request === null ? '' : " Maksimal {$item->stockBalance->label($item->max_per_request)} per permintaan."))
-            ->validationMessages([
-                'required' => 'Isi jumlahnya.',
-                'min' => 'Jumlah minimal 1.',
-                'max' => 'Paling banyak '.$item->stockBalance->label($batas).'.',
-            ]);
+        return Group::make([
+            TextInput::make($field)
+                ->label($item->name)
+                ->numeric()->integer()->minValue(1)->maxValue($batas)->required()
+                ->suffix($item->stockBalance->unit)
+                ->extraInputAttributes(['inputmode' => 'numeric'])
+                ->validationMessages([
+                    'required' => 'Isi jumlahnya.',
+                    'min' => 'Jumlah minimal 1.',
+                    'max' => 'Paling banyak '.$item->stockBalance->label($batas).'.',
+                ]),
+            View::make('filament.partials.isian-jumlah-stok')
+                ->viewData(fn (Get $get): array => [
+                    'field' => $field,
+                    'nama' => $item->name,
+                    'tersedia' => $tersedia,
+                    'batas' => $batas,
+                    'min' => 1,
+                    'satuan' => $item->stockBalance->unit,
+                    'kemasan' => $item->stockBalance->unit_note,
+                    'diminta' => null,
+                    'maksPerPermintaan' => $item->max_per_request,
+                    'ambangMenipis' => $item->low_stock_threshold,
+                    'nilaiAwal' => $get($field),
+                ]),
+        ])->extraAttributes(['class' => 'pikat-bahan-grup']);
     }
 
     /** @return Collection<int, CatalogItem> */

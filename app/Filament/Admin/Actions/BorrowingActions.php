@@ -28,6 +28,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -39,8 +40,10 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
-use Filament\Schemas\JsContent;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\GridDirection;
+use Filament\Support\Enums\Size;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -308,12 +311,18 @@ class BorrowingActions
             ->modalWidth(Width::Large)
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReady($record)]))
-            ->fillForm(fn (Borrowing $record): array => [
-                'item' => self::onlyReady($record)?->id,
-                'result' => InspectionResult::Passed->value,
-                'condition' => self::currentCondition(self::onlyReady($record)),
-                'notes' => self::onlyReady($record)?->returnInspection?->notes,
-            ])
+            ->fillForm(function (Borrowing $record): array {
+                $unit = self::onlyReady($record);
+                $catatan = $unit?->returnInspection?->notes;
+
+                return [
+                    'item' => $unit?->id,
+                    'result' => InspectionResult::Passed->value,
+                    'condition' => self::currentCondition($unit),
+                    'notes' => $catatan,
+                    'tampil_catatan' => filled($catatan),
+                ];
+            })
             ->schema([
                 self::heldNotice(),
                 Radio::make('item')
@@ -339,7 +348,9 @@ class BorrowingActions
 
                         // Catatan yang sudah diketik tidak ditimpa.
                         if (blank($get('notes')) || self::readyItems($record)->contains(fn (BorrowingItem $other): bool => $other->returnInspection?->notes === $get('notes'))) {
-                            $set('notes', $item?->returnInspection?->notes);
+                            $catatanUnit = $item?->returnInspection?->notes;
+                            $set('notes', $catatanUnit);
+                            $set('tampil_catatan', filled($catatanUnit));
                         }
                     }),
                 Radio::make('result')
@@ -355,13 +366,7 @@ class BorrowingActions
                         : [ConditionStatus::Good, ConditionStatus::Fair])
                         ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
                     ->required(),
-                Textarea::make('notes')
-                    ->label(fn (Get $get): string => self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
-                    ->required(fn (Get $get): bool => self::isDamaged($get('result')))
-                    ->helperText(fn (Get $get, Borrowing $record): ?string => filled($record->items->find($get('item'))?->returnInspection?->notes)
-                        ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null)
-                    ->maxLength(1000)
-                    ->rows(3),
+                ...self::inspectionNotesFields(allowDamaged: true, rows: 3),
                 // Tetap ikut terkirim saat disembunyikan lagi, supaya berkas sementaranya bisa dibuang.
                 self::damagePhotos()->visible(fn (Get $get): bool => self::isDamaged($get('result')))->dehydratedWhenHidden(),
             ])
@@ -405,7 +410,10 @@ class BorrowingActions
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record]))
             // Unit yang diterima dengan catatan tidak ikut tercentang, supaya kerusakannya tidak terlewat.
-            ->fillForm(fn (Borrowing $record): array => ['items' => self::readyItems($record)->filter(fn (BorrowingItem $item): bool => blank($item->returnInspection?->notes))->modelKeys()])
+            ->fillForm(fn (Borrowing $record): array => [
+                'items' => self::readyItems($record)->filter(fn (BorrowingItem $item): bool => blank($item->returnInspection?->notes))->modelKeys(),
+                'tampil_catatan' => false,
+            ])
             ->schema([
                 self::heldNotice(),
                 self::unitChecklist('Unit yang layak', self::readyItems(...))
@@ -418,7 +426,7 @@ class BorrowingActions
                         ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
                     ->required()
                     ->validationMessages(['required' => 'Pilih kondisinya.']),
-                Textarea::make('notes')->label('Catatan (opsional)')->maxLength(1000)->rows(2),
+                ...self::inspectionNotesFields(allowDamaged: false, rows: 2),
             ])
             ->modalSubmitActionLabel('Selesai periksa')
             ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
@@ -454,14 +462,16 @@ class BorrowingActions
     }
 
     /**
-     * Satu bagian lipat per kelompok barang.
+     * Satu kartu lipat per kelompok barang di modal Tinjau pengajuan.
      *
-     * Hitungan, lencana, dan "Pilihkan" berjalan di browser: isian unitnya sudah ada di sana, jadi mencentang tidak menunggu server.
+     * Proyeksi sisa stok, badge kuota, dan "Pilihkan" berjalan instan di browser via Alpine $get/$set.
      *
      * @return array<int, Section>
      */
     private static function unitPickers(Borrowing $record): array
     {
+        $record->loadMissing(['items.catalogItem.coverPhoto', 'items.catalogItem.type']);
+
         $choices = app(LoanGroups::class)->choices($record->items, $record->user);
         $assets = Asset::query()
             ->whereIn('catalog_item_id', array_merge(...array_values($choices)))
@@ -473,40 +483,77 @@ class BorrowingActions
         $groups = self::requestedGroups($record);
         $titles = $record->itemNames(forStudent: true);
 
-        return $groups->map(fn (Collection $items, string $key): Section => self::unitPicker(
-            $items, $titles[$items->first()->id], $assets->whereIn('catalog_item_id', $choices[$key]), $groups->count() > 1, $key !== $groups->keys()->first(),
-        ))->values()->all();
+        return $groups->map(function (Collection $items, string $key) use ($assets, $choices, $groups, $titles): Section {
+            $id = $items->first()->id;
+            $units = $assets->whereIn('catalog_item_id', $choices[$key]);
+            [$ready, $blocked] = $units->partition(fn (Asset $asset): bool => $asset->allocationBlockReason() === null);
+
+            return self::unitPicker(
+                $items,
+                $titles[$id],
+                $units,
+                $ready,
+                $blocked,
+                $groups->count() > 1,
+                $key !== $groups->keys()->first(),
+            );
+        })->values()->all();
     }
 
     /**
      * @param  Collection<int, BorrowingItem>  $items  unit yang diminta dari satu kelompok
      * @param  EloquentCollection<int, Asset>  $units  unit kelompok itu yang terbuka untuk peminjamnya, termasuk yang tidak bisa dipinjamkan
+     * @param  EloquentCollection<int, Asset>  $ready  unit layak yang siap dialokasikan
+     * @param  EloquentCollection<int, Asset>  $blocked  unit tidak layak beserta alasannya
      * @param  bool  $several  ada kelompok lain di pengajuan ini, jadi daftarnya dipendekkan supaya judul berikutnya terlihat
      */
-    private static function unitPicker(Collection $items, string $title, EloquentCollection $units, bool $several, bool $collapsed): Section
-    {
-        [$ready, $blocked] = $units->partition(fn (Asset $asset): bool => $asset->allocationBlockReason() === null);
+    private static function unitPicker(
+        Collection $items,
+        string $title,
+        EloquentCollection $units,
+        EloquentCollection $ready,
+        EloquentCollection $blocked,
+        bool $several,
+        bool $collapsed,
+    ): Section {
         $names = Ringkas::daftarNama($units->pluck('catalogItem'));
-        $id = $items->first()->id;
+        $firstItem = $items->first();
+        $id = $firstItem->id;
         $wanted = $items->count();
         $first = $ready->take($wanted)->map(fn (Asset $asset): string => (string) $asset->id)->values()->all();
+        $cutoff = $items->map(fn (BorrowingItem $item): ?string => $item->cutoffLabel())->filter()->first();
+        $coverPhoto = $items->map(fn (BorrowingItem $item) => $item->catalogItem?->coverPhoto)->filter()->first();
+        $thumb = FotoBarang::url($coverPhoto, $firstItem->kelompok_snapshot ?? $firstItem->catalogItem ?? $title);
 
         // Hanya id dan angka yang masuk ke JavaScript, tidak pernah teks dari data.
         [$field, $skip] = ["unit_{$id}", "tanpa_{$id}"];
-        $chosen = "(\$get('{$field}') ?? []).length";
 
-        return Section::make($title)
+        return Section::make()
+            ->heading(fn (Get $get): HtmlString => new HtmlString(view('filament.partials.tinjau-kepala', [
+                'thumb' => $thumb,
+                'judul' => $title,
+                'field' => $field,
+                'skip' => $skip,
+                'siap' => $ready->count(),
+                'dipilih' => (bool) $get($skip) ? 0 : count($get($field) ?? []),
+                'batasJam' => $cutoff,
+            ])->render()))
             ->id("kelompok-{$id}")
             ->key("kelompok-{$id}")
             ->compact()
             ->dense()
             ->collapsible()
             ->collapsed($collapsed)
-            ->description(new HtmlString(JsContent::make("`Dipilih \${{$chosen}} dari {$wanted} yang diminta, {$ready->count()} unit siap`")->toHtml()))
+            ->extraAttributes(['class' => 'pikat-tinjau-kartu'])
             ->afterHeader([
-                ...(($cutoff = $items->map(fn (BorrowingItem $item): ?string => $item->cutoffLabel())->filter()->first()) === null
-                    ? [] : [Text::make($cutoff)->badge()->color('warning')->icon(Heroicon::Clock)]),
-                Text::make('Tidak diberikan')->badge()->color('gray')->icon(Heroicon::NoSymbol)->visibleJs("!! \$get('{$skip}')"),
+                View::make('filament.partials.tinjau-kuota')
+                    ->viewData(fn (Get $get): array => [
+                        'field' => $field,
+                        'skip' => $skip,
+                        'diminta' => $wanted,
+                        'dipilih' => (bool) $get($skip) ? 0 : count($get($field) ?? []),
+                        'dilewati' => (bool) $get($skip),
+                    ]),
             ])
             ->schema([
                 Flex::make([
@@ -558,23 +605,40 @@ class BorrowingActions
             ]);
     }
 
-    /** @return array<int, TextInput> */
+    /** @return array<int, Group> */
     private static function quantityInputs(Borrowing $record): array
     {
         $catalog = self::catalogStock($record);
         $limits = self::quantityLimits($record);
 
-        return $record->items->map(function (BorrowingItem $item) use ($catalog, $limits): TextInput {
+        return $record->items->map(function (BorrowingItem $item) use ($catalog, $limits): Group {
             $barang = $catalog[$item->catalog_item_id];
+            $tersedia = $barang->availableStock();
             $batas = $limits[$item->id];
+            $field = "jumlah_{$item->id}";
 
-            return TextInput::make("jumlah_{$item->id}")
-                ->label("Jumlah {$barang->name} yang diberikan")
-                ->numeric()->integer()->minValue(0)->maxValue($batas)->required()
-                ->suffix($item->unit_snapshot)
-                ->helperText('Diminta '.$item->quantityText((int) $item->quantity_requested)
-                    .', tersedia '.$item->quantityText($barang->availableStock()).'. Isi 0 bila tidak diberikan.')
-                ->validationMessages(['max' => 'Paling banyak '.$item->quantityText($batas).'.', 'min' => 'Paling sedikit 0.']);
+            return Group::make([
+                TextInput::make($field)
+                    ->label("Jumlah {$barang->name} yang diberikan")
+                    ->numeric()->integer()->minValue(0)->maxValue($batas)->required()
+                    ->suffix($item->unit_snapshot)
+                    ->extraInputAttributes(['inputmode' => 'numeric'])
+                    ->validationMessages(['max' => 'Paling banyak '.$item->quantityText($batas).'.', 'min' => 'Paling sedikit 0.']),
+                View::make('filament.partials.isian-jumlah-stok')
+                    ->viewData(fn (Get $get): array => [
+                        'field' => $field,
+                        'nama' => $barang->name,
+                        'tersedia' => $tersedia,
+                        'batas' => $batas,
+                        'min' => 0,
+                        'satuan' => $item->unit_snapshot,
+                        'kemasan' => $item->unit_note_snapshot,
+                        'diminta' => (int) $item->quantity_requested,
+                        'maksPerPermintaan' => $barang->max_per_request,
+                        'ambangMenipis' => $barang->low_stock_threshold,
+                        'nilaiAwal' => $get($field),
+                    ]),
+            ])->extraAttributes(['class' => 'pikat-bahan-grup']);
         })->all();
     }
 
@@ -701,5 +765,65 @@ class BorrowingActions
     private static function isDamaged(mixed $state): bool
     {
         return $state === InspectionResult::Damaged || $state === InspectionResult::Damaged->value;
+    }
+
+    private static function notesOpen(Get $get, bool $allowDamaged = true): bool
+    {
+        return (bool) $get('tampil_catatan')
+            || ($allowDamaged && self::isDamaged($get('result')))
+            || filled($get('notes'));
+    }
+
+    /**
+     * Pola ringkas "Tambah catatan" rata kiri di modal Periksa barang & Periksa sekaligus, selaras dengan Terima kembali.
+     *
+     * @return list<\Filament\Schemas\Components\Component>
+     */
+    private static function inspectionNotesFields(bool $allowDamaged, int $rows): array
+    {
+        return [
+            Hidden::make('tampil_catatan')
+                ->default(false)
+                ->dehydrated(false),
+            Group::make([
+                Text::make('Catatan (opsional)')
+                    ->weight(FontWeight::Medium)
+                    ->size(TextSize::Small)
+                    ->extraAttributes(['class' => 'pikat-catatan-label']),
+                Actions::make([
+                    Action::make('tambahCatatan')
+                        ->label('Tambah catatan')
+                        ->button()
+                        ->color('gray')
+                        ->size(Size::Small)
+                        ->action(fn (Set $set) => $set('tampil_catatan', true)),
+                ])
+                    ->key('catatan_periksa')
+                    ->alignStart(),
+            ])
+                ->extraAttributes(['class' => 'pikat-catatan-ringkas'])
+                ->visible(fn (Get $get): bool => ! self::notesOpen($get, $allowDamaged)),
+            Textarea::make('notes')
+                ->label(fn (Get $get): string => $allowDamaged && self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
+                ->required(fn (Get $get): bool => $allowDamaged && self::isDamaged($get('result')))
+                ->visible(fn (Get $get): bool => self::notesOpen($get, $allowDamaged))
+                ->dehydratedWhenHidden()
+                ->hintAction(
+                    Action::make('tutupCatatan')
+                        ->label('Tutup catatan')
+                        ->color('gray')
+                        ->visible(fn (Get $get): bool => ! ($allowDamaged && self::isDamaged($get('result'))))
+                        ->action(function (Set $set): void {
+                            $set('notes', null);
+                            $set('tampil_catatan', false);
+                        }),
+                )
+                ->helperText($allowDamaged
+                    ? fn (Get $get, Borrowing $record): ?string => filled($record->items->find($get('item'))?->returnInspection?->notes)
+                        ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null
+                    : null)
+                ->maxLength(1000)
+                ->rows($rows),
+        ];
     }
 }

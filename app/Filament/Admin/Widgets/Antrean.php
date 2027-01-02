@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Enums\BorrowingType;
 use App\Filament\Admin\Actions\BorrowingActions;
 use App\Filament\Support\FotoBarang;
 use App\Models\Borrowing;
@@ -16,6 +17,7 @@ use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection as BaseCollection;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Reactive;
 
@@ -38,9 +40,22 @@ abstract class Antrean extends TableWidget
     #[Reactive]
     public ?string $cari = '';
 
+    #[Reactive]
+    public ?string $jenis = 'semua';
+
     public static function canView(): bool
     {
         return (bool) auth()->user()?->isOperator();
+    }
+
+    public function updatedCari(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedJenis(): void
+    {
+        $this->resetPage();
     }
 
     #[On(BorrowingActions::REFRESH_EVENT)]
@@ -53,17 +68,36 @@ abstract class Antrean extends TableWidget
     /** Nama pendek antrean, untuk baris "Kosong: ..." di Meja Toolman. */
     abstract protected function sebutan(): string;
 
+    /** Nada titik status nyata di kepala grup (tunggu, siap, pinjam, periksa, bahaya, sela). */
+    protected function nada(): string
+    {
+        return 'sela';
+    }
+
+    protected function tipeDipilih(): ?BorrowingType
+    {
+        return match ($this->jenis) {
+            'pinjam' => BorrowingType::Loan,
+            'minta' => BorrowingType::Request,
+            default => null,
+        };
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
-        return ['kosong' => $this->jumlah === 0, 'sebutan' => $this->sebutan()];
+        return [
+            'kosong' => $this->jumlah === 0,
+            'sebutan' => $this->sebutan(),
+            'nada' => $this->nada(),
+        ];
     }
 
     /** $hitungan: teks sesudah judul bila bukan sekadar jumlah baris. */
     protected function siapkan(Table $table, Builder $query, string $judul, string $kosong, string $saran, ?string $hitungan = null): Table
     {
         $this->jumlah = $jumlah = (clone $query)->count();
-        $mencari = filled($this->cari);
+        $mencari = filled($this->cari) || $this->tipeDipilih() !== null;
 
         return $table
             ->query($query)
@@ -76,44 +110,63 @@ abstract class Antrean extends TableWidget
             ])
             ->emptyStateIcon($mencari ? Heroicon::OutlinedMagnifyingGlass : Heroicon::OutlinedCheckCircle)
             ->emptyStateHeading($mencari ? 'Tidak ada yang cocok' : $kosong)
-            ->emptyStateDescription($mencari ? 'Coba nama peminjam, nomor inventaris, atau nama barang lain.' : $saran);
+            ->emptyStateDescription($mencari ? 'Ubah pencarian atau pilihan jenis pengajuan.' : $saran);
     }
 
     /**
      * Isi satu baris antrean, digambar oleh baris-antrean.blade.php.
      *
      * @return array{
-     *     foto: string, kotak?: bool, judul: string, bawah?: ?string, nomor?: ?string,
+     *     foto?: ?string, kotak?: bool, avatar?: ?string, judul: string, bawah?: ?string, nomor?: ?string,
+     *     tag?: array{teks: string, kelas: string},
+     *     thumbs?: array{daftar: list<array{url: string, alt: string}>, sisa: int},
      *     barang?: list<array{jumlah?: ?string, nama: string, nomor?: string, kurang?: ?string}>,
      *     catatan?: ?string, lencana?: list<array{teks: string, warna: string|array<mixed>|null, ikon?: mixed}>,
-     *     waktu?: ?string, terlambat?: bool,
+     *     waktu?: ?string, waktu_sub?: ?string, terlambat?: bool,
      * }
      */
     abstract protected function baris(Model $record): array;
 
-    /** @return array{foto: string, judul: string, bawah: string} */
+    /** @return array{judul: string, bawah: string, avatar: ?string} */
     protected function peminjam(User $peminjam): array
     {
         return [
-            'foto' => filament()->getUserAvatarUrl($peminjam),
             'judul' => $peminjam->name,
             'bawah' => $peminjam->keteranganPeminjam(),
+            'avatar' => $peminjam->getFilamentAvatarUrl(),
         ];
     }
 
-    /**
-     * Foto orangnya bila ada. Tanpa foto, gambar barang pertama: itu yang diambil Toolman dari rak, dan lebih berguna daripada inisial.
-     *
-     * @param  Collection<int, BorrowingItem>  $barang  yang berlaku di baris itu, bukan yang ditolak atau sudah selesai
-     * @return array{foto: string, kotak: bool}
-     */
-    protected function gambar(User $peminjam, Collection $barang): array
+    /** @return array{teks: string, kelas: string} */
+    protected function tagJenis(Borrowing $pinjaman): array
     {
-        $item = $barang->first()?->catalogItem;
+        return $pinjaman->isRequest()
+            ? ['teks' => 'Minta', 'kelas' => 'is-minta']
+            : ['teks' => 'Pinjam', 'kelas' => 'is-pinjam'];
+    }
 
-        return $peminjam->getFilamentAvatarUrl() !== null || $item === null
-            ? ['foto' => filament()->getUserAvatarUrl($peminjam), 'kotak' => false]
-            : ['foto' => FotoBarang::url($item->coverPhoto, $item), 'kotak' => true];
+    /**
+     * Maksimal 2 thumbnail 36x36px dari jenis barang yang berlaku pada baris ini, ditambah hitungan sisa (+N).
+     *
+     * @param  BaseCollection<int, BorrowingItem>|Collection<int, BorrowingItem>  $barang
+     * @return array{daftar: list<array{url: string, alt: string}>, sisa: int}
+     */
+    protected function thumbnailBarang(BaseCollection $barang): array
+    {
+        $unik = $barang
+            ->filter(fn (BorrowingItem $item): bool => $item->catalogItem !== null)
+            ->unique(fn (BorrowingItem $item): string => (string) $item->catalog_item_id)
+            ->values();
+
+        $daftar = $unik->take(2)->map(fn (BorrowingItem $item): array => [
+            'url' => FotoBarang::url($item->asset?->photo ?? $item->catalogItem->coverPhoto, $item->catalogItem),
+            'alt' => '',
+        ])->values()->all();
+
+        return [
+            'daftar' => $daftar,
+            'sisa' => max(0, $unik->count() - 2),
+        ];
     }
 
     /**

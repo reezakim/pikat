@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Clusters\Pengaturan;
 use App\Filament\Admin\Resources\CategoryResource\Pages\ManageCategories;
 use App\Models\Category;
 use BackedEnum;
@@ -31,11 +32,13 @@ class CategoryResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Kategori';
 
+    protected static ?string $cluster = Pengaturan::class;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data acuan';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
     {

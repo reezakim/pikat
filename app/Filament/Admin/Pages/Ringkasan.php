@@ -39,15 +39,15 @@ class Ringkasan extends Page
         return (bool) auth()->user()?->hasRole(RoleName::Kaprog, RoleName::Admin);
     }
 
-    /** Untuk Admin, Meja Toolman tetap halaman pertama. */
+    /** Untuk Admin masuk grup Laporan agar Meja Kerja tetap halaman pertama; untuk Kaprog tanpa grup agar langsung jadi beranda. */
     public static function getNavigationGroup(): ?string
     {
-        return auth()->user()?->hasRole(RoleName::Admin) ? 'Operasional' : null;
+        return auth()->user()?->hasRole(RoleName::Admin) ? 'Laporan' : null;
     }
 
     public static function getNavigationSort(): ?int
     {
-        return auth()->user()?->hasRole(RoleName::Admin) ? 9 : 0;
+        return auth()->user()?->hasRole(RoleName::Admin) ? 1 : 0;
     }
 
     public function getSubheading(): string|Htmlable|null

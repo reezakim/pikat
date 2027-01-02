@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Auth;
 use App\Http\Responses\MasukKePanel;
 use App\Models\User;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
+use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Facades\Filament;
@@ -14,6 +15,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Str;
@@ -23,9 +25,28 @@ use SensitiveParameter;
 /** Login memakai nama pengguna, karena akun siswa dibuat manual dan belum tentu punya email. */
 class Login extends BaseLogin
 {
+    protected string $view = 'filament.auth.login';
+
+    public function getMaxWidth(): Width|string|null
+    {
+        return Width::Full;
+    }
+
     public function getHeading(): string|Htmlable|null
     {
         return filament()->getCurrentPanel()->getId() === 'student' ? 'Masuk untuk meminjam' : 'Masuk sebagai petugas';
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        return filament()->getCurrentPanel()->getId() === 'student'
+            ? 'Masukkan nama pengguna dan kata sandi untuk meminjam alat atau meminta bahan praktik.'
+            : 'Masukkan akun petugas untuk mengelola antrean peminjaman, aset, dan stok bengkel.';
+    }
+
+    protected function getAuthenticateFormAction(): Action
+    {
+        return parent::getAuthenticateFormAction()->label('Masuk');
     }
 
     /** Batas kedua per alamat IP, longgar karena satu lab bisa memakai satu IP. */

@@ -9,6 +9,7 @@ use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Actions\PlacementActions;
+use App\Filament\Admin\Clusters\Inventaris;
 use App\Filament\Admin\Filters\KindFilters;
 use App\Filament\Admin\Resources\AssetResource\Pages\ManageAssets;
 use App\Filament\Support\FotoBarang;
@@ -36,15 +37,17 @@ use Filament\Schemas\Components\Group as Kelompok;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
@@ -59,13 +62,59 @@ class AssetResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Aset';
 
+    protected static ?string $cluster = Inventaris::class;
+
+    protected static ?string $navigationLabel = 'Unit Aset';
+
     protected static ?string $recordTitleAttribute = 'inventory_number';
+
+    protected static bool $isGloballySearchable = true;
+
+    protected static int $globalSearchResultsLimit = 6;
+
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = true;
+
+    protected static ?int $globalSearchSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Barang';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
     protected static ?int $navigationSort = 2;
+
+    /** @return array<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['inventory_number', 'serial_number', 'catalogItem.name', 'catalogItem.model', 'catalogItem.type.name', 'catalogItem.manufacturer.name'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->select(['assets.id', 'assets.catalog_item_id', 'assets.location_id', 'assets.inventory_number', 'assets.serial_number', 'assets.operational_status', 'assets.condition_status', 'assets.is_active'])
+            ->with(['catalogItem:id,name,type_id,manufacturer_id,model', 'catalogItem.type:id,name', 'catalogItem.manufacturer:id,name', 'location:id,name']);
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Asset $record */
+        return [
+            'Barang' => Ringkas::nama($record->catalogItem),
+            'Lokasi' => $record->location?->name ?? '-',
+            'Status' => $record->operational_status->getLabel(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        if (! static::canView($record)) {
+            return null;
+        }
+
+        /** @var Asset $record */
+        return static::getUrl('index', ['tableSearch' => $record->inventory_number]);
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -145,52 +194,59 @@ class AssetResource extends Resource
         return $table
             ->stackedOnMobile()
             ->columns([
-                ImageColumn::make('foto')->label('Foto')->square()->imageSize(48)
-                    ->state(fn (Asset $record): string => FotoBarang::url($record->displayPhoto(), $record->catalogItem)),
-                TextColumn::make('inventory_number')->label('Nomor inventaris')->searchable(['inventory_number', 'serial_number'])->sortable()
-                    ->extraAttributes(['class' => 'pikat-nomor']),
-                TextColumn::make('catalogItem.name')->label('Barang')->wrap()->extraCellAttributes(['class' => 'pikat-kolom-barang'])
-                    ->formatStateUsing(fn (Asset $record): string => Ringkas::nama($record->catalogItem))
-                    ->description(fn (Asset $record): ?string => $record->catalogItem->specification)
-                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('catalogItem', fn (Builder $item) => $item->matching($search))),
-                // Keempatnya sudah ada di kolom Barang. Jenis lama yang belum bertipe tampil dengan namanya.
+                ViewColumn::make('inventory_number')
+                    ->label('Aset')
+                    ->view('filament.admin.kolom-aset-identitas')
+                    ->sortable()
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $like = '%'.addcslashes($search, '%_\\').'%';
+
+                        return $query->where(fn (Builder $q) => $q
+                            ->where('assets.inventory_number', 'ilike', $like)
+                            ->orWhere('assets.serial_number', 'ilike', $like)
+                            ->orWhereHas('catalogItem', fn (Builder $item) => $item->matching($search)));
+                    })
+                    ->extraCellAttributes(['class' => 'pikat-kolom-aset']),
+                TextColumn::make('lokasi')
+                    ->label('Lokasi')
+                    ->state(fn (Asset $record): string => $pohon->nama($record->location_id))
+                    ->extraCellAttributes(['class' => 'pikat-aset-lokasi'])
+                    ->tooltip(fn (Asset $record): ?string => mb_strlen($pohon->nama($record->location_id)) > 28 ? $pohon->nama($record->location_id) : null),
+                TextColumn::make('condition_status')->label('Kondisi')->badge(),
+                ViewColumn::make('operational_status')
+                    ->label('Status')
+                    ->view('filament.admin.kolom-aset-status')
+                    ->sortable()
+                    ->extraCellAttributes(['class' => 'pikat-kolom-status']),
+                // Kelimanya sudah diringkas di kolom Aset dan Status; tetap tersedia sebagai kolom opsional.
                 TextColumn::make('tipe')->label('Tipe')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Asset $record): string => $record->catalogItem->type->name ?? $record->catalogItem->name),
                 TextColumn::make('catalogItem.manufacturer.name')->label('Pabrikan')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('catalogItem.model')->label('Model')->placeholder('-')->wrap()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('catalogItem.specification')->label('Spesifikasi')->placeholder('-')->limit(40)->toggleable(isToggledHiddenByDefault: true)
                     ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
-                TextColumn::make('lokasi')->label('Lokasi')->wrap()->state(fn (Asset $record): string => $pohon->nama($record->location_id)),
-                TextColumn::make('penanda')->label('Penanda')->badge()->listWithLineBreaks()->placeholder('-')
-                    ->state(fn (Asset $record): array => $record->markers())
-                    ->color(fn (string $state): string => $state === Asset::MARK_VERIFY ? 'warning' : 'gray')
-                    ->icon(fn (string $state): Heroicon => match ($state) {
-                        Asset::MARK_VERIFY => Heroicon::ExclamationTriangle,
-                        Asset::MARK_TEACHER => Heroicon::AcademicCap,
-                        default => Heroicon::MapPin,
-                    }),
-                TextColumn::make('operational_status')->label('Status')->badge()->wrap(),
-                TextColumn::make('condition_status')->label('Kondisi')->badge(),
-                // Mengulang Penanda, Status, dan Kondisi dalam satu kalimat.
                 TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
             ])
             ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')
             ->filters([
-                KindFilters::aset(),
-                KindFilters::kecuali(),
-                SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
-                SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
-                // Dicari, supaya ratusan jenis barang tidak dimuat sebagai pilihan.
-                SelectFilter::make('catalog_item_id')->label('Barang')->relationship('catalogItem', 'name')->searchable(),
                 SelectFilter::make('location_id')->label('Lokasi')->relationship('location', 'name'),
+                SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
+                SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
                 Filter::make('perlu_verifikasi')->label(Asset::MARK_VERIFY)->toggle()
                     ->query(fn (Builder $query) => $query->where('needs_verification', true)),
+                KindFilters::aset(),
+                KindFilters::kecuali(),
+                // Dicari, supaya ratusan jenis barang tidak dimuat sebagai pilihan.
+                SelectFilter::make('catalog_item_id')->label('Barang')->relationship('catalogItem', 'name')->searchable(),
                 Filter::make('penempatan_tetap')->label(Asset::MARK_FIXED)->toggle()
                     ->query(fn (Builder $query) => $query->where('operational_status', OperationalStatus::PermanentPlacement)),
                 TernaryFilter::make('khusus_guru')->label(Asset::MARK_TEACHER),
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
+            ->filtersFormColumns(4)
+            ->filtersFormWidth(Width::FourExtraLarge)
+            ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))
             ->groups([
                 Group::make('location_id')->label('Lokasi')
                     ->getTitleFromRecordUsing(fn (Asset $record): string => $pohon->nama($record->location_id))

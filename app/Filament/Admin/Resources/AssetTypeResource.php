@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Clusters\Pengaturan;
 use App\Filament\Admin\Resources\AssetTypeResource\Pages\ManageAssetTypes;
 use App\Models\AssetType;
 use App\Support\Kunci;
@@ -33,11 +34,15 @@ class AssetTypeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Tipe';
 
+    protected static ?string $cluster = Pengaturan::class;
+
+    protected static ?string $navigationLabel = 'Tipe Aset';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data acuan';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {

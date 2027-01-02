@@ -13,6 +13,11 @@ class AntreanPersetujuan extends AntreanPeminjaman
         return 'Persetujuan';
     }
 
+    protected function nada(): string
+    {
+        return 'tunggu';
+    }
+
     protected function status(): BorrowingStatus
     {
         return BorrowingStatus::PendingApproval;

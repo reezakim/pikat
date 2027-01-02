@@ -1,7 +1,7 @@
 <div class="pikat-kaki-login">
     <div class="pikat-kaki-login-logo">
-        <img src="{{ asset('brand/logo-smkn1katapang.png') }}" alt="Logo SMKN 1 Katapang">
-        <img src="{{ asset('brand/logo-tjkt.png') }}" alt="Logo TJKT">
+        <img src="{{ asset('brand/logo-smkn1katapang.png') }}" alt="Logo SMKN 1 Katapang" width="253" height="254">
+        <img src="{{ asset('brand/logo-tjkt.png') }}" alt="Logo TJKT" width="421" height="512">
     </div>
     <p class="pikat-kaki-login-sekolah">SMKN 1 Katapang</p>
     <p>Pusat Inventaris dan Kontrol Aset TKJ</p>

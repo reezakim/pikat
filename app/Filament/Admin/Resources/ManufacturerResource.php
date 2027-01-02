@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources;
 use App\Enums\BulkTarget;
 use App\Filament\Admin\Actions\HapusMassal;
 use App\Filament\Admin\Actions\ManufacturerActions;
+use App\Filament\Admin\Clusters\Pengaturan;
 use App\Filament\Admin\Resources\ManufacturerResource\Pages\ManageManufacturers;
 use App\Models\Manufacturer;
 use BackedEnum;
@@ -28,11 +29,13 @@ class ManufacturerResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pabrikan';
 
+    protected static ?string $cluster = Pengaturan::class;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Data acuan';
+    protected static string|UnitEnum|null $navigationGroup = null;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {
