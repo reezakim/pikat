@@ -20,6 +20,7 @@ use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
 use App\Services\FollowUps;
+use App\Services\LabelAsetService;
 use App\Services\LoanComponents;
 use App\Services\LoanGroups;
 use App\Support\Ringkas;
@@ -32,6 +33,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Flex;
 use Filament\Schemas\Components\Group;
@@ -321,6 +323,7 @@ class BorrowingActions
                     'condition' => self::currentCondition($unit),
                     'notes' => $catatan,
                     'tampil_catatan' => filled($catatan),
+                    'aksi_label' => 'biarkan',
                 ];
             })
             ->schema([
@@ -352,6 +355,8 @@ class BorrowingActions
                             $set('notes', $catatanUnit);
                             $set('tampil_catatan', filled($catatanUnit));
                         }
+
+                        $set('aksi_label', 'biarkan');
                     }),
                 Radio::make('result')
                     ->label('Hasil pemeriksaan')
@@ -369,20 +374,51 @@ class BorrowingActions
                 ...self::inspectionNotesFields(allowDamaged: true, rows: 3),
                 // Tetap ikut terkirim saat disembunyikan lagi, supaya berkas sementaranya bisa dibuang.
                 self::damagePhotos()->visible(fn (Get $get): bool => self::isDamaged($get('result')))->dehydratedWhenHidden(),
+                Radio::make('aksi_label')
+                    ->label('Label QR aset')
+                    ->options([
+                        'biarkan' => 'Biarkan',
+                        'antre' => 'Masuk antrean cetak label',
+                        'tempel' => 'Stiker QR sudah ditempel sekarang',
+                    ])
+                    ->default('biarkan')
+                    ->helperText(fn (Get $get, Borrowing $record): string => $record->items->find($get('item'))?->asset?->isLabelQueued()
+                        ? 'Unit ini sudah masuk antrean cetak label.'
+                        : 'Opsional. Biarkan bila belum perlu melabeli unit ini sekarang.')
+                    ->visible(function (Get $get, Borrowing $record): bool {
+                        $item = $record->items->find($get('item'));
+
+                        return $item !== null && $item->asset !== null && ! $item->asset->isLabeled();
+                    }),
             ])
             ->modalSubmitActionLabel('Selesai periksa')
-            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, LabelAsetService $labels): void {
                 $item = $record->items->findOrFail($data['item']);
                 $result = $data['result'] instanceof InspectionResult ? $data['result'] : InspectionResult::from($data['result']);
+                $aksiLabel = $data['aksi_label'] ?? 'biarkan';
 
-                Jalankan::aksi(
+                Jalankan::coba(
                     $action,
                     fn () => $workflow->inspect($item, auth()->user(), $result, ConditionStatus::from($data['condition']), $data['notes'] ?? null, $result === InspectionResult::Damaged ? array_values($data['photos'] ?? []) : []),
-                    'Pemeriksaan selesai',
-                    $result === InspectionResult::Passed
-                        ? "{$item->asset->inventory_number} kembali tersedia."
-                        : "{$item->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.",
                 );
+
+                $catatanLabel = '';
+
+                if (! $item->asset->isLabeled() && $aksiLabel === 'antre') {
+                    $labels->masukkanAntrean($item->asset, auth()->user());
+                    $catatanLabel = ' Unit masuk antrean cetak label.';
+                } elseif (! $item->asset->isLabeled() && $aksiLabel === 'tempel') {
+                    $labels->tandaiTerpasang($item->asset, auth()->user());
+                    $catatanLabel = ' Label QR ditandai sudah terpasang.';
+                }
+
+                Notification::make()
+                    ->title('Pemeriksaan selesai')
+                    ->body(($result === InspectionResult::Passed
+                        ? "{$item->asset->inventory_number} kembali tersedia."
+                        : "{$item->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.").$catatanLabel)
+                    ->success()
+                    ->send();
                 FotoBarang::buangSementara($data['photos'] ?? null);
             })
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));

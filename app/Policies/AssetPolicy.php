@@ -24,4 +24,10 @@ class AssetPolicy
     {
         return $user->isOperator() && $user->demo_room_id === null;
     }
+
+    /** Kelola antrean, cetak stiker QR A4, dan tandai pemasangan label aset (Admin, Kaprog, Toolman). */
+    public function manageLabels(User $user): bool
+    {
+        return $user->isStaff();
+    }
 }

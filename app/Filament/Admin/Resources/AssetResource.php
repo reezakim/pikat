@@ -8,6 +8,7 @@ use App\Enums\ConditionStatus;
 use App\Enums\OperationalStatus;
 use App\Filament\Admin\Actions\AssetActions;
 use App\Filament\Admin\Actions\HapusMassal;
+use App\Filament\Admin\Actions\LabelActions;
 use App\Filament\Admin\Actions\PlacementActions;
 use App\Filament\Admin\Clusters\Inventaris;
 use App\Filament\Admin\Filters\KindFilters;
@@ -227,12 +228,32 @@ class AssetResource extends Resource
                     ->tooltip(fn (Asset $record): ?string => mb_strlen((string) $record->catalogItem->specification) > 40 ? $record->catalogItem->specification : null),
                 TextColumn::make('bisa')->label('Bisa dipinjam')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Asset $record): string => $record->allocationBlockReason() ?? 'Ya'),
+                TextColumn::make('status_label')->label('Status label')->toggleable(isToggledHiddenByDefault: true)
+                    ->state(fn (Asset $record): string => match (true) {
+                        $record->isLabeled() && $record->isLabelQueued() => 'Sudah berlabel (antre cetak ulang)',
+                        $record->isLabeled() => 'Sudah berlabel',
+                        $record->isLabelQueued() => 'Antre cetak',
+                        default => 'Belum berlabel',
+                    }),
             ])
             ->searchPlaceholder('Nomor, seri, tipe, pabrikan, model, spesifikasi')
             ->filters([
                 SelectFilter::make('location_id')->label('Lokasi')->relationship('location', 'name'),
                 SelectFilter::make('condition_status')->label('Kondisi')->options(ConditionStatus::class),
                 SelectFilter::make('operational_status')->label('Status')->options(OperationalStatus::class),
+                SelectFilter::make('status_label')
+                    ->label('Status label')
+                    ->options([
+                        'belum' => 'Belum berlabel',
+                        'antre' => 'Antre cetak',
+                        'terpasang' => 'Sudah berlabel',
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'belum' => $query->whereNull('assets.labeled_at'),
+                        'antre' => $query->whereNotNull('assets.label_queued_at'),
+                        'terpasang' => $query->whereNotNull('assets.labeled_at'),
+                        default => $query,
+                    }),
                 Filter::make('perlu_verifikasi')->label(Asset::MARK_VERIFY)->toggle()
                     ->query(fn (Builder $query) => $query->where('needs_verification', true)),
                 KindFilters::aset(),
@@ -283,6 +304,9 @@ class AssetResource extends Resource
             ])
             ->toolbarActions([
                 HapusMassal::buat(BulkTarget::Asset),
+                LabelActions::masukAntrean(),
+                LabelActions::cetakLabel(),
+                LabelActions::tandaiTerpasang(),
                 PlacementActions::bisaDipinjam(),
                 PlacementActions::terpasangTetap(),
                 BulkAction::make('pasangFoto')->label('Pasang foto model')->icon(Heroicon::OutlinedPhoto)

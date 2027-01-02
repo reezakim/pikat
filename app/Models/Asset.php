@@ -28,7 +28,7 @@ class Asset extends Model
         'operational_status', 'notes', 'acquired_at', 'acquired_period', 'source_reference', 'is_active',
     ];
 
-    // needs_verification, khusus_guru, dan source_unit sengaja tidak fillable: hanya layanan yang mengisinya.
+    // needs_verification, khusus_guru, source_unit, label_queued_at, dan labeled_at sengaja tidak fillable: hanya layanan yang mengisinya.
     protected $attributes = ['is_active' => true, 'needs_verification' => false, 'khusus_guru' => false];
 
     protected function casts(): array
@@ -40,6 +40,8 @@ class Asset extends Model
             'is_active' => 'boolean',
             'needs_verification' => 'boolean',
             'khusus_guru' => 'boolean',
+            'label_queued_at' => 'datetime',
+            'labeled_at' => 'datetime',
         ];
     }
 
@@ -123,6 +125,16 @@ class Asset extends Model
             ->where('operational_status', OperationalStatus::Ready)
             ->whereIn('condition_status', [ConditionStatus::Good, ConditionStatus::Fair])
             ->whereHas('catalogItem', fn (Builder $item) => $item->loanKind()->where('is_borrowable', true));
+    }
+
+    public function isLabeled(): bool
+    {
+        return $this->labeled_at !== null;
+    }
+
+    public function isLabelQueued(): bool
+    {
+        return $this->label_queued_at !== null;
     }
 
     public function hasActiveAllocation(): bool

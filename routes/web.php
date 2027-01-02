@@ -3,6 +3,7 @@
 use App\Filament\Support\MisiDemo;
 use App\Filament\Support\Pengenalan;
 use App\Http\Controllers\AvatarController;
+use App\Http\Controllers\CetakLabelAsetController;
 use App\Http\Controllers\FollowUpPhotoController;
 use App\Http\Controllers\LanggananPushController;
 use App\Http\Controllers\PengenalanController;
@@ -40,6 +41,14 @@ Route::get('/media/kerusakan/{photo}', FollowUpPhotoController::class)
     ->whereNumber('photo')
     ->middleware('auth')
     ->name('media.kerusakan');
+
+// Halaman cetak grid stiker QR A4 dan penandaan stiker terpasang (otorisasi diperiksa di controller).
+Route::middleware(['auth', 'auth.session'])->group(function () {
+    Route::get('/admin/aset/cetak-label', [CetakLabelAsetController::class, 'tampil'])
+        ->name('admin.aset.cetak-label');
+    Route::post('/admin/aset/cetak-label/terpasang', [CetakLabelAsetController::class, 'tandaiTerpasang'])
+        ->name('admin.aset.cetak-label.terpasang');
+});
 
 // Pengenalan siswa (P37). Tanpa PIKAT_PENGENALAN rutenya tidak ada sama sekali.
 if (Pengenalan::aktif()) {

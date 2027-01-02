@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\AssetResource\Pages;
 
+use App\Filament\Admin\Actions\LabelActions;
 use App\Filament\Admin\Actions\RekapActions;
 use App\Filament\Admin\Resources\AssetResource;
 use App\Filament\Support\Jalankan;
@@ -73,6 +74,7 @@ class ManageAssets extends ManageRecords
                 ->after(fn () => $this->hitungUlangTab()),
             RekapActions::unduh(),
             RekapActions::aturPenandaTangan(),
+            LabelActions::antreanHeader(),
         ];
     }
 

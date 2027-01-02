@@ -28,6 +28,8 @@ class AdminPanelProvider extends PikatPanelProvider
                 url('/siswa'),
                 url('/siswa').'/*',
                 url('/admin/logout'),
+                url('/admin/aset/cetak-label'),
+                url('/admin/aset/cetak-label').'/*',
                 url('/demo').'/*',
             ])
             ->globalSearch(true)
