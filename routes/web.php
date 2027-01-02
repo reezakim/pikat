@@ -4,6 +4,8 @@ use App\Filament\Support\MisiDemo;
 use App\Filament\Support\Pengenalan;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\CetakLabelAsetController;
+use App\Http\Controllers\CetakStrukPeminjamanController;
+use App\Http\Controllers\CetakStrukSiswaController;
 use App\Http\Controllers\FollowUpPhotoController;
 use App\Http\Controllers\LanggananPushController;
 use App\Http\Controllers\PengenalanController;
@@ -43,7 +45,7 @@ Route::get('/media/kerusakan/{photo}', FollowUpPhotoController::class)
     ->middleware('auth')
     ->name('media.kerusakan');
 
-// Halaman cetak grid stiker QR A4, penandaan stiker terpasang, dan auto-mark hasil scan (otorisasi diperiksa di controller).
+// Halaman cetak grid stiker QR A4, penandaan stiker terpasang, auto-mark hasil scan, dan cetak struk peminjaman (otorisasi diperiksa di controller).
 Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/admin/aset/cetak-label', [CetakLabelAsetController::class, 'tampil'])
         ->name('admin.aset.cetak-label');
@@ -52,6 +54,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/admin/aset/scan-tercatat', ScanLabelAsetController::class)
         ->middleware('throttle:60,1')
         ->name('admin.aset.scan-tercatat');
+    Route::get('/admin/peminjaman/{borrowing}/struk', CetakStrukPeminjamanController::class)
+        ->whereNumber('borrowing')
+        ->name('admin.peminjaman.struk');
+    Route::get('/siswa/peminjaman/{borrowing}/struk', CetakStrukSiswaController::class)
+        ->whereNumber('borrowing')
+        ->name('siswa.peminjaman.struk');
 });
 
 // Pengenalan siswa (P37). Tanpa PIKAT_PENGENALAN rutenya tidak ada sama sekali.

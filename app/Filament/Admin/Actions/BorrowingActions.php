@@ -167,14 +167,55 @@ class BorrowingActions
                         : 'Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
             ])
             ->modalSubmitActionLabel('Serahkan')
-            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables) => Jalankan::aksi(
-                $action,
-                fn () => $record->isRequest()
-                    ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
-                    : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null, HandoverComponents::issued($record, $data)),
-                'Barang diserahkan',
-                $record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.',
-            ));
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables): void {
+                Jalankan::coba(
+                    $action,
+                    fn () => $record->isRequest()
+                        ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
+                        : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null, HandoverComponents::issued($record, $data)),
+                );
+
+                $notifikasi = Notification::make()
+                    ->title('Barang diserahkan')
+                    ->body($record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.')
+                    ->success();
+
+                if (Gate::allows('printReceipt', Borrowing::class)) {
+                    $notifikasi->actions([
+                        Action::make('cetakStrukNotifikasi')
+                            ->label('Cetak struk')
+                            ->url(route('admin.peminjaman.struk', $record), shouldOpenInNewTab: true),
+                    ]);
+                }
+
+                $notifikasi->send();
+            });
+    }
+
+    /** Status transaksi yang sudah memiliki bukti peminjaman/permintaan layak cetak. */
+    public static function canPrintReceipt(?Borrowing $record): bool
+    {
+        return $record !== null && in_array($record->status, [
+            BorrowingStatus::Approved,
+            BorrowingStatus::Active,
+            BorrowingStatus::ReturnReceived,
+            BorrowingStatus::InspectionPending,
+            BorrowingStatus::FollowUp,
+            BorrowingStatus::Completed,
+        ], true);
+    }
+
+    /** Tombol sekunder untuk membuka halaman cetak struk peminjaman di tab baru. */
+    public static function receipt(string $name = 'cetakStruk', string $label = 'Cetak struk'): Action
+    {
+        return Action::make($name)
+            ->label($label)
+            ->icon(Heroicon::OutlinedPrinter)
+            ->color('gray')
+            ->button()
+            ->outlined()
+            ->visible(fn (?Borrowing $record): bool => self::canPrintReceipt($record) && Gate::allows('printReceipt', Borrowing::class))
+            ->url(fn (Borrowing $record): string => route('admin.peminjaman.struk', $record), shouldOpenInNewTab: true);
     }
 
     public static function receive(): Action
@@ -313,8 +354,11 @@ class BorrowingActions
             ->modalWidth(Width::Large)
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReady($record)]))
-            ->fillForm(function (Borrowing $record): array {
-                $unit = self::onlyReady($record);
+            ->fillForm(function (Borrowing $record, array $arguments = []): array {
+                $dipilih = isset($arguments['item_id'])
+                    ? self::readyItems($record)->find((int) $arguments['item_id'])
+                    : null;
+                $unit = $dipilih ?? self::onlyReady($record);
                 $catatan = $unit?->returnInspection?->notes;
 
                 return [

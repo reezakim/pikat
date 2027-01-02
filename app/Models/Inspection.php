@@ -30,4 +30,9 @@ class Inspection extends Model
     {
         return $this->belongsTo(BorrowingItem::class);
     }
+
+    public function inspector(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'inspected_by');
+    }
 }

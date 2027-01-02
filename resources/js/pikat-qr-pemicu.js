@@ -55,6 +55,10 @@
     };
 
     const catatScanServer = (kode) => {
+        if (/^(PJM|PMT)-/i.test(kode)) {
+            return;
+        }
+
         const config = meta();
         const url = config?.dataset.endpoint;
         const csrf = config?.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -110,9 +114,30 @@
             return { ok: false, pesan: 'Kolom pencarian Meja Toolman tidak ditemukan.' };
         }
 
-        sinkronCariLivewire(input, 'cari', kode);
-        setUmpan(document.querySelector('[data-pikat-qr-status="meja-toolman"]'), `Terbaca: ${kode}`, 'ok');
+        const slotUmpan = document.querySelector('[data-pikat-qr-status="meja-toolman"]');
+        input.value = kode;
+
+        setUmpan(slotUmpan, `Memeriksa ${kode}...`, 'info');
         catatScanServer(kode);
+
+        const komponen = cariLivewire(input);
+        if (komponen && typeof komponen.call === 'function') {
+            Promise.resolve(komponen.call('bukaKartuScan', kode))
+                .then((hasil) => {
+                    if (hasil && typeof hasil.pesan === 'string') {
+                        setUmpan(slotUmpan, hasil.pesan, hasil.nada || 'ok');
+                    } else {
+                        setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+                    }
+                })
+                .catch(() => {
+                    sinkronCariLivewire(input, 'cari', kode);
+                    setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+                });
+        } else {
+            sinkronCariLivewire(input, 'cari', kode);
+            setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+        }
 
         return { ok: true, pesan: `Terbaca: ${kode}` };
     };
@@ -125,9 +150,30 @@
             return { ok: false, pesan: 'Kolom pencarian daftar aset tidak ditemukan.' };
         }
 
-        sinkronCariLivewire(input, 'tableSearch', kode);
-        setUmpan(document.querySelector('[data-pikat-qr-status="manage-assets"]'), `Terbaca: ${kode}`, 'ok');
+        const slotUmpan = document.querySelector('[data-pikat-qr-status="manage-assets"]');
+        input.value = kode;
+
+        setUmpan(slotUmpan, `Mencari ${kode}...`, 'info');
         catatScanServer(kode);
+
+        const komponen = cariLivewire(input);
+        if (komponen && typeof komponen.call === 'function') {
+            Promise.resolve(komponen.call('bukaDetailDariScan', kode))
+                .then((hasil) => {
+                    if (hasil && typeof hasil.pesan === 'string') {
+                        setUmpan(slotUmpan, hasil.pesan, hasil.nada || 'ok');
+                    } else {
+                        setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+                    }
+                })
+                .catch(() => {
+                    sinkronCariLivewire(input, 'tableSearch', kode);
+                    setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+                });
+        } else {
+            sinkronCariLivewire(input, 'tableSearch', kode);
+            setUmpan(slotUmpan, `Terbaca: ${kode}`, 'ok');
+        }
 
         return { ok: true, pesan: `Terbaca: ${kode}` };
     };

@@ -18,6 +18,17 @@ return [
     // Jeda hitung mundur keluar otomatis (detik) di layar Konfirmasi ATM Katalog siswa. 0 = nonaktif.
     'kiosk_auto_logout_detik' => max(0, (int) (in_array(env('PIKAT_KIOSK_AUTO_LOGOUT_DETIK'), [null, ''], true) ? 15 : env('PIKAT_KIOSK_AUTO_LOGOUT_DETIK'))),
 
+    // Aktifkan fitur cetak struk antrean di tampilan Siswa (Konfirmasi ATM, Pinjaman saya, dan rute struk siswa). Bawaan mati.
+    'kiosk_struk_aktif' => filter_var(env('PIKAT_KIOSK_STRUK', false), FILTER_VALIDATE_BOOL),
+
+    // Format kertas bawaan struk siswa di Kiosk (a5, a6, thermal58, thermal80). Bawaan a5 (A5 landscape, setengah A4).
+    'kiosk_struk_format' => in_array($formatStruk = strtolower(trim((string) env('PIKAT_KIOSK_STRUK_FORMAT', 'a5'))), ['a6', 'a5', 'thermal58', 'thermal80'], true)
+        ? $formatStruk
+        : 'a5',
+
+    // Otomatis memicu cetak struk 1 kali saat layar Konfirmasi ATM muncul (optimal untuk Chrome --kiosk-printing).
+    'kiosk_auto_print' => filter_var(env('PIKAT_KIOSK_AUTO_PRINT', false), FILTER_VALIDATE_BOOL),
+
     // Polling Livewire (detik) untuk Pinjaman saya, Katalog, Meja Toolman, Ringkasan, dan Tindak lanjut.
     // Paling cepat 5 detik supaya jaringan sekolah tidak dibanjiri permintaan.
     'poll_detik' => max(5, (int) env('PIKAT_POLL_DETIK', 10)),

@@ -20,6 +20,7 @@ class ViewBorrowing extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            BorrowingActions::receipt(),
             BorrowingActions::review(),
             BorrowingActions::checkout(),
             BorrowingActions::receive(),

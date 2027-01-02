@@ -14,6 +14,7 @@ use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 class ManageAssets extends ManageRecords
 {
@@ -21,7 +22,64 @@ class ManageAssets extends ManageRecords
 
     private const SESI_TAB = 'aset.tab-lokasi';
 
+    private const POLA_KODE = '/^[A-Z0-9][A-Z0-9._\/-]{1,63}$/';
+
     protected static string $resource = AssetResource::class;
+
+    /**
+     * Dipanggil saat QR dipindai di halaman Unit Aset (kamera HP atau USB scanner).
+     * Menyaring tabel sekaligus langsung membuka modal Detail bila cocok tepat 1 aset aktif.
+     *
+     * @return array{ditemukan: bool, nada: string, pesan: string}
+     */
+    public function bukaDetailDariScan(string $kode): array
+    {
+        $nomor = strtoupper(trim($kode));
+
+        if ($nomor === '' || preg_match(self::POLA_KODE, $nomor) !== 1) {
+            return [
+                'ditemukan' => false,
+                'nada' => 'err',
+                'pesan' => 'Kode QR tidak valid. Pastikan memindai stiker label inventaris PIKAT.',
+            ];
+        }
+
+        $this->tableSearch = $nomor;
+        $this->resetPage();
+
+        $cocok = Asset::query()
+            ->where('is_active', true)
+            ->whereRaw('UPPER(inventory_number) = ?', [$nomor])
+            ->limit(2)
+            ->get();
+
+        if ($cocok->count() !== 1) {
+            return [
+                'ditemukan' => false,
+                'nada' => 'warn',
+                'pesan' => "Kode {$nomor} tidak ditemukan di daftar aset aktif.",
+            ];
+        }
+
+        $aset = $cocok->first();
+
+        if (! Gate::allows('view', $aset)) {
+            abort(403);
+        }
+
+        if ($this->activeTab !== self::TAB_SEMUA) {
+            $this->activeTab = self::TAB_SEMUA;
+            session()->put(self::SESI_TAB, self::TAB_SEMUA);
+        }
+
+        $this->mountTableAction('detail', (string) $aset->getKey());
+
+        return [
+            'ditemukan' => true,
+            'nada' => 'ok',
+            'pesan' => "Terbaca: {$aset->inventory_number}",
+        ];
+    }
 
     /** @return array<string, Tab> */
     #[Unexposed]

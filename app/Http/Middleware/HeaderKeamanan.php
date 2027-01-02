@@ -18,7 +18,9 @@ class HeaderKeamanan
     {
         $response = $next($request);
 
-        $response->headers->set('X-Frame-Options', 'DENY');
+        if (! $response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'DENY');
+        }
 
         // Rute khusus (mis. halaman cetak label A4) dapat memasang CSP lebih ketat; tetap pastikan frame-ancestors 'none'.
         $csp = $response->headers->get('Content-Security-Policy');

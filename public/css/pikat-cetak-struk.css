@@ -1,0 +1,864 @@
+/* Halaman cetak struk peminjaman & antrean (A5 Landscape, A6 Portrait, Thermal 58mm, Thermal 80mm). Mengikuti DESIGN.md. */
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2');
+    unicode-range: U+0100-02AF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+
+:root {
+    --pk-font: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --pk-mono: ui-monospace, Consolas, monospace;
+    --pk-page: #F4F6F9;
+    --pk-surface: #FFFFFF;
+    --pk-muted: #F8FAFC;
+    --pk-line: #E2E8F0;
+    --pk-input: #64748B;
+    --pk-text: #0F172A;
+    --pk-text-2: #475569;
+    --pk-primary: #0B6BA8;
+    --pk-primary-hover: #075E8F;
+    --pk-deep: #064E77;
+    --pk-tint: #DCEAF5;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--pk-page);
+    color: var(--pk-text);
+    font-family: var(--pk-font);
+    line-height: 1.5;
+}
+
+a[href], button:not(:disabled) {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--pk-primary);
+    outline-offset: 2px;
+}
+
+.pikat-struk-mono {
+    font-family: var(--pk-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Toolbar layar (disembunyikan saat cetak) */
+.pikat-struk-toolbar {
+    background: var(--pk-surface);
+    border-bottom: 1px solid var(--pk-line);
+    padding: 16px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.pikat-struk-toolbar-inner {
+    max-width: 1040px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.pikat-struk-toolbar-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pikat-struk-kembali {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--pk-primary);
+    text-decoration: none;
+    align-self: flex-start;
+}
+
+.pikat-struk-kembali:hover {
+    color: var(--pk-primary-hover);
+    text-decoration: underline;
+}
+
+.pikat-struk-toolbar-judul {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--pk-text);
+}
+
+.pikat-struk-toolbar-sub {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-toolbar-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.pikat-struk-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pikat-struk-opsi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--pk-input);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.pikat-struk-opsi:hover {
+    background: var(--pk-tint);
+    border-color: var(--pk-primary);
+    color: var(--pk-deep);
+}
+
+.pikat-struk-opsi.is-aktif {
+    background: var(--pk-deep);
+    border-color: var(--pk-deep);
+    color: #FFFFFF;
+}
+
+.pikat-struk-btn-cetak {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--pk-primary);
+    border-radius: 6px;
+    background: var(--pk-primary);
+    color: #FFFFFF;
+    font-family: var(--pk-font);
+    font-size: 14px;
+    font-weight: 700;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.pikat-struk-btn-cetak:hover {
+    background: var(--pk-primary-hover);
+    border-color: var(--pk-primary-hover);
+}
+
+.pikat-struk-btn-cetak:active {
+    background: var(--pk-deep);
+    border-color: var(--pk-deep);
+}
+
+/* Kanvas pratinjau layar */
+.pikat-struk-kanvas {
+    padding: 24px 16px 40px;
+    display: flex;
+    justify-content: center;
+}
+
+.pikat-struk-kertas {
+    width: 100%;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    overflow-wrap: anywhere;
+}
+
+/* Elemen konten bersama */
+.pikat-struk-merek-baris {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+}
+
+.pikat-struk-ikon-merek {
+    width: 22px;
+    height: 22px;
+    display: block;
+    flex-shrink: 0;
+}
+
+.pikat-struk-kepala {
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid var(--pk-text);
+}
+
+.pikat-struk-lembaga {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-judul {
+    margin: 2px 0 0;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--pk-text);
+}
+
+.pikat-struk-kode {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--pk-text);
+    letter-spacing: 0.01em;
+}
+
+.pikat-struk-qr {
+    width: 24mm;
+    height: 24mm;
+    flex: 0 0 24mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #FFFFFF;
+}
+
+.pikat-struk-qr svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    shape-rendering: crispEdges;
+}
+
+.pikat-struk-bagian {
+    display: grid;
+    gap: 5px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--pk-line);
+}
+
+.pikat-struk-subjudul {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-daftar-meta {
+    margin: 0;
+    display: grid;
+    gap: 3px;
+}
+
+.pikat-struk-daftar-meta > div {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+}
+
+.pikat-struk-daftar-meta dt {
+    margin: 0;
+    color: var(--pk-text-2);
+    font-weight: 500;
+}
+
+.pikat-struk-daftar-meta dd {
+    margin: 0;
+    color: var(--pk-text);
+    font-weight: 600;
+}
+
+.pikat-struk-daftar-barang {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 5px;
+}
+
+.pikat-struk-item {
+    padding: 5px 8px;
+    border: 1px solid var(--pk-line);
+    border-radius: 6px;
+    background: var(--pk-muted);
+    break-inside: avoid;
+}
+
+.pikat-struk-item-utama {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 10px;
+}
+
+.pikat-struk-item-nomor {
+    font-weight: 700;
+    color: var(--pk-text);
+}
+
+.pikat-struk-item-nama {
+    flex: 1 1 auto;
+    font-weight: 600;
+    color: var(--pk-text);
+}
+
+.pikat-struk-item-jumlah {
+    font-weight: 700;
+    color: var(--pk-text);
+    white-space: nowrap;
+}
+
+.pikat-struk-item-kelengkapan {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-kosong {
+    margin: 0;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-instruksi {
+    margin: 0;
+    padding: 8px 10px;
+    border: 1.5px solid var(--pk-text);
+    border-radius: 6px;
+    background: var(--pk-muted);
+    color: var(--pk-text);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    break-inside: avoid;
+}
+
+.pikat-struk-paraf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 4px;
+    break-inside: avoid;
+}
+
+.pikat-struk-paraf-kolom {
+    text-align: center;
+    min-width: 0;
+}
+
+.pikat-struk-paraf-peran {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-text-2);
+}
+
+.pikat-struk-paraf-ruang {
+    height: 12mm;
+    border-bottom: 1px solid var(--pk-text);
+    margin: 3px 4px 5px;
+}
+
+.pikat-struk-paraf-nama {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pk-text);
+}
+
+.pikat-struk-kaki {
+    padding-top: 6px;
+    border-top: 1px solid var(--pk-line);
+    font-size: 10.5px;
+    color: var(--pk-text-2);
+    text-align: right;
+}
+
+.pikat-struk-kaki p {
+    margin: 0;
+}
+
+/* ==========================================================================
+   Mode Nota A5 Landscape (210mm x 148mm, setengah A4, 2 kolom proporsional)
+   ========================================================================== */
+.pikat-struk-kertas.is-a5 {
+    max-width: 210mm;
+    min-height: 148mm;
+    padding: 10mm 12mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6mm;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64mm;
+    gap: 8mm;
+    align-items: start;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-kolom-utama {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-kolom-utama > .pikat-struk-bagian:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-kolom-samping {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-transaksi {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--pk-line);
+    border-radius: 6px;
+    background: var(--pk-muted);
+    break-inside: avoid;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-transaksi-info {
+    display: contents;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-kode {
+    order: 1;
+    margin: 0;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-qr {
+    order: 2;
+    width: 30mm;
+    height: 30mm;
+    flex: 0 0 auto;
+    margin: 0 auto;
+    padding: 1.5mm;
+    border: 1px solid var(--pk-line);
+    border-radius: 4px;
+    background: #FFFFFF;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-transaksi .pikat-struk-daftar-meta {
+    order: 3;
+    padding-top: 6px;
+    border-top: 1px solid var(--pk-line);
+    font-size: 11px;
+}
+
+.pikat-struk-kertas.is-a5 .pikat-struk-transaksi .pikat-struk-daftar-meta > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+
+/* ==========================================================================
+   Mode Portrait & Thermal (A6, Thermal 58mm, Thermal 80mm): susunan 1 kolom
+   ========================================================================== */
+.pikat-struk-kertas.is-a6 .pikat-struk-grid,
+.pikat-struk-kertas.is-a6 .pikat-struk-kolom-utama,
+.pikat-struk-kertas.is-a6 .pikat-struk-kolom-samping,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-grid,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kolom-utama,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kolom-samping,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-grid,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kolom-utama,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kolom-samping {
+    display: contents;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-kepala,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kepala,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kepala { order: 1; }
+.pikat-struk-kertas.is-a6 .pikat-struk-transaksi,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-transaksi,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-transaksi { order: 2; }
+.pikat-struk-kertas.is-a6 .pikat-struk-bagian-peminjam,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-bagian-peminjam,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-bagian-peminjam { order: 3; }
+.pikat-struk-kertas.is-a6 .pikat-struk-bagian-barang,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-bagian-barang,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-bagian-barang { order: 4; }
+.pikat-struk-kertas.is-a6 .pikat-struk-bagian-petugas,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-bagian-petugas,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-bagian-petugas { order: 5; }
+.pikat-struk-kertas.is-a6 .pikat-struk-instruksi,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-instruksi,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-instruksi { order: 6; }
+.pikat-struk-kertas.is-a6 .pikat-struk-kaki,
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kaki,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kaki { order: 7; border-top: 0; padding-top: 2px; }
+
+/* Mode Nota A6 Portrait (105mm x 148mm, margin aman 10mm) */
+.pikat-struk-kertas.is-a6 {
+    max-width: 105mm;
+    padding: 10mm;
+    display: grid;
+    gap: 10px;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-judul {
+    font-size: 15px;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-transaksi {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pk-line);
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-transaksi-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-kode {
+    font-size: 14px;
+    margin-bottom: 5px;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-qr {
+    width: 22mm;
+    height: 22mm;
+    flex: 0 0 22mm;
+}
+
+.pikat-struk-kertas.is-a6 .pikat-struk-daftar-meta > div {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 6px;
+}
+
+/* Mode Thermal 58mm & 80mm */
+.pikat-struk-kertas.is-thermal58,
+.pikat-struk-kertas.is-thermal80 {
+    display: grid;
+    gap: 8px;
+    border-radius: 4px;
+    line-height: 1.35;
+}
+
+.pikat-struk-kertas.is-thermal58 {
+    max-width: 58mm;
+    padding: 3.5mm 3mm;
+    font-size: 10.5px;
+}
+
+.pikat-struk-kertas.is-thermal80 {
+    max-width: 80mm;
+    padding: 4.5mm 4mm;
+    font-size: 11.5px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kepala,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kepala {
+    text-align: center;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #000000;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-lembaga,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-lembaga {
+    font-size: 10px;
+    color: #000000;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-judul {
+    font-size: 12.5px;
+}
+
+.pikat-struk-kertas.is-thermal80 .pikat-struk-judul {
+    font-size: 14px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-transaksi,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-transaksi {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #000000;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kode,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kode {
+    text-align: center;
+    font-size: 12.5px;
+    margin-bottom: 6px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-qr {
+    width: 24mm;
+    height: 24mm;
+    flex-basis: auto;
+    margin: 0 auto;
+}
+
+.pikat-struk-kertas.is-thermal80 .pikat-struk-qr {
+    width: 28mm;
+    height: 28mm;
+    flex-basis: auto;
+    margin: 0 auto;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-bagian,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-bagian {
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #000000;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-subjudul,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-subjudul {
+    font-size: 10.5px;
+    color: #000000;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-daftar-meta > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+
+.pikat-struk-kertas.is-thermal80 .pikat-struk-daftar-meta > div {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 6px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-item,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-item {
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px dotted #64748B;
+    border-radius: 0;
+    background: transparent;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-item:last-child,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-item:last-child {
+    border-bottom: 0;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-item-utama {
+    flex-direction: column;
+    gap: 1px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-item-kelengkapan,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-item-kelengkapan {
+    font-size: 10px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-instruksi,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-instruksi {
+    padding: 6px;
+    border: 1px solid #000000;
+    border-radius: 0;
+    background: #FFFFFF;
+    color: #000000;
+    font-size: 10.5px;
+}
+
+.pikat-struk-kertas.is-thermal58 .pikat-struk-kaki,
+.pikat-struk-kertas.is-thermal80 .pikat-struk-kaki {
+    text-align: center;
+    font-size: 9.5px;
+}
+
+/* Responsif layar HP & tablet sempit (hanya screen agar tidak mengganggu @media print) */
+@media screen and (max-width: 767px) {
+    .pikat-struk-toolbar {
+        padding: 12px 16px;
+    }
+
+    .pikat-struk-toolbar-aksi {
+        width: 100%;
+    }
+
+    .pikat-struk-switcher {
+        width: 100%;
+    }
+
+    .pikat-struk-opsi {
+        flex: 1 1 auto;
+    }
+
+    .pikat-struk-btn-cetak {
+        width: 100%;
+    }
+
+    .pikat-struk-kanvas {
+        padding: 16px 12px 32px;
+    }
+
+    .pikat-struk-kertas.is-a5 {
+        min-height: 0;
+        padding: 16px;
+    }
+
+    .pikat-struk-kertas.is-a5 .pikat-struk-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .pikat-struk-kertas.is-a6 {
+        padding: 16px;
+    }
+
+    .pikat-struk-kertas.is-a6 .pikat-struk-transaksi {
+        flex-direction: column;
+    }
+
+    .pikat-struk-kertas.is-a5 .pikat-struk-daftar-meta > div,
+    .pikat-struk-kertas.is-a6 .pikat-struk-daftar-meta > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pikat-struk-opsi,
+    .pikat-struk-btn-cetak {
+        transition: none;
+    }
+}
+
+/* Mode Cetak */
+@media print {
+    html, body {
+        background: #FFFFFF;
+        color: #000000;
+    }
+
+    .pikat-struk-toolbar {
+        display: none !important;
+    }
+
+    .pikat-struk-kanvas {
+        padding: 0;
+        display: block;
+    }
+
+    .pikat-struk-kertas {
+        width: 100%;
+        min-height: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: #FFFFFF;
+        color: #000000;
+        padding: 0;
+    }
+
+    /* Area cetak aman di dalam margin @page (210mm - 24mm = 186mm; 105mm - 20mm = 85mm). */
+    .pikat-struk-kertas.is-a5 {
+        max-width: 186mm;
+        min-height: 0;
+        padding: 0;
+        gap: 5mm;
+    }
+
+    .pikat-struk-kertas.is-a5 .pikat-struk-grid {
+        grid-template-columns: minmax(0, 1fr) 64mm;
+        gap: 7mm;
+    }
+
+    .pikat-struk-kertas.is-a5 .pikat-struk-transaksi {
+        background: #FFFFFF;
+        border-color: #64748B;
+    }
+
+    .pikat-struk-kertas.is-a5 .pikat-struk-qr {
+        border-color: #94A3B8;
+    }
+
+    .pikat-struk-kertas.is-a6 {
+        max-width: 85mm;
+        padding: 0;
+    }
+
+    .pikat-struk-kertas.is-thermal58 {
+        max-width: 54mm;
+        padding: 0;
+    }
+
+    .pikat-struk-kertas.is-thermal80 {
+        max-width: 74mm;
+        padding: 0;
+    }
+
+    .pikat-struk-lembaga,
+    .pikat-struk-subjudul,
+    .pikat-struk-daftar-meta dt,
+    .pikat-struk-item-kelengkapan,
+    .pikat-struk-paraf-peran,
+    .pikat-struk-kaki {
+        color: #1E293B;
+    }
+
+    .pikat-struk-item {
+        background: #FFFFFF;
+        border-color: #94A3B8;
+    }
+
+    .pikat-struk-instruksi {
+        background: #FFFFFF;
+        color: #000000;
+        border-color: #000000;
+    }
+}

@@ -36,6 +36,7 @@ class AdminPanelProvider extends PikatPanelProvider
                 url('/admin/aset/cetak-label'),
                 url('/admin/aset/cetak-label').'/*',
                 url('/admin/aset/scan-tercatat'),
+                url('/admin/peminjaman').'/*',
                 url('/demo').'/*',
             ])
             ->globalSearch(true)
