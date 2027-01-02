@@ -3,29 +3,81 @@
         @include('filament.partials.ajakan-push', ['judul' => 'Mau dikabari di HP saat ada pengajuan?'])
     @endif
 
-    <div class="pikat-cari">
-        <label for="cari-meja">Cari pekerjaan</label>
-        <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
-            <x-filament::input
-                id="cari-meja"
-                type="search"
-                wire:model.live.debounce.400ms="cari"
-                placeholder="Nama peminjam, kelas, nomor inventaris, atau barang"
-            />
-        </x-filament::input.wrapper>
+    <div class="pikat-meja-toolbar">
+        <div class="pikat-meja-kontrol">
+            <div class="pikat-meja-cari">
+                <label for="cari-meja">Cari antrean</label>
+                <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
+                    <x-filament::input
+                        id="cari-meja"
+                        type="search"
+                        wire:model.live.debounce.400ms="cari"
+                        placeholder="Nama, kelas, nomor inventaris, atau alat"
+                    />
+                </x-filament::input.wrapper>
+            </div>
+
+            <div class="pikat-segmen pikat-meja-filter" role="group" aria-label="Saring jenis pengajuan">
+                @foreach (['semua' => 'Semua', 'pinjam' => 'Pinjam Alat', 'minta' => 'Minta Bahan'] as $kunci => $label)
+                    <button
+                        type="button"
+                        wire:click="pilihJenis('{{ $kunci }}')"
+                        @class(['pikat-segmen-btn', 'is-aktif' => $jenis === $kunci])
+                        aria-pressed="{{ $jenis === $kunci ? 'true' : 'false' }}"
+                    >{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+
+        <p class="pikat-meja-ringkas" aria-live="polite">
+            <span><strong class="pikat-nomor">{{ $ringkasan['menunggu'] }}</strong> Menunggu</span>
+            <span class="pikat-meja-titik" aria-hidden="true">·</span>
+            <span><strong class="pikat-nomor">{{ $ringkasan['siap'] }}</strong> Siap Ambil</span>
+            <span class="pikat-meja-titik" aria-hidden="true">·</span>
+            <span>
+                <strong class="pikat-nomor">{{ $ringkasan['dipinjam'] }}</strong> Dipinjam
+                @if ($ringkasan['terlambat'] > 0)
+                    <span class="pikat-bahaya">({{ $ringkasan['terlambat'] }} Terlambat)</span>
+                @endif
+            </span>
+            @if ($ringkasan['periksa'] > 0)
+                <span class="pikat-meja-titik" aria-hidden="true">·</span>
+                <span><strong class="pikat-nomor">{{ $ringkasan['periksa'] }}</strong> Periksa</span>
+            @endif
+        </p>
     </div>
 
-    {{-- Kiri: orangnya sedang menunggu. Kanan: bisa dikerjakan saat sepi. --}}
+    {{-- Kiri: antrean aktif yang ditunggu orang. Kanan: pekerjaan sela saat loket sepi. --}}
     <div class="pikat-meja">
-        @foreach (['pikat-meja-utama' => $antrean, 'pikat-meja-sela' => $sela] as $kolom => $daftar)
-            <div class="pikat-antrean {{ $kolom }}">
-                @foreach ($daftar as $widget)
-                    @livewire($widget, ['cari' => $cari], key($widget))
-                @endforeach
-                {{-- Pembuka baris antrean kosong. Urutannya diatur di pikat.css, jadi antrean berpindah sendiri saat polling. --}}
-                <span class="pikat-antre-putus" aria-hidden="true"></span>
-                <span class="pikat-antre-pembuka" aria-hidden="true">{{ filled($cari) ? 'Tidak ada yang cocok di:' : 'Kosong:' }}</span>
+        <div class="pikat-antrean pikat-meja-utama">
+            <div class="pikat-meja-kolom" aria-hidden="true">
+                <span>Peminjam</span>
+                <span>Alat</span>
+                <span>Waktu kembali</span>
+                <span class="pikat-meja-kolom-aksi">Tindakan</span>
             </div>
-        @endforeach
+
+            @foreach ($antrean as $widget)
+                @livewire($widget, ['cari' => $cari, 'jenis' => $jenis], key($widget))
+            @endforeach
+
+            {{-- Pembuka baris antrean kosong. Urutannya diatur di pikat.css agar berpindah sendiri saat polling. --}}
+            <span class="pikat-antre-putus" aria-hidden="true"></span>
+            <span class="pikat-antre-pembuka" aria-hidden="true">{{ filled($cari) || $jenis !== 'semua' ? 'Tidak ada yang cocok di:' : 'Kosong:' }}</span>
+        </div>
+
+        <aside class="pikat-antrean pikat-meja-sela" aria-labelledby="judul-pekerjaan-sela">
+            <h2 id="judul-pekerjaan-sela" class="pikat-sela-judul">
+                <x-filament::icon icon="heroicon-o-clipboard-document-list" class="pikat-ikon" aria-hidden="true" />
+                Pekerjaan Sela
+            </h2>
+
+            @foreach ($sela as $widget)
+                @livewire($widget, ['cari' => $cari, 'jenis' => 'semua'], key($widget))
+            @endforeach
+
+            <span class="pikat-antre-putus" aria-hidden="true"></span>
+            <span class="pikat-antre-pembuka" aria-hidden="true">{{ filled($cari) ? 'Tidak ada yang cocok di:' : 'Kosong:' }}</span>
+        </aside>
     </div>
 </x-filament-panels::page>

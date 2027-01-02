@@ -18,11 +18,16 @@ class AntreanStokMenipis extends Antrean
         return 'Stok menipis';
     }
 
+    protected function nada(): string
+    {
+        return 'tunggu';
+    }
+
     public function table(Table $table): Table
     {
         $query = StockBalance::query()->low()
             ->whereHas('catalogItem', fn (Builder $item) => collect(KataCari::pisah($this->cari))->each(fn (string $kata) => $item->matching($kata)))
-            ->with(['catalogItem.coverPhoto'])
+            ->with(['catalogItem.coverPhoto', 'catalogItem.type'])
             ->orderBy('quantity')->orderBy('id');
 
         return $this->siapkan($table, $query, 'Stok menipis', 'Tidak ada stok yang menipis', 'Barang habis pakai yang saldonya mencapai ambang muncul di sini.')

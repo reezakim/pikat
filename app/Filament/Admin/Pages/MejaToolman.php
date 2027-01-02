@@ -4,8 +4,10 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\BorrowingItemStatus;
 use App\Enums\BorrowingStatus;
+use App\Enums\BorrowingType;
 use App\Enums\ExtensionStatus;
 use App\Enums\FollowUpStatus;
+use App\Filament\Admin\Actions\BorrowingActions;
 use App\Filament\Admin\Widgets\AntreanDipinjam;
 use App\Filament\Admin\Widgets\AntreanPemeriksaan;
 use App\Filament\Admin\Widgets\AntreanPersetujuan;
@@ -24,10 +26,13 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\On;
 use UnitEnum;
 
 class MejaToolman extends Page
 {
+    private const JENIS_SAH = ['semua', 'pinjam', 'minta'];
+
     protected static ?string $title = 'Meja Toolman';
 
     protected static ?string $navigationLabel = 'Meja Kerja';
@@ -42,17 +47,30 @@ class MejaToolman extends Page
 
     protected string $view = 'filament.admin.meja-toolman';
 
+    public ?string $cari = '';
+
+    public string $jenis = 'semua';
+
     /** Penanda tur demo (App\Filament\Support\TurDemo). Kosong di luar demo. */
     public static function getNavigationItems(): array
     {
         return TurDemo::tandaiNavigasi(parent::getNavigationItems(), 'nav-meja');
     }
 
-    public ?string $cari = '';
-
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->isOperator();
+    }
+
+    public function pilihJenis(string $jenis): void
+    {
+        $this->jenis = in_array($jenis, self::JENIS_SAH, true) ? $jenis : 'semua';
+    }
+
+    #[On(BorrowingActions::REFRESH_EVENT)]
+    public function muatUlangRingkasan(): void
+    {
+        // Re-render memperbarui hitungan ringkas di toolbar setelah aksi antrean selesai.
     }
 
     /** Jumlah antrean aktif yang menunggu tindakan Toolman (1 kueri agregat, patuh RuangScope). */
@@ -97,6 +115,50 @@ class MejaToolman extends Page
         return 'primary';
     }
 
+    /**
+     * Hitungan datar di sisi kanan toolbar (1 kueri agregat, patuh RuangScope, cari, dan filter jenis).
+     *
+     * @return array{menunggu: int, siap: int, dipinjam: int, terlambat: int, periksa: int}
+     */
+    protected function ringkasan(): array
+    {
+        $tipe = match ($this->jenis) {
+            'pinjam' => BorrowingType::Loan,
+            'minta' => BorrowingType::Request,
+            default => null,
+        };
+
+        $issued = BorrowingItemStatus::Issued->value;
+        $menungguInspeksi = implode("','", array_map(
+            static fn (BorrowingItemStatus $status): string => $status->value,
+            BorrowingItemStatus::awaitingInspection(),
+        ));
+
+        $baris = Borrowing::query()
+            ->when($tipe !== null, fn (Builder $query) => $query->where('type', $tipe))
+            ->search($this->cari)
+            ->toBase()
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS menunggu', [BorrowingStatus::PendingApproval->value])
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS siap', [BorrowingStatus::Approved->value])
+            ->selectRaw('count(*) FILTER (WHERE status = ?) AS dipinjam', [BorrowingStatus::Active->value])
+            ->selectRaw(
+                "count(*) FILTER (WHERE status = ? AND approved_due_at < ? AND EXISTS (SELECT 1 FROM borrowing_items bi WHERE bi.borrowing_id = borrowings.id AND bi.item_status = '{$issued}')) AS terlambat",
+                [BorrowingStatus::Active->value, now()->format('Y-m-d H:i:s')],
+            )
+            ->selectRaw(
+                "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM borrowing_items bi WHERE bi.borrowing_id = borrowings.id AND bi.item_status IN ('{$menungguInspeksi}'))) AS periksa",
+            )
+            ->first();
+
+        return [
+            'menunggu' => (int) ($baris->menunggu ?? 0),
+            'siap' => (int) ($baris->siap ?? 0),
+            'dipinjam' => (int) ($baris->dipinjam ?? 0),
+            'terlambat' => (int) ($baris->terlambat ?? 0),
+            'periksa' => (int) ($baris->periksa ?? 0),
+        ];
+    }
+
     /** @return array<int, class-string> */
     protected function antrean(): array
     {
@@ -116,6 +178,10 @@ class MejaToolman extends Page
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
-        return ['antrean' => $this->antrean(), 'sela' => $this->sela()];
+        return [
+            'antrean' => $this->antrean(),
+            'sela' => $this->sela(),
+            'ringkasan' => $this->ringkasan(),
+        ];
     }
 }
