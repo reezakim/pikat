@@ -219,14 +219,22 @@ it('menghasilkan QR SVG inline berisi string inventory_number mentah tanpa URL, 
         ->and($isiQr)->not->toContain('https://')
         ->and($isiQr)->not->toContain('/admin');
 
-    // Escape Blade penuh dan tanpa inline event handler / em dash
+    // Ketiga logo resmi dirender pada stiker dengan loading="eager" & alt, teks polos PIKAT · TKJ dihapus, escape Blade penuh, tanpa inline handler / em dash
     expect($html)
         ->toContain('PIKAT-ALA-073')
-        ->toContain('PIKAT · TKJ')
+        ->toContain('brand/logo-smkn1katapang.png')
+        ->toContain('brand/logo-tjkt.png')
+        ->toContain('brand/pikat-logo.svg')
+        ->toContain('alt="Logo SMKN 1 Katapang"')
+        ->toContain('alt="Logo TJKT"')
+        ->toContain('alt="Logo PIKAT"')
+        ->toContain('loading="eager"')
+        ->not->toContain('PIKAT · TKJ')
         ->toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;')
         ->toContain('Lab &lt;b&gt;TKJ&lt;/b&gt;')
         ->not->toContain('<script>alert("xss")</script>')
         ->not->toContain('onclick=')
+        ->not->toContain('style=')
         ->not->toContain('—');
 });
 

@@ -502,7 +502,7 @@ class BorrowingActions
      *
      * Proyeksi sisa stok, badge kuota, dan "Pilihkan" berjalan instan di browser via Alpine $get/$set.
      *
-     * @return array<int, Section>
+     * @return array<int, Section|View>
      */
     private static function unitPickers(Borrowing $record): array
     {
@@ -519,7 +519,7 @@ class BorrowingActions
         $groups = self::requestedGroups($record);
         $titles = $record->itemNames(forStudent: true);
 
-        return $groups->map(function (Collection $items, string $key) use ($assets, $choices, $groups, $titles): Section {
+        $kartu = $groups->map(function (Collection $items, string $key) use ($assets, $choices, $groups, $titles): Section {
             $id = $items->first()->id;
             $units = $assets->whereIn('catalog_item_id', $choices[$key]);
             [$ready, $blocked] = $units->partition(fn (Asset $asset): bool => $asset->allocationBlockReason() === null);
@@ -534,6 +534,12 @@ class BorrowingActions
                 $key !== $groups->keys()->first(),
             );
         })->values()->all();
+
+        return [
+            View::make('filament.partials.tinjau-qr-bar')
+                ->visible(fn (): bool => Gate::allows('manageLabels', Asset::class)),
+            ...$kartu,
+        ];
     }
 
     /**
@@ -580,7 +586,12 @@ class BorrowingActions
             ->dense()
             ->collapsible()
             ->collapsed($collapsed)
-            ->extraAttributes(['class' => 'pikat-tinjau-kartu'])
+            ->extraAttributes([
+                'class' => 'pikat-tinjau-kartu',
+                'data-pikat-tinjau-field' => $field,
+                'data-pikat-tinjau-skip' => $skip,
+                'data-pikat-tinjau-kuota' => (string) $wanted,
+            ])
             ->afterHeader([
                 View::make('filament.partials.tinjau-kuota')
                     ->viewData(fn (Get $get): array => [

@@ -74,6 +74,7 @@ class ManageAssets extends ManageRecords
                 ->after(fn () => $this->hitungUlangTab()),
             RekapActions::unduh(),
             RekapActions::aturPenandaTangan(),
+            LabelActions::scanHeader(),
             LabelActions::antreanHeader(),
         ];
     }

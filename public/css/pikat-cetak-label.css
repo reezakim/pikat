@@ -281,10 +281,10 @@ a:focus-visible, button:focus-visible, select:focus-visible {
     width: 62mm;
     height: 33mm;
     border: 0.35mm dashed var(--pk-cut);
-    padding: 2.5mm;
+    padding: 2mm 2.2mm;
     display: flex;
     align-items: center;
-    gap: 2.5mm;
+    gap: 2.2mm;
     overflow: hidden;
     background: #FFFFFF;
     break-inside: avoid;
@@ -301,9 +301,9 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 }
 
 .pikat-stiker-qr {
-    width: 22mm;
-    height: 22mm;
-    flex: 0 0 22mm;
+    width: 21mm;
+    height: 21mm;
+    flex: 0 0 21mm;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -311,8 +311,8 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 }
 
 .pikat-stiker-qr svg {
-    width: 22mm;
-    height: 22mm;
+    width: 21mm;
+    height: 21mm;
     display: block;
     shape-rendering: crispEdges;
 }
@@ -320,18 +320,59 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 .pikat-stiker-info {
     min-width: 0;
     flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pikat-stiker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5mm;
+    padding-bottom: 1.2mm;
+    margin-bottom: 1.2mm;
+    border-bottom: 0.5pt solid var(--pk-line);
+    flex-shrink: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.pikat-stiker-logo-kiri {
+    display: flex;
+    align-items: center;
+    gap: 1.2mm;
+    flex-shrink: 0;
+}
+
+.pikat-stiker-logo {
+    height: 4.8mm;
+    width: auto;
+    display: block;
+    object-fit: contain;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.pikat-stiker-logo-pikat {
+    height: 4mm;
+    width: auto;
+    display: block;
+    object-fit: contain;
+    flex-shrink: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.pikat-stiker-detail {
+    min-width: 0;
+    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 0.8mm;
     overflow: hidden;
-}
-
-.pikat-stiker-merek {
-    font-size: 6.5pt;
-    line-height: 1.1;
-    font-weight: 600;
-    color: var(--pk-text-2);
 }
 
 .pikat-stiker-nomor {

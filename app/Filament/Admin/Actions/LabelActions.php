@@ -17,6 +17,19 @@ use Illuminate\Support\Js;
 /** Aksi antrean, cetak stiker QR A4, dan penandaan label pada menu Aset. */
 class LabelActions
 {
+    /** Tombol header di ManageAssets untuk memindai QR aset langsung ke kolom pencarian tabel. */
+    public static function scanHeader(): Action
+    {
+        return Action::make('scanQr')
+            ->label('Scan QR')
+            ->icon(Heroicon::OutlinedQrCode)
+            ->color('gray')
+            ->outlined()
+            ->visible(fn (): bool => Gate::allows('manageLabels', Asset::class))
+            ->extraAttributes(['data-pikat-qr-trigger' => 'manage-assets'])
+            ->actionJs('void 0');
+    }
+
     /** Tombol header di ManageAssets untuk membuka halaman cetak seluruh antrean label. */
     public static function antreanHeader(): Action
     {

@@ -10,14 +10,35 @@
         <div class="pikat-meja-kontrol">
             <div class="pikat-meja-cari">
                 <label for="cari-meja">Cari antrean</label>
-                <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
-                    <x-filament::input
-                        id="cari-meja"
-                        type="search"
-                        wire:model.live.debounce.400ms="cari"
-                        placeholder="Nama, kelas, nomor inventaris, atau alat"
-                    />
-                </x-filament::input.wrapper>
+                <div class="pikat-meja-cari-baris">
+                    <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
+                        <x-filament::input
+                            id="cari-meja"
+                            type="search"
+                            wire:model.live.debounce.400ms="cari"
+                            placeholder="Nama, kelas, nomor inventaris, atau alat"
+                        />
+                    </x-filament::input.wrapper>
+
+                    @can('manageLabels', \App\Models\Asset::class)
+                        <button
+                            type="button"
+                            class="pikat-qr-btn"
+                            data-pikat-qr-trigger="meja-toolman"
+                        >
+                            <x-filament::icon icon="heroicon-o-qr-code" class="pikat-ikon" aria-hidden="true" />
+                            <span>Scan QR</span>
+                        </button>
+                    @endcan
+                </div>
+                <p
+                    wire:ignore
+                    class="pikat-qr-umpan"
+                    data-pikat-qr-status="meja-toolman"
+                    role="status"
+                    aria-live="polite"
+                    hidden
+                ></p>
             </div>
 
             <div class="pikat-segmen pikat-meja-filter" role="group" aria-label="Saring jenis pengajuan">

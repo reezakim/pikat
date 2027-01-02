@@ -93,10 +93,18 @@
                                             {!! $slot['qr_svg'] !!}
                                         </div>
                                         <div class="pikat-stiker-info">
-                                            <span class="pikat-stiker-merek">PIKAT · TKJ</span>
-                                            <span class="pikat-stiker-nomor">{{ $slot['inventory_number'] }}</span>
-                                            <span class="pikat-stiker-nama">{{ $slot['nama'] }}</span>
-                                            <span class="pikat-stiker-lokasi">{{ $slot['lokasi'] }}</span>
+                                            <div class="pikat-stiker-header">
+                                                <div class="pikat-stiker-logo-kiri">
+                                                    <img class="pikat-stiker-logo" src="{{ asset('brand/logo-smkn1katapang.png') }}" alt="Logo SMKN 1 Katapang" width="253" height="254" loading="eager">
+                                                    <img class="pikat-stiker-logo" src="{{ asset('brand/logo-tjkt.png') }}" alt="Logo TJKT" width="421" height="512" loading="eager">
+                                                </div>
+                                                <img class="pikat-stiker-logo-pikat" src="{{ asset('brand/pikat-logo.svg') }}" alt="Logo PIKAT" width="355" height="100" loading="eager">
+                                            </div>
+                                            <div class="pikat-stiker-detail">
+                                                <span class="pikat-stiker-nomor">{{ $slot['inventory_number'] }}</span>
+                                                <span class="pikat-stiker-nama">{{ $slot['nama'] }}</span>
+                                                <span class="pikat-stiker-lokasi">{{ $slot['lokasi'] }}</span>
+                                            </div>
                                         </div>
                                     </article>
                                 @endif
