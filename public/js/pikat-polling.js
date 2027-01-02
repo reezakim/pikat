@@ -19,7 +19,9 @@
     };
 
     // Dipakai juga oleh pikat-realtime.js, supaya sinyal menunggu dengan aturan yang sama.
-    const ditahan = (komponen) => document.querySelector('.fi-modal-open') !== null || sedangMengisi(komponen);
+    const ditahan = (komponen) => document.querySelector('.fi-modal-open') !== null
+        || document.querySelector('[data-pikat-qr-modal][data-terbuka="true"]') !== null
+        || sedangMengisi(komponen);
 
     window.pikatPolling = { ditahan };
 

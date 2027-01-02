@@ -20,6 +20,7 @@ use App\Models\CatalogItem;
 use App\Services\BorrowingWorkflow;
 use App\Services\ConsumableWorkflow;
 use App\Services\FollowUps;
+use App\Services\LabelAsetService;
 use App\Services\LoanComponents;
 use App\Services\LoanGroups;
 use App\Support\Ringkas;
@@ -32,6 +33,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Flex;
 use Filament\Schemas\Components\Group;
@@ -165,14 +167,55 @@ class BorrowingActions
                         : 'Kondisi setiap unit saat ini ikut tersimpan otomatis.'),
             ])
             ->modalSubmitActionLabel('Serahkan')
-            ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables) => Jalankan::aksi(
-                $action,
-                fn () => $record->isRequest()
-                    ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
-                    : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null, HandoverComponents::issued($record, $data)),
-                'Barang diserahkan',
-                $record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.',
-            ));
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, ConsumableWorkflow $consumables): void {
+                Jalankan::coba(
+                    $action,
+                    fn () => $record->isRequest()
+                        ? $consumables->handover($record, auth()->user(), $data['notes'] ?? null)
+                        : $workflow->checkout($record, auth()->user(), $data['notes'] ?? null, HandoverComponents::issued($record, $data)),
+                );
+
+                $notifikasi = Notification::make()
+                    ->title('Barang diserahkan')
+                    ->body($record->isRequest() ? 'Stok sudah dikurangi, permintaan selesai.' : 'Status sekarang: Sedang dipinjam.')
+                    ->success();
+
+                if (Gate::allows('printReceipt', Borrowing::class)) {
+                    $notifikasi->actions([
+                        Action::make('cetakStrukNotifikasi')
+                            ->label('Cetak struk')
+                            ->url(route('admin.peminjaman.struk', $record), shouldOpenInNewTab: true),
+                    ]);
+                }
+
+                $notifikasi->send();
+            });
+    }
+
+    /** Status transaksi yang sudah memiliki bukti peminjaman/permintaan layak cetak. */
+    public static function canPrintReceipt(?Borrowing $record): bool
+    {
+        return $record !== null && in_array($record->status, [
+            BorrowingStatus::Approved,
+            BorrowingStatus::Active,
+            BorrowingStatus::ReturnReceived,
+            BorrowingStatus::InspectionPending,
+            BorrowingStatus::FollowUp,
+            BorrowingStatus::Completed,
+        ], true);
+    }
+
+    /** Tombol sekunder untuk membuka halaman cetak struk peminjaman di tab baru. */
+    public static function receipt(string $name = 'cetakStruk', string $label = 'Cetak struk'): Action
+    {
+        return Action::make($name)
+            ->label($label)
+            ->icon(Heroicon::OutlinedPrinter)
+            ->color('gray')
+            ->button()
+            ->outlined()
+            ->visible(fn (?Borrowing $record): bool => self::canPrintReceipt($record) && Gate::allows('printReceipt', Borrowing::class))
+            ->url(fn (Borrowing $record): string => route('admin.peminjaman.struk', $record), shouldOpenInNewTab: true);
     }
 
     public static function receive(): Action
@@ -311,8 +354,11 @@ class BorrowingActions
             ->modalWidth(Width::Large)
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReady($record)]))
-            ->fillForm(function (Borrowing $record): array {
-                $unit = self::onlyReady($record);
+            ->fillForm(function (Borrowing $record, array $arguments = []): array {
+                $dipilih = isset($arguments['item_id'])
+                    ? self::readyItems($record)->find((int) $arguments['item_id'])
+                    : null;
+                $unit = $dipilih ?? self::onlyReady($record);
                 $catatan = $unit?->returnInspection?->notes;
 
                 return [
@@ -321,6 +367,7 @@ class BorrowingActions
                     'condition' => self::currentCondition($unit),
                     'notes' => $catatan,
                     'tampil_catatan' => filled($catatan),
+                    'aksi_label' => 'biarkan',
                 ];
             })
             ->schema([
@@ -352,6 +399,8 @@ class BorrowingActions
                             $set('notes', $catatanUnit);
                             $set('tampil_catatan', filled($catatanUnit));
                         }
+
+                        $set('aksi_label', 'biarkan');
                     }),
                 Radio::make('result')
                     ->label('Hasil pemeriksaan')
@@ -369,20 +418,51 @@ class BorrowingActions
                 ...self::inspectionNotesFields(allowDamaged: true, rows: 3),
                 // Tetap ikut terkirim saat disembunyikan lagi, supaya berkas sementaranya bisa dibuang.
                 self::damagePhotos()->visible(fn (Get $get): bool => self::isDamaged($get('result')))->dehydratedWhenHidden(),
+                Radio::make('aksi_label')
+                    ->label('Label QR aset')
+                    ->options([
+                        'biarkan' => 'Biarkan',
+                        'antre' => 'Masuk antrean cetak label',
+                        'tempel' => 'Stiker QR sudah ditempel sekarang',
+                    ])
+                    ->default('biarkan')
+                    ->helperText(fn (Get $get, Borrowing $record): string => $record->items->find($get('item'))?->asset?->isLabelQueued()
+                        ? 'Unit ini sudah masuk antrean cetak label.'
+                        : 'Opsional. Biarkan bila belum perlu melabeli unit ini sekarang.')
+                    ->visible(function (Get $get, Borrowing $record): bool {
+                        $item = $record->items->find($get('item'));
+
+                        return $item !== null && $item->asset !== null && ! $item->asset->isLabeled();
+                    }),
             ])
             ->modalSubmitActionLabel('Selesai periksa')
-            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow): void {
+            ->action(function (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow, LabelAsetService $labels): void {
                 $item = $record->items->findOrFail($data['item']);
                 $result = $data['result'] instanceof InspectionResult ? $data['result'] : InspectionResult::from($data['result']);
+                $aksiLabel = $data['aksi_label'] ?? 'biarkan';
 
-                Jalankan::aksi(
+                Jalankan::coba(
                     $action,
                     fn () => $workflow->inspect($item, auth()->user(), $result, ConditionStatus::from($data['condition']), $data['notes'] ?? null, $result === InspectionResult::Damaged ? array_values($data['photos'] ?? []) : []),
-                    'Pemeriksaan selesai',
-                    $result === InspectionResult::Passed
-                        ? "{$item->asset->inventory_number} kembali tersedia."
-                        : "{$item->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.",
                 );
+
+                $catatanLabel = '';
+
+                if (! $item->asset->isLabeled() && $aksiLabel === 'antre') {
+                    $labels->masukkanAntrean($item->asset, auth()->user());
+                    $catatanLabel = ' Unit masuk antrean cetak label.';
+                } elseif (! $item->asset->isLabeled() && $aksiLabel === 'tempel') {
+                    $labels->tandaiTerpasang($item->asset, auth()->user());
+                    $catatanLabel = ' Label QR ditandai sudah terpasang.';
+                }
+
+                Notification::make()
+                    ->title('Pemeriksaan selesai')
+                    ->body(($result === InspectionResult::Passed
+                        ? "{$item->asset->inventory_number} kembali tersedia."
+                        : "{$item->asset->inventory_number} masuk perbaikan dan perlu tindak lanjut.").$catatanLabel)
+                    ->success()
+                    ->send();
                 FotoBarang::buangSementara($data['photos'] ?? null);
             })
             ->after(fn (Component $livewire) => $livewire->dispatch(self::REFRESH_EVENT));
@@ -466,7 +546,7 @@ class BorrowingActions
      *
      * Proyeksi sisa stok, badge kuota, dan "Pilihkan" berjalan instan di browser via Alpine $get/$set.
      *
-     * @return array<int, Section>
+     * @return array<int, Section|View>
      */
     private static function unitPickers(Borrowing $record): array
     {
@@ -483,7 +563,7 @@ class BorrowingActions
         $groups = self::requestedGroups($record);
         $titles = $record->itemNames(forStudent: true);
 
-        return $groups->map(function (Collection $items, string $key) use ($assets, $choices, $groups, $titles): Section {
+        $kartu = $groups->map(function (Collection $items, string $key) use ($assets, $choices, $groups, $titles): Section {
             $id = $items->first()->id;
             $units = $assets->whereIn('catalog_item_id', $choices[$key]);
             [$ready, $blocked] = $units->partition(fn (Asset $asset): bool => $asset->allocationBlockReason() === null);
@@ -498,6 +578,12 @@ class BorrowingActions
                 $key !== $groups->keys()->first(),
             );
         })->values()->all();
+
+        return [
+            View::make('filament.partials.tinjau-qr-bar')
+                ->visible(fn (): bool => Gate::allows('manageLabels', Asset::class)),
+            ...$kartu,
+        ];
     }
 
     /**
@@ -544,7 +630,12 @@ class BorrowingActions
             ->dense()
             ->collapsible()
             ->collapsed($collapsed)
-            ->extraAttributes(['class' => 'pikat-tinjau-kartu'])
+            ->extraAttributes([
+                'class' => 'pikat-tinjau-kartu',
+                'data-pikat-tinjau-field' => $field,
+                'data-pikat-tinjau-skip' => $skip,
+                'data-pikat-tinjau-kuota' => (string) $wanted,
+            ])
             ->afterHeader([
                 View::make('filament.partials.tinjau-kuota')
                     ->viewData(fn (Get $get): array => [

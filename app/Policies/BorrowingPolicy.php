@@ -33,6 +33,12 @@ class BorrowingPolicy
         return $user->isOperator();
     }
 
+    /** Mencetak bukti peminjaman atau permintaan bahan (staf aktif: Admin, Kaprog, Toolman). */
+    public function printReceipt(User $user): bool
+    {
+        return $user->isStaff();
+    }
+
     public function update(): bool
     {
         return false;

@@ -18,8 +18,18 @@ class HeaderKeamanan
     {
         $response = $next($request);
 
-        $response->headers->set('X-Frame-Options', 'DENY');
-        $response->headers->set('Content-Security-Policy', "frame-ancestors 'none'");
+        if (! $response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'DENY');
+        }
+
+        // Rute khusus (mis. halaman cetak label A4) dapat memasang CSP lebih ketat; tetap pastikan frame-ancestors 'none'.
+        $csp = $response->headers->get('Content-Security-Policy');
+        if ($csp === null) {
+            $response->headers->set('Content-Security-Policy', "frame-ancestors 'none'");
+        } elseif (! str_contains($csp, 'frame-ancestors')) {
+            $response->headers->set('Content-Security-Policy', rtrim($csp, '; ')."; frame-ancestors 'none'");
+        }
+
         $response->headers->set('Referrer-Policy', 'same-origin');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
 

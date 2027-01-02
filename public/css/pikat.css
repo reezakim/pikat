@@ -616,10 +616,12 @@
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px;
     flex: 1 1 480px; min-width: 0;
 }
-.pikat-meja-cari { flex: 1 1 260px; max-width: 380px; min-width: 0; }
+.pikat-meja-cari { flex: 1 1 380px; max-width: 640px; min-width: 0; }
 .pikat-meja-cari label {
     display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--pk-text-2);
 }
+.pikat-meja-cari-baris { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
+.pikat-meja-cari-baris .fi-input-wrp { flex: 1 1 220px; min-width: 0; }
 .pikat-meja-cari .fi-input { min-height: 40px; font-size: 14px !important; }
 @media (max-width: 1023px) {
     .pikat-meja-cari { max-width: none; }
@@ -1181,6 +1183,39 @@ body:has(.pikat-atm-wrap) .fi-header { display: none; }
 .pikat-atm-btn-primer:active:not(:disabled) { transform: translateY(1px); }
 .pikat-atm-btn-primer:disabled { opacity: 0.7; cursor: not-allowed; }
 
+.pikat-atm-btn-cetak {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 44px; padding: 0 18px; border-radius: 6px;
+    border: 1.5px solid var(--pk-primary); background: var(--pk-tint); color: var(--pk-deep);
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.pikat-atm-btn-cetak:hover:not(:disabled) { background: #C7DFEF; border-color: var(--pk-deep); }
+.pikat-atm-btn-cetak:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-atm-btn-cetak:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.pikat-atm-iframe-cetak {
+    position: fixed; left: -9999px; top: 0; width: 1px; height: 1px;
+    border: 0; opacity: 0; pointer-events: none;
+}
+
+.pikat-pinjaman-aksi-baris {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.pikat-pinjaman-struk {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 0 12px; border-radius: 6px;
+    border: 1px solid var(--pk-input); background: var(--pk-surface); color: var(--pk-text);
+    font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.pikat-pinjaman-struk:hover { background: var(--pk-tint); border-color: var(--pk-primary); color: var(--pk-deep); }
+.pikat-pinjaman-struk:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-pinjaman-struk .pikat-ikon { width: 16px; height: 16px; flex-shrink: 0; }
+@media (max-width: 1023px) {
+    .pikat-pinjaman-struk { min-height: 44px; padding: 0 14px; font-size: 14px; }
+}
+
 .pikat-atm-btn-sekunder {
     display: inline-flex; align-items: center; justify-content: center;
     width: 100%; min-height: 44px; padding: 0 18px; border-radius: 6px;
@@ -1463,3 +1498,328 @@ body:has(.pikat-atm-wrap) .fi-header { display: none; }
 
 /* Jendela Tinjau: siapa dan untuk apa cukup jadi teks, tidak perlu kotak di dalam kotak. */
 .fi-modal .pikat-ringkas { padding: 0 0 16px; border: 0; border-bottom: 1px solid var(--pk-line); border-radius: 0; background: none; }
+
+/* Pemindai QR (Fase QR-2): tombol sekunder, bilah alokasi Tinjau, dan modal kamera panel Admin. */
+.pikat-qr-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    flex: 0 0 auto; min-height: 40px; padding: 0 12px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: var(--pk-surface); color: var(--pk-text);
+    font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.pikat-qr-btn:hover { background: var(--pk-tint); border-color: var(--pk-primary); color: var(--pk-deep); }
+.pikat-qr-btn:active { background: #C7DFEF; }
+.pikat-qr-btn:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-qr-btn .pikat-ikon { width: 16px; height: 16px; flex-shrink: 0; }
+@media (max-width: 1023px) {
+    .pikat-qr-btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
+}
+
+.pikat-qr-umpan {
+    margin: 6px 0 0; padding: 6px 10px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: #F1F5F9; color: #334155;
+    font-size: 13px; font-weight: 600; line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.pikat-qr-umpan[hidden] { display: none !important; }
+.pikat-qr-umpan[data-nada="ok"] { background: #F0FDF4; border-color: #15803D; color: var(--pk-ok); }
+.pikat-qr-umpan[data-nada="info"] { background: #F1F5F9; border-color: var(--pk-input); color: #334155; }
+.pikat-qr-umpan[data-nada="warn"] { background: #FFFBEB; border-color: #B45309; color: var(--pk-warn); }
+.pikat-qr-umpan[data-nada="err"] { background: #FEF2F2; border-color: #B91C1C; color: var(--pk-bad); }
+.pikat-qr-umpan-aset { margin: 12px 16px 0; }
+
+/* Bilah scanner QR & USB di atas kartu unit pada modal Tinjau pengajuan. */
+.pikat-tinjau-qr {
+    display: grid; gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--pk-line); border-radius: 8px;
+    background: var(--pk-surface-muted);
+}
+.pikat-tinjau-qr-label {
+    font-size: 12px; font-weight: 600; color: var(--pk-text-2);
+}
+.pikat-tinjau-qr-baris { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.pikat-tinjau-qr-input {
+    flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 12px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: var(--pk-surface); color: var(--pk-text);
+    font-family: var(--mono-font-family); font-size: 14px; line-height: 1.4;
+}
+.pikat-tinjau-qr-input::placeholder { font-family: var(--font-family); color: var(--pk-text-2); opacity: 1; }
+.pikat-tinjau-qr-input:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; border-color: var(--pk-primary); }
+@media (max-width: 1023px) {
+    .pikat-tinjau-qr-input { min-height: 44px; font-size: 16px; }
+}
+
+/* Modal kamera QR di atas seluruh panel Admin dan modal Filament (z-index 60). */
+.pikat-qr-modal {
+    position: fixed; inset: 0; z-index: 60;
+    display: grid; place-items: center; padding: 16px;
+    background: rgba(15, 23, 42, 0.58);
+}
+.pikat-qr-modal[hidden] { display: none !important; }
+.pikat-qr-dialog {
+    width: min(100%, 460px); max-height: calc(100dvh - 32px); overflow-y: auto;
+    display: grid; gap: 14px; padding: 20px;
+    border: 1px solid var(--pk-line); border-radius: 10px;
+    background: var(--pk-surface); color: var(--pk-text);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+}
+.pikat-qr-dialog:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-qr-kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pikat-qr-judul-grup { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pikat-qr-ikon-judul { width: 20px; height: 20px; color: var(--pk-deep); flex-shrink: 0; }
+.pikat-qr-judul { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--pk-text); }
+.pikat-qr-tutup {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--pk-text-2); cursor: pointer;
+}
+.pikat-qr-tutup:hover { background: var(--pk-surface-muted); border-color: var(--pk-line); color: var(--pk-text); }
+.pikat-qr-tutup:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+@media (max-width: 1023px) {
+    .pikat-qr-tutup { width: 44px; height: 44px; }
+}
+
+.pikat-qr-pratinjau {
+    position: relative; width: 100%;
+    border: 1px solid var(--pk-line); border-radius: 8px;
+    background: #0F172A; overflow: hidden;
+}
+.pikat-qr-pratinjau[data-keadaan="siap"],
+.pikat-qr-pratinjau[data-keadaan="galat"] {
+    aspect-ratio: 4 / 3; min-height: 220px;
+    display: grid; place-items: center;
+}
+.pikat-qr-pratinjau[data-keadaan="memuat"] { min-height: 240px; }
+.pikat-qr-pratinjau[data-keadaan="aktif"] { display: block; }
+.pikat-qr-pratinjau[data-keadaan="non-https"] { display: none; }
+.pikat-qr-pratinjau video { width: 100% !important; height: auto !important; display: block; }
+
+.pikat-qr-pesan {
+    margin: 0; padding: 10px 12px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: #F1F5F9; color: #334155;
+    font-size: 14px; font-weight: 500; line-height: 1.45;
+}
+.pikat-qr-pesan[hidden] { display: none !important; }
+.pikat-qr-pesan[data-nada="warn"] { background: #FFFBEB; border-color: #B45309; color: var(--pk-warn); }
+.pikat-qr-pesan[data-nada="err"] { background: #FEF2F2; border-color: #B91C1C; color: var(--pk-bad); }
+
+.pikat-qr-coba-wrap:not(:has(button:not([hidden]))) { display: none; }
+
+.pikat-qr-manual-form {
+    display: grid; gap: 6px;
+    padding-top: 10px; border-top: 1px solid var(--pk-line);
+}
+.pikat-qr-manual-label { font-size: 13px; font-weight: 600; color: var(--pk-text-2); }
+.pikat-qr-manual-baris { display: flex; flex-wrap: wrap; gap: 8px; }
+.pikat-qr-manual-input {
+    flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 8px 12px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: var(--pk-surface); color: var(--pk-text);
+    font-family: var(--mono-font-family); font-size: 16px; line-height: 1.4;
+}
+.pikat-qr-manual-input::placeholder { font-family: var(--font-family); color: var(--pk-text-2); opacity: 1; }
+.pikat-qr-manual-input:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; border-color: var(--pk-primary); }
+
+.pikat-qr-aksi-utama {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 16px;
+    border: 1px solid var(--pk-primary); border-radius: 6px;
+    background: var(--pk-primary); color: #FFFFFF;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.pikat-qr-aksi-utama:hover { background: var(--pk-primary-hover); border-color: var(--pk-primary-hover); }
+.pikat-qr-aksi-utama:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+.pikat-qr-aksi-sekunder {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 16px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: var(--pk-surface); color: var(--pk-text);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.pikat-qr-aksi-sekunder:hover { background: var(--pk-surface-muted); border-color: var(--pk-primary); color: var(--pk-deep); }
+.pikat-qr-aksi-sekunder:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+
+.pikat-qr-kaki { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Card Aset Cepat (P7) di modal Meja Toolman. */
+.pikat-kartu-scan {
+    display: grid; gap: 16px;
+}
+.pikat-kartu-scan-kosong {
+    margin: 0; font-size: 14px; color: var(--pk-text-2);
+}
+.pikat-kartu-scan-atas {
+    display: flex; align-items: flex-start; gap: 14px;
+}
+.pikat-kartu-scan-foto {
+    width: 76px; height: 76px; flex: 0 0 76px;
+    border-radius: 8px; border: 1px solid var(--pk-line);
+    background: var(--pk-tint); object-fit: cover; display: block;
+}
+.pikat-kartu-scan-identitas {
+    flex: 1 1 auto; min-width: 0; display: grid; gap: 4px;
+}
+.pikat-kartu-scan-baris-status {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.pikat-kartu-scan-nomor {
+    font-size: 16px; font-weight: 800; color: var(--pk-text);
+}
+.pikat-kartu-scan-status {
+    display: inline-flex; align-items: center;
+    padding: 2px 10px; border-radius: 9999px;
+    font-size: 12px; font-weight: 700; line-height: 1.4;
+}
+.pikat-kartu-scan-status.is-ok { background: #F0FDF4; color: #166534; }
+.pikat-kartu-scan-status.is-info { background: #F0F9FF; color: #075985; }
+.pikat-kartu-scan-status.is-warn { background: #FFFBEB; color: #78350F; }
+.pikat-kartu-scan-status.is-err { background: #FEF2F2; color: #991B1B; }
+.pikat-kartu-scan-status.is-netral { background: #F1F5F9; color: #334155; }
+.pikat-kartu-scan-nama {
+    margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--pk-text);
+    overflow-wrap: anywhere;
+}
+.pikat-kartu-scan-meta {
+    margin: 0; display: grid; gap: 8px;
+    padding-top: 12px; border-top: 1px solid var(--pk-line);
+}
+.pikat-kartu-scan-meta > div {
+    display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px; align-items: baseline;
+    font-size: 14px; line-height: 1.45;
+}
+.pikat-kartu-scan-meta dt {
+    margin: 0; color: var(--pk-text-2); font-weight: 500;
+}
+.pikat-kartu-scan-meta dd {
+    margin: 0; color: var(--pk-text); font-weight: 600; overflow-wrap: anywhere;
+}
+.pikat-kartu-scan-transaksi {
+    display: grid; gap: 10px;
+    padding: 12px 14px; border-radius: 8px;
+    border: 1px solid var(--pk-line); background: var(--pk-surface-muted);
+}
+.pikat-kartu-scan-transaksi .pikat-kartu-scan-meta {
+    padding-top: 8px; border-top-color: var(--pk-line);
+}
+.pikat-kartu-scan-transaksi-kepala {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
+.pikat-kartu-scan-transaksi-judul {
+    font-size: 12px; font-weight: 700; color: var(--pk-text-2);
+}
+.pikat-kartu-scan-kode {
+    font-size: 13px; font-weight: 700; color: var(--pk-deep);
+}
+.pikat-kartu-scan-catatan {
+    margin: 0; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid #B45309; background: #FFFBEB; color: #78350F;
+    font-size: 13px; font-weight: 600; line-height: 1.45;
+}
+@media (max-width: 639px) {
+    .pikat-kartu-scan-atas { flex-direction: column; }
+    .pikat-kartu-scan-meta > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+/* Mode HP Remote Scanner (P8): indikator toolbar & modal pairing di PC Toolman. */
+.pikat-qr-toolbar-aset {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: 12px 16px 0;
+}
+.pikat-qr-toolbar-aset .pikat-qr-umpan-aset { margin: 0; }
+.pikat-qr-toolbar-aset:not(:has(:not([hidden]))) { display: none; }
+
+.pikat-hp-indikator {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 40px; padding: 4px 12px;
+    border: 1px solid #15803D; border-radius: 9999px;
+    background: #F0FDF4; color: #166534;
+    font-size: 13px; font-weight: 700; line-height: 1.3;
+    white-space: nowrap; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+@media (max-width: 1023px) {
+    .pikat-hp-indikator { min-height: 44px; padding: 4px 14px; font-size: 14px; }
+}
+.pikat-hp-indikator[hidden] { display: none !important; }
+.pikat-hp-indikator:hover { background: #DCFCE7; border-color: #166534; }
+.pikat-hp-indikator:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-hp-indikator-ikon {
+    width: 8px; height: 8px; border-radius: 9999px;
+    background: #166534; flex-shrink: 0;
+}
+
+.pikat-hp-dialog { width: min(440px, 100%); }
+.pikat-hp-status[data-nada="ok"] {
+    background: #F0FDF4; border-color: #166534; color: #166534;
+}
+
+.pikat-hp-qr-seksi {
+    display: grid; justify-items: center; gap: 12px;
+    text-align: center;
+}
+.pikat-hp-qr-seksi[hidden],
+.pikat-hp-terhubung-info[hidden],
+.pikat-hp-berlaku[hidden] { display: none !important; }
+
+.pikat-hp-qr-bingkai {
+    width: 224px; height: 224px; padding: 12px;
+    border: 1px solid var(--pk-line); border-radius: 8px;
+    background: #FFFFFF;
+    display: grid; place-items: center;
+}
+.pikat-hp-qr-bingkai svg {
+    width: 100%; height: 100%; display: block;
+}
+.pikat-hp-qr-muat {
+    font-size: 13px; font-weight: 600; color: var(--pk-text-2);
+}
+
+.pikat-hp-petunjuk {
+    margin: 0; font-size: 14px; line-height: 1.5; color: var(--pk-text-2);
+}
+.pikat-hp-berlaku {
+    margin: 0; font-size: 13px; font-weight: 600; color: var(--pk-text-2);
+    text-align: center;
+}
+
+.pikat-hp-kaki { flex-wrap: wrap; justify-content: flex-end; }
+.pikat-hp-aksi-bahaya {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 16px;
+    border: 1px solid #B91C1C; border-radius: 6px;
+    background: #FEF2F2; color: #991B1B;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.pikat-hp-aksi-bahaya[hidden] { display: none !important; }
+.pikat-hp-aksi-bahaya:hover { background: #FEE2E2; border-color: #991B1B; }
+.pikat-hp-aksi-bahaya:focus-visible { outline: 2px solid #991B1B; outline-offset: 2px; }
+.pikat-hp-aksi-bahaya:disabled,
+.pikat-qr-aksi-utama:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.pikat-hp-toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 65;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 12px 16px; border: 1px solid #15803D; border-radius: 8px;
+    background: #F0FDF4; color: #166534;
+    font-size: 14px; font-weight: 600; line-height: 1.45;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+}
+.pikat-hp-toast[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pikat-qr-btn,
+    .pikat-qr-aksi-utama,
+    .pikat-qr-aksi-sekunder,
+    .pikat-hp-indikator,
+    .pikat-hp-aksi-bahaya { transition: none; }
+}

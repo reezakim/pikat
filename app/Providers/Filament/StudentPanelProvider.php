@@ -35,6 +35,7 @@ class StudentPanelProvider extends PikatPanelProvider
                 url('/admin'),
                 url('/admin').'/*',
                 url('/siswa/logout'),
+                url('/siswa/peminjaman').'/*',
                 url('/demo').'/*',
                 url('/pengenalan').'/*',
             ])

@@ -54,6 +54,7 @@ class MeaningfulHistory
      */
     public const ACCOUNT_IGNORED = [
         'sessions' => ['user_id'],
+        'scanner_sessions' => ['user_id'],
         'users' => ['archived_by'],
         'survey_responses' => ['user_id'],
         'push_subscriptions' => ['user_id'],

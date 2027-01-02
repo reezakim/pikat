@@ -119,8 +119,28 @@
                     @include('filament.student.unit-siswa')
                     @include('filament.student.kabar-kerusakan')
 
-                    @if ($transaksi->approved_due_at && $tambahWaktu->blockReason($transaksi) === null)
-                        <div>{{ ($this->tambahWaktuAction)(['pinjaman' => $transaksi->id]) }}</div>
+                    @php
+                        $bisaTambahWaktu = $transaksi->approved_due_at && $tambahWaktu->blockReason($transaksi) === null;
+                        $strukSiswaAktif = (bool) config('pikat.kiosk_struk_aktif', false);
+                    @endphp
+                    @if ($bisaTambahWaktu || $strukSiswaAktif)
+                        <div class="pikat-pinjaman-aksi-baris">
+                            @if ($bisaTambahWaktu)
+                                <div>{{ ($this->tambahWaktuAction)(['pinjaman' => $transaksi->id]) }}</div>
+                            @endif
+
+                            @if ($strukSiswaAktif)
+                                <a
+                                    class="pikat-pinjaman-struk"
+                                    href="{{ route('siswa.peminjaman.struk', $transaksi) }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    <x-filament::icon icon="heroicon-o-printer" class="pikat-ikon" aria-hidden="true" />
+                                    <span>Cetak struk</span>
+                                </a>
+                            @endif
+                        </div>
                     @endif
 
                     <details class="pikat-lipat" wire:ignore.self>

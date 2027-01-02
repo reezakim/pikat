@@ -5,12 +5,14 @@ namespace App\Providers;
 use App\Filament\Support\MisiDemo;
 use App\Http\Middleware\PeriksaHost;
 use App\Models\User;
+use App\Services\ScannerPairingService;
 use App\Services\TurRuang;
 use App\Support\Demo\RuangScope;
 use App\Support\Push;
 use App\Support\Realtime;
 use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Support\Facades\Event;
@@ -49,6 +51,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(function (Login $event): void {
             if ($event->user instanceof User) {
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
+
+        Event::listen(function (Logout $event): void {
+            if ($event->user instanceof User) {
+                app(ScannerPairingService::class)->cabutSemuaAktif($event->user);
             }
         });
     }

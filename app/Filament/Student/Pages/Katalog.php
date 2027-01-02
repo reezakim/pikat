@@ -89,12 +89,15 @@ class Katalog extends Page
      * Ringkasan layar Konfirmasi ATM setelah siswa berhasil mengirim pengajuan. Dikunci agar kode tidak bisa diubah client.
      *
      * @var ?array{
+     *   id: int,
      *   kode: string,
      *   jenis: 'pinjam'|'minta',
      *   ringkasan_jumlah: string,
      *   daftar_barang: list<array{nama: string, jumlah: string}>,
      *   waktu_kembali: ?string,
      *   auto_logout_detik: int,
+     *   url_struk: ?string,
+     *   auto_print: bool,
      * }
      */
     #[Locked]
@@ -280,12 +283,17 @@ class Katalog extends Page
 
                 $this->keranjangMinta = [];
                 $this->konfirmasiAtm = [
+                    'id' => $borrowing->id,
                     'kode' => $borrowing->transaction_number,
                     'jenis' => 'minta',
                     'ringkasan_jumlah' => count($daftar).' jenis barang',
                     'daftar_barang' => $daftar,
                     'waktu_kembali' => null,
                     'auto_logout_detik' => $this->detikAutoLogoutKiosk(),
+                    'url_struk' => $this->strukSiswaAktif()
+                        ? route('siswa.peminjaman.struk', ['borrowing' => $borrowing, 'auto' => 1])
+                        : null,
+                    'auto_print' => $this->autoPrintKiosk(),
                 ];
             });
     }
@@ -343,6 +351,7 @@ class Katalog extends Page
 
                 $this->keranjang = [];
                 $this->konfirmasiAtm = [
+                    'id' => $borrowing->id,
                     'kode' => $borrowing->transaction_number,
                     'jenis' => 'pinjam',
                     'ringkasan_jumlah' => $totalJenis > 1 ? "{$totalUnit} unit ({$totalJenis} jenis)" : "{$totalUnit} unit",
@@ -352,6 +361,10 @@ class Katalog extends Page
                     ])->values()->all(),
                     'waktu_kembali' => Waktu::tampil($borrowing->requested_due_at),
                     'auto_logout_detik' => $this->detikAutoLogoutKiosk(),
+                    'url_struk' => $this->strukSiswaAktif()
+                        ? route('siswa.peminjaman.struk', ['borrowing' => $borrowing, 'auto' => 1])
+                        : null,
+                    'auto_print' => $this->autoPrintKiosk(),
                 ];
             });
     }
@@ -410,6 +423,24 @@ class Katalog extends Page
         }
 
         return max(0, (int) config('pikat.kiosk_auto_logout_detik', 15));
+    }
+
+    private function strukSiswaAktif(): bool
+    {
+        return (bool) config('pikat.kiosk_struk_aktif', false);
+    }
+
+    /** Cetak otomatis saat layar ATM muncul; selalu mati bila struk nonaktif atau di ruang demo. */
+    private function autoPrintKiosk(): bool
+    {
+        /** @var ?User $pengguna */
+        $pengguna = auth()->user();
+
+        if (! $this->strukSiswaAktif() || $pengguna?->demo_room_id !== null) {
+            return false;
+        }
+
+        return (bool) config('pikat.kiosk_auto_print', false);
     }
 
     private function beriTahuPenuh(string $satuan): void

@@ -9,6 +9,20 @@
             <div><dt>Verifikasi</dt><dd class="pikat-bahaya">Perlu verifikasi. Belum bisa dipinjam.</dd></div>
         @endif
         <div><dt>Status</dt><dd>{{ $aset->operational_status->getLabel() }}</dd></div>
+        <div>
+            <dt>Label QR</dt>
+            <dd>
+                @if ($aset->isLabeled() && $aset->isLabelQueued())
+                    Sudah berlabel ({{ \App\Support\Waktu::tampil($aset->labeled_at) }}), antre cetak ulang
+                @elseif ($aset->isLabeled())
+                    Sudah berlabel ({{ \App\Support\Waktu::tampil($aset->labeled_at) }})
+                @elseif ($aset->isLabelQueued())
+                    Antre cetak label
+                @else
+                    Belum berlabel
+                @endif
+            </dd>
+        </div>
         @if ($aset->khusus_guru)
             <div><dt>Siapa yang boleh meminjam</dt><dd>{{ \App\Models\Asset::MARK_TEACHER }}</dd></div>
         @endif
