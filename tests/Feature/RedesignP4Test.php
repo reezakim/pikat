@@ -8,7 +8,9 @@ use App\Enums\TrackingMode;
 use App\Filament\Admin\Pages\MejaToolman;
 use App\Filament\Admin\Widgets\AntreanDipinjam;
 use App\Filament\Admin\Widgets\AntreanPemeriksaan;
+use App\Filament\Admin\Widgets\AntreanPersetujuan;
 use App\Filament\Admin\Widgets\AntreanSiapDiambil;
+use App\Filament\Support\FotoBarang;
 use App\Filament\Student\Pages\Katalog;
 use App\Filament\Student\Pages\PinjamanSaya;
 use App\Models\Asset;
@@ -379,10 +381,144 @@ it('meratakan ke kiri tombol Tambah kelengkapan di Serahkan barang dan Tambah ca
         ->assertMountedActionModalSeeHtml('fi-fo-repeater-add fi-align-start');
 });
 
-it('memuat aturan CSS status pill counter Meja Toolman dan alignment rata kiri di public/css/pikat.css', function () {
+it('memuat aturan CSS status pill counter Meja Toolman, alignment rata kiri, proyeksi stok Tinjau, dan kontrol cepat bahan di public/css/pikat.css', function () {
     $css = file_get_contents(public_path('css/pikat.css'));
 
     expect($css)
         ->toContain('.pikat-ringkas-pil')
-        ->toContain('.fi-fo-repeater-add.fi-align-start');
+        ->toContain('.fi-fo-repeater-add.fi-align-start')
+        ->toContain('.pikat-tinjau-kartu')
+        ->toContain('.pikat-tinjau-proyeksi')
+        ->toContain('.pikat-tinjau-lencana')
+        ->toContain('#EFF6FB')
+        ->toContain('.pikat-bahan-cepat')
+        ->toContain('.pikat-bahan-stok')
+        ->not->toContain('.pikat-tinjau-ringkasan')
+        ->not->toContain('.pikat-tinjau-slot')
+        ->not->toContain('[data-alokasi=');
+});
+
+/* 6. Modal Tinjau Ringkas: Live Stock Projection + 1 Badge Kuota + Highlight Unit */
+
+it('menampilkan proyeksi sisa stok live dan 1 badge kuota ringkas di modal Tinjau tanpa banner bawah maupun slot bar', function () {
+    $pinjaman = $this->flow->request($this->student, 'Praktik konfigurasi', now()->addHours(3), [$this->router->id => 2]);
+    $itemId = $pinjaman->items()->orderBy('id')->value('id');
+    [$u1, $u2] = $this->router->assets()->orderBy('inventory_number')->take(2)->pluck('id')->all();
+
+    Filament::setCurrentPanel('admin');
+    $this->actingAs($this->toolman);
+
+    // State 0/2: thumbnail 36x36, "3 unit siap", 1 badge amber "0 / 2 · Kurang 2", tanpa banner bawah / slot bar / 3px border data-alokasi.
+    $layar = Livewire::test(AntreanPersetujuan::class)
+        ->mountAction(TestAction::make('tinjau')->table($pinjaman))
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-kartu')
+        ->assertMountedActionModalSeeHtml('width="36" height="36"')
+        ->assertMountedActionModalSeeHtml(FotoBarang::url(null, $this->router))
+        ->assertMountedActionModalSee('3 unit siap')
+        ->assertMountedActionModalSee('0 / 2')
+        ->assertMountedActionModalSee('Kurang 2')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-lencana is-kurang')
+        ->assertMountedActionModalDontSeeHtml('pikat-tinjau-ringkasan')
+        ->assertMountedActionModalDontSeeHtml('pikat-tinjau-slot')
+        ->assertMountedActionModalDontSeeHtml('data-alokasi=');
+
+    // State 1/2 (parsial): "3 siap → sisa 2 unit" (amber menipis karena sisa <= 2) + badge "1 / 2 · Kurang 1".
+    $layar->fillForm(["unit_{$itemId}" => [$u1]])
+        ->assertMountedActionModalSee('3 siap → sisa 2 unit')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-proyeksi is-menipis is-aktif')
+        ->assertMountedActionModalSee('1 / 2')
+        ->assertMountedActionModalSee('Kurang 1')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-lencana is-kurang');
+
+    // State 2/2 (lengkap): "3 siap → sisa 1 unit" + badge hijau "2 / 2 · Lengkap".
+    $layar->fillForm(["unit_{$itemId}" => [$u1, $u2]])
+        ->assertMountedActionModalSee('3 siap → sisa 1 unit')
+        ->assertMountedActionModalSee('2 / 2')
+        ->assertMountedActionModalSee('Lengkap')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-lencana is-lengkap');
+
+    // State Tidak diberikan: kembali "3 unit siap" + badge slate "Dilewati".
+    $layar->fillForm(["unit_{$itemId}" => [], "tanpa_{$itemId}" => true])
+        ->assertMountedActionModalSee('3 unit siap')
+        ->assertMountedActionModalSee('Dilewati')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-lencana is-dilewati');
+
+    // Kasus stok habis (2 dari 2 unit siap dipilih -> sisa 0 unit, nada merah is-habis).
+    $pinjamHabis = $this->flow->request(User::factory()->create(), 'Praktik habis', now()->addHours(3), [$this->switch->id => 2]);
+    $switchId = $pinjamHabis->items()->orderBy('id')->value('id');
+    $switchUnits = $this->switch->assets()->orderBy('inventory_number')->pluck('id')->all();
+
+    Livewire::test(AntreanPersetujuan::class)
+        ->mountAction(TestAction::make('tinjau')->table($pinjamHabis))
+        ->fillForm(["unit_{$switchId}" => $switchUnits])
+        ->assertMountedActionModalSee('2 siap → sisa 0 unit')
+        ->assertMountedActionModalSeeHtml('pikat-tinjau-proyeksi is-habis is-aktif')
+        ->assertMountedActionModalSee('Lengkap')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+});
+
+/* 7. Modal Ajukan Permintaan & Tinjau Permintaan Bahan: Tombol Cepat & Prediksi Sisa Stok Live */
+
+it('menampilkan tombol cepat dan prediksi sisa stok live di modal Ajukan permintaan siswa serta tetap patuh validasi server', function () {
+    Filament::setCurrentPanel('student');
+    $this->actingAs($this->student);
+
+    // Sebelum diisi: menampilkan tombol cepat (-1, +1, +5, +10) & "Tersedia 20 buah · Maks. 10 buah".
+    $layar = Livewire::test(Katalog::class)
+        ->call('pilihTab', 'minta')
+        ->call('tambahMinta', $this->bahan->id)
+        ->mountAction('ajukanMinta')
+        ->assertMountedActionModalSeeHtml('pikat-bahan-cepat')
+        ->assertMountedActionModalSee('+1')
+        ->assertMountedActionModalSee('+5')
+        ->assertMountedActionModalSee('+10')
+        ->assertMountedActionModalSee('Tersedia 20 buah');
+
+    // Diisi 5 -> "Stok 20 → sisa 15 buah".
+    $layar->fillForm(["jumlah_{$this->bahan->id}" => 5])
+        ->assertMountedActionModalSee('Stok 20 → sisa 15 buah');
+
+    // Diisi melebihi stok (25) -> peringatan merah & validasi server menolak saat disubmit.
+    $layar->fillForm(["jumlah_{$this->bahan->id}" => 25, 'purpose' => 'Praktik berlebih'])
+        ->assertMountedActionModalSee('Melebihi stok tersedia (20 buah)')
+        ->assertMountedActionModalSeeHtml('pikat-bahan-stok is-bahaya is-aktif')
+        ->callMountedAction()
+        ->assertHasFormErrors(["jumlah_{$this->bahan->id}"]);
+
+    // Diisi valid (6) -> tersimpan ke ConsumableWorkflow.
+    $layar->fillForm(["jumlah_{$this->bahan->id}" => 6, 'purpose' => 'Praktik krimping'])
+        ->assertMountedActionModalSee('Stok 20 → sisa 14 buah')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect((int) Borrowing::latest('id')->firstOrFail()->items()->sole()->quantity_requested)->toBe(6);
+});
+
+it('menampilkan tombol cepat dan prediksi sisa stok live di modal Tinjau permintaan bahan Toolman', function () {
+    $permintaan = $this->consumables->request($this->student, 'Praktik konektor', [$this->bahan->id => 8]);
+    $itemId = $permintaan->items()->sole()->id;
+
+    Filament::setCurrentPanel('admin');
+    $this->actingAs($this->toolman);
+
+    // Awal terisi 8 dari stok 20 -> "Diminta 8 buah · Stok 20 → sisa 12 buah".
+    $layar = Livewire::test(AntreanPersetujuan::class)
+        ->mountAction(TestAction::make('tinjau')->table($permintaan))
+        ->assertMountedActionModalSeeHtml('pikat-bahan-cepat')
+        ->assertMountedActionModalSee('+1')
+        ->assertMountedActionModalSee('+5')
+        ->assertMountedActionModalSee('Diminta 8 buah · Stok 20 → sisa 12 buah');
+
+    // Diubah ke 0 -> keterangan tidak diberikan.
+    $layar->fillForm(["jumlah_{$itemId}" => 0])
+        ->assertMountedActionModalSee('Diminta 8 buah · Stok 20 buah (tidak diberikan)');
+
+    // Disetujui 5 -> sukses lewat ConsumableWorkflow.
+    $layar->fillForm(["jumlah_{$itemId}" => 5])
+        ->assertMountedActionModalSee('Diminta 8 buah · Stok 20 → sisa 15 buah')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect((int) $permintaan->fresh()->items()->sole()->quantity_approved)->toBe(5);
 });

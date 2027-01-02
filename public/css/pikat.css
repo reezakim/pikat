@@ -170,9 +170,110 @@
 .pikat-tertahan { display: flex; gap: 12px; padding: 12px 16px; border: 1px solid var(--pk-warn); border-radius: 8px; background: #FFFBEB; color: var(--pk-warn); font-size: 14px; overflow-wrap: anywhere; }
 @media (max-width: 1023px) { :is(.pikat-unit, .pikat-pilih-kelengkapan) label:has(input:is([type="checkbox"], [type="radio"])) { min-height: 44px; align-items: center; } }
 
-/* Pemilih unit di Tinjau */
+/* Pemilih unit di Tinjau: header bersih (proyeksi stok live + 1 badge kuota) dan highlight baris unit terpilih. */
+.pikat-tinjau-kartu .fi-section-header { align-items: center; gap: 10px 12px; }
+.pikat-tinjau-kartu .fi-section-header-content {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 16px; width: 100%; min-width: 0;
+}
+.pikat-tinjau-kartu .fi-section-header-text-ctn { flex: 1 1 240px; min-width: 0; }
+.pikat-tinjau-kartu .fi-section-header-heading { margin: 0; }
+.pikat-tinjau-kartu .fi-section-header-after-ctn { flex: 0 0 auto; margin-inline-start: auto; }
+
+.pikat-tinjau-kepala { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pikat-tinjau-identitas { display: grid; gap: 2px; min-width: 0; }
+.pikat-tinjau-nama {
+    font-size: 15px; font-weight: 700; color: var(--pk-text); line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.pikat-tinjau-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pikat-tinjau-proyeksi {
+    font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--pk-text-2);
+    font-variant-numeric: tabular-nums;
+}
+.pikat-tinjau-proyeksi.is-aktif { color: var(--pk-text); font-weight: 600; }
+.pikat-tinjau-proyeksi.is-menipis { color: #92400E; font-weight: 600; }
+.pikat-tinjau-proyeksi.is-habis { color: var(--pk-bad); font-weight: 700; }
+
+.pikat-tinjau-kuota { display: inline-flex; align-items: center; }
+.pikat-tinjau-lencana {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 9999px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+}
+.pikat-tinjau-lencana.is-kurang { background: #FFFBEB; border-color: #B45309; color: var(--pk-warn); }
+.pikat-tinjau-lencana.is-lengkap { background: #F0FDF4; border-color: #15803D; color: var(--pk-ok); }
+.pikat-tinjau-lencana.is-dilewati { background: #F1F5F9; border-color: var(--pk-input); color: #334155; }
+.pikat-tinjau-ikon-wrap { display: inline-flex; align-items: center; flex-shrink: 0; }
+.pikat-tinjau-ikon-wrap .pikat-ikon { width: 16px; height: 16px; }
+.pikat-tinjau-angka { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pikat-tinjau-pisah { opacity: 0.7; }
+
+@media (max-width: 639px) {
+    .pikat-tinjau-kartu .fi-section-header-after-ctn { margin-inline-start: 0; }
+}
+
 .pikat-pilih-unit { gap: 8px 16px; }
 .pikat-pilih-unit :is(.fi-fo-checkbox-list-option-label, .fi-fo-radio-label-text > p:first-child) { font-family: var(--mono-font-family); }
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option {
+    align-items: flex-start;
+    padding: 8px 10px;
+    border: 1px solid var(--pk-line);
+    border-radius: 6px;
+    background: var(--pk-surface);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option:hover {
+    border-color: #94A3B8;
+    background: var(--pk-surface-muted);
+}
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option:has(.fi-checkbox-input:checked) {
+    background: #EFF6FB;
+    border-color: var(--pk-primary);
+    box-shadow: inset 0 0 0 1px var(--pk-primary);
+}
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option:has(.fi-checkbox-input:checked) .fi-fo-checkbox-list-option-label {
+    color: var(--pk-deep);
+    font-weight: 700;
+}
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option:has(.fi-checkbox-input:checked) .fi-fo-checkbox-list-option-description {
+    color: var(--pk-text-2);
+}
+.pikat-tinjau-kartu .pikat-pilih-unit .fi-fo-checkbox-list-option:has(.fi-checkbox-input:focus-visible) {
+    outline: 2px solid var(--pk-primary);
+    outline-offset: 2px;
+}
+
+/* Kontrol cepat & proyeksi sisa stok live pada input jumlah bahan habis pakai (Ajukan & Tinjau permintaan). */
+.pikat-bahan-grup > .fi-grid { row-gap: 8px; }
+.pikat-bahan-bantu { display: grid; gap: 6px; }
+.pikat-bahan-cepat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pikat-bahan-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; min-height: 30px; padding: 2px 10px;
+    border: 1px solid var(--pk-input); border-radius: 6px;
+    background: var(--pk-surface-muted); color: var(--pk-text);
+    font-size: 13px; font-weight: 700; line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.pikat-bahan-btn:hover:not(:disabled) {
+    background: var(--pk-tint); border-color: var(--pk-primary); color: var(--pk-deep);
+}
+.pikat-bahan-btn:active:not(:disabled) { background: #C7DFEF; }
+.pikat-bahan-btn:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-bahan-btn:disabled { opacity: 0.45; }
+@media (max-width: 1023px) {
+    .pikat-bahan-btn { min-width: 44px; min-height: 44px; }
+}
+.pikat-bahan-stok {
+    margin: 0; font-size: 13px; font-weight: 500; line-height: 1.4;
+    color: var(--pk-text-2); font-variant-numeric: tabular-nums;
+}
+.pikat-bahan-stok.is-aktif { color: var(--pk-text); font-weight: 600; }
+.pikat-bahan-stok.is-menipis { color: #92400E; font-weight: 600; }
+.pikat-bahan-stok.is-bahaya { color: var(--pk-bad); font-weight: 700; }
+
 @media (min-width: 1024px) {
     /* Digulir di kotaknya sendiri, supaya judul kelompok berikutnya tetap terlihat. */
     .pikat-pilih-unit.is-panjang { max-height: clamp(104px, calc(100dvh - 624px), 320px); overflow-y: auto; padding: 8px 12px; border: 1px solid var(--pk-line); border-radius: 8px; }

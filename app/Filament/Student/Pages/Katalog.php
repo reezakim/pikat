@@ -27,6 +27,9 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -244,7 +247,7 @@ class Katalog extends Page
             ->modalDescription('Toolman menentukan jumlah yang diberikan. Barang ini tidak perlu dikembalikan.')
             ->modalWidth(Width::Large)
             ->schema(fn (): array => [
-                ...$this->barangMinta()->map(fn (CatalogItem $item): TextInput => $this->isianJumlah($item))->all(),
+                ...$this->barangMinta()->map(fn (CatalogItem $item): Group => $this->isianJumlah($item))->all(),
                 Textarea::make('purpose')->label('Tujuan')->markAsRequired()->rule('required')->maxLength(1000)->rows(3)
                     ->validationMessages(['required' => 'Tulis untuk apa barang ini diminta.']),
             ])
@@ -484,22 +487,38 @@ class Katalog extends Page
         return $this->kartu()->only(array_keys($this->isiKeranjang()))->filter(fn (KartuPinjam $kartu): bool => $kartu->lewatBatasJam(now()));
     }
 
-    private function isianJumlah(CatalogItem $item): TextInput
+    private function isianJumlah(CatalogItem $item): Group
     {
         $tersedia = $item->availableStock();
         $batas = min($tersedia, $item->max_per_request ?? $tersedia);
+        $field = "jumlah_{$item->id}";
 
-        return TextInput::make("jumlah_{$item->id}")
-            ->label($item->name)
-            ->numeric()->integer()->minValue(1)->maxValue($batas)->required()
-            ->suffix($item->stockBalance->unit)
-            ->helperText("Tersedia {$item->stockBalance->label($tersedia)}."
-                .($item->max_per_request === null ? '' : " Maksimal {$item->stockBalance->label($item->max_per_request)} per permintaan."))
-            ->validationMessages([
-                'required' => 'Isi jumlahnya.',
-                'min' => 'Jumlah minimal 1.',
-                'max' => 'Paling banyak '.$item->stockBalance->label($batas).'.',
-            ]);
+        return Group::make([
+            TextInput::make($field)
+                ->label($item->name)
+                ->numeric()->integer()->minValue(1)->maxValue($batas)->required()
+                ->suffix($item->stockBalance->unit)
+                ->extraInputAttributes(['inputmode' => 'numeric'])
+                ->validationMessages([
+                    'required' => 'Isi jumlahnya.',
+                    'min' => 'Jumlah minimal 1.',
+                    'max' => 'Paling banyak '.$item->stockBalance->label($batas).'.',
+                ]),
+            View::make('filament.partials.isian-jumlah-stok')
+                ->viewData(fn (Get $get): array => [
+                    'field' => $field,
+                    'nama' => $item->name,
+                    'tersedia' => $tersedia,
+                    'batas' => $batas,
+                    'min' => 1,
+                    'satuan' => $item->stockBalance->unit,
+                    'kemasan' => $item->stockBalance->unit_note,
+                    'diminta' => null,
+                    'maksPerPermintaan' => $item->max_per_request,
+                    'ambangMenipis' => $item->low_stock_threshold,
+                    'nilaiAwal' => $get($field),
+                ]),
+        ])->extraAttributes(['class' => 'pikat-bahan-grup']);
     }
 
     /** @return Collection<int, CatalogItem> */
