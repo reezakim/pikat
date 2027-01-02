@@ -118,25 +118,41 @@ it('merender Katalog POS 2-kolom dengan segmented control, chip filter, availabi
         ->assertSee('Minta Bahan')
         ->assertSeeHtml('aria-current="true"')
         ->assertSeeHtml('pikat-chip-bar')
+        ->assertDontSeeHtml('pikat-chip-bar is-tipe')
+        ->assertDontSee('Semua tipe')
         ->assertSeeHtml('pikat-stok-bar')
         ->assertSeeHtml('width="160" height="120"')
         ->assertSee('Belum ada alat dipilih');
 
-    // Filter chip kategori dan tipe bekerja 1 klik dan reset tipe saat kategori berubah.
+    // Filter chip kategori menampilkan baris chip Tipe hanya untuk kategori terpilih.
     $halaman->call('pilihKategori', (string) $this->jaringan->id)
         ->assertSet('kategori', (string) $this->jaringan->id)
         ->assertSet('tipe', '')
+        ->assertSeeHtml('pikat-chip-bar is-tipe')
+        ->assertSee('Semua tipe')
+        ->assertSee('Router')
+        ->assertDontSee('LAN Tester')
         ->assertSee('hEX RB750Gr3')
         ->assertDontSee('NF-468');
 
-    $halaman->call('pilihKategori', '')
+    // Memilih tipe pada kategori terpilih menyaring daftar barang.
+    $halaman->call('pilihKategori', (string) $this->alatUkur->id)
+        ->assertSet('tipe', '')
+        ->assertSeeHtml('pikat-chip-bar is-tipe')
+        ->assertSee('LAN Tester')
         ->call('pilihTipe', (string) $this->tipeTester->id)
         ->assertSet('tipe', (string) $this->tipeTester->id)
         ->assertSee('NF-468')
         ->assertDontSee('hEX RB750Gr3');
 
-    $halaman->call('pilihKategori', (string) $this->jaringan->id)
-        ->assertSet('tipe', '');
+    // Kembali ke kategori Semua otomatis mereset tipe dan menyembunyikan baris chip Tipe.
+    $halaman->call('pilihKategori', '')
+        ->assertSet('kategori', '')
+        ->assertSet('tipe', '')
+        ->assertDontSeeHtml('pikat-chip-bar is-tipe')
+        ->assertDontSee('Semua tipe')
+        ->assertSee('hEX RB750Gr3')
+        ->assertSee('NF-468');
 });
 
 it('menampilkan item terpilih pada panel keranjang sticky untuk mode Pinjam maupun Minta', function () {

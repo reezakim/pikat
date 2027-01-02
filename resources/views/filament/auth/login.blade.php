@@ -27,7 +27,7 @@
 
                 <div class="pikat-login-hero">
                     <h1 class="pikat-login-judul">Peminjaman Alat<br>Bengkel TKJ</h1>
-                    <p class="pikat-login-sub">Pilih alat praktik, ajukan pinjaman, lalu ambil alat di loket Toolman.</p>
+                    <p class="pikat-login-sub">Pilih alat praktik, ajukan pinjaman, lalu ambil alat di meja Toolman.</p>
                 </div>
 
                 <figure class="pikat-login-sim" aria-label="Simulasi tiga tahap status peminjaman PIKAT">
@@ -63,7 +63,7 @@
                                     <p class="pikat-login-sim-detail">
                                         Unit <code class="pikat-login-sim-code pikat-nomor">TKJ-RTR-003</code> dialokasikan
                                         <span class="pikat-login-sim-dot" aria-hidden="true">&middot;</span>
-                                        <span>Siap diambil di loket</span>
+                                        <span>Siap diambil di meja Toolman</span>
                                     </p>
                                 </li>
 
@@ -73,7 +73,7 @@
                                         <span class="pikat-login-sim-step pikat-nomor" aria-hidden="true">03 / 03</span>
                                     </div>
                                     <p class="pikat-login-sim-detail">
-                                        <strong>Sesi PC loket otomatis aman</strong> untuk siswa berikutnya
+                                        <strong>Sesi PC meja Toolman otomatis aman</strong> untuk siswa berikutnya
                                     </p>
                                 </li>
                             </ol>

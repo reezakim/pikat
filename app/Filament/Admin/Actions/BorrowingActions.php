@@ -28,6 +28,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -40,7 +41,10 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\JsContent;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\GridDirection;
+use Filament\Support\Enums\Size;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -308,12 +312,18 @@ class BorrowingActions
             ->modalWidth(Width::Large)
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record, 'unit' => self::onlyReady($record)]))
-            ->fillForm(fn (Borrowing $record): array => [
-                'item' => self::onlyReady($record)?->id,
-                'result' => InspectionResult::Passed->value,
-                'condition' => self::currentCondition(self::onlyReady($record)),
-                'notes' => self::onlyReady($record)?->returnInspection?->notes,
-            ])
+            ->fillForm(function (Borrowing $record): array {
+                $unit = self::onlyReady($record);
+                $catatan = $unit?->returnInspection?->notes;
+
+                return [
+                    'item' => $unit?->id,
+                    'result' => InspectionResult::Passed->value,
+                    'condition' => self::currentCondition($unit),
+                    'notes' => $catatan,
+                    'tampil_catatan' => filled($catatan),
+                ];
+            })
             ->schema([
                 self::heldNotice(),
                 Radio::make('item')
@@ -339,7 +349,9 @@ class BorrowingActions
 
                         // Catatan yang sudah diketik tidak ditimpa.
                         if (blank($get('notes')) || self::readyItems($record)->contains(fn (BorrowingItem $other): bool => $other->returnInspection?->notes === $get('notes'))) {
-                            $set('notes', $item?->returnInspection?->notes);
+                            $catatanUnit = $item?->returnInspection?->notes;
+                            $set('notes', $catatanUnit);
+                            $set('tampil_catatan', filled($catatanUnit));
                         }
                     }),
                 Radio::make('result')
@@ -355,13 +367,7 @@ class BorrowingActions
                         : [ConditionStatus::Good, ConditionStatus::Fair])
                         ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
                     ->required(),
-                Textarea::make('notes')
-                    ->label(fn (Get $get): string => self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
-                    ->required(fn (Get $get): bool => self::isDamaged($get('result')))
-                    ->helperText(fn (Get $get, Borrowing $record): ?string => filled($record->items->find($get('item'))?->returnInspection?->notes)
-                        ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null)
-                    ->maxLength(1000)
-                    ->rows(3),
+                ...self::inspectionNotesFields(allowDamaged: true, rows: 3),
                 // Tetap ikut terkirim saat disembunyikan lagi, supaya berkas sementaranya bisa dibuang.
                 self::damagePhotos()->visible(fn (Get $get): bool => self::isDamaged($get('result')))->dehydratedWhenHidden(),
             ])
@@ -405,7 +411,10 @@ class BorrowingActions
             ->stickyModalFooter()
             ->modalContent(fn (Borrowing $record) => view('filament.partials.ringkasan', ['borrowing' => $record]))
             // Unit yang diterima dengan catatan tidak ikut tercentang, supaya kerusakannya tidak terlewat.
-            ->fillForm(fn (Borrowing $record): array => ['items' => self::readyItems($record)->filter(fn (BorrowingItem $item): bool => blank($item->returnInspection?->notes))->modelKeys()])
+            ->fillForm(fn (Borrowing $record): array => [
+                'items' => self::readyItems($record)->filter(fn (BorrowingItem $item): bool => blank($item->returnInspection?->notes))->modelKeys(),
+                'tampil_catatan' => false,
+            ])
             ->schema([
                 self::heldNotice(),
                 self::unitChecklist('Unit yang layak', self::readyItems(...))
@@ -418,7 +427,7 @@ class BorrowingActions
                         ->mapWithKeys(fn (ConditionStatus $condition) => [$condition->value => $condition->getLabel()])->all())
                     ->required()
                     ->validationMessages(['required' => 'Pilih kondisinya.']),
-                Textarea::make('notes')->label('Catatan (opsional)')->maxLength(1000)->rows(2),
+                ...self::inspectionNotesFields(allowDamaged: false, rows: 2),
             ])
             ->modalSubmitActionLabel('Selesai periksa')
             ->action(fn (Action $action, Borrowing $record, array $data, BorrowingWorkflow $workflow) => Jalankan::aksi(
@@ -701,5 +710,65 @@ class BorrowingActions
     private static function isDamaged(mixed $state): bool
     {
         return $state === InspectionResult::Damaged || $state === InspectionResult::Damaged->value;
+    }
+
+    private static function notesOpen(Get $get, bool $allowDamaged = true): bool
+    {
+        return (bool) $get('tampil_catatan')
+            || ($allowDamaged && self::isDamaged($get('result')))
+            || filled($get('notes'));
+    }
+
+    /**
+     * Pola ringkas "Tambah catatan" rata kiri di modal Periksa barang & Periksa sekaligus, selaras dengan Terima kembali.
+     *
+     * @return list<\Filament\Schemas\Components\Component>
+     */
+    private static function inspectionNotesFields(bool $allowDamaged, int $rows): array
+    {
+        return [
+            Hidden::make('tampil_catatan')
+                ->default(false)
+                ->dehydrated(false),
+            Group::make([
+                Text::make('Catatan (opsional)')
+                    ->weight(FontWeight::Medium)
+                    ->size(TextSize::Small)
+                    ->extraAttributes(['class' => 'pikat-catatan-label']),
+                Actions::make([
+                    Action::make('tambahCatatan')
+                        ->label('Tambah catatan')
+                        ->button()
+                        ->color('gray')
+                        ->size(Size::Small)
+                        ->action(fn (Set $set) => $set('tampil_catatan', true)),
+                ])
+                    ->key('catatan_periksa')
+                    ->alignStart(),
+            ])
+                ->extraAttributes(['class' => 'pikat-catatan-ringkas'])
+                ->visible(fn (Get $get): bool => ! self::notesOpen($get, $allowDamaged)),
+            Textarea::make('notes')
+                ->label(fn (Get $get): string => $allowDamaged && self::isDamaged($get('result')) ? 'Catatan kerusakan' : 'Catatan (opsional)')
+                ->required(fn (Get $get): bool => $allowDamaged && self::isDamaged($get('result')))
+                ->visible(fn (Get $get): bool => self::notesOpen($get, $allowDamaged))
+                ->dehydratedWhenHidden()
+                ->hintAction(
+                    Action::make('tutupCatatan')
+                        ->label('Tutup catatan')
+                        ->color('gray')
+                        ->visible(fn (Get $get): bool => ! ($allowDamaged && self::isDamaged($get('result'))))
+                        ->action(function (Set $set): void {
+                            $set('notes', null);
+                            $set('tampil_catatan', false);
+                        }),
+                )
+                ->helperText($allowDamaged
+                    ? fn (Get $get, Borrowing $record): ?string => filled($record->items->find($get('item'))?->returnInspection?->notes)
+                        ? 'Catatan saat barang diterima sudah terisi di sini. Boleh dilengkapi.' : null
+                    : null)
+                ->maxLength(1000)
+                ->rows($rows),
+        ];
     }
 }

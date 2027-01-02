@@ -101,7 +101,7 @@
                                 @endforeach
                             </div>
 
-                            @if ($daftarTipe->isNotEmpty())
+                            @if ($kategori !== '' && $daftarTipe->isNotEmpty())
                                 <div class="pikat-chip-bar is-tipe" role="group" aria-label="Saring tipe barang">
                                     <button
                                         type="button"

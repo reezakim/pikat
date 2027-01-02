@@ -24,6 +24,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\GridDirection;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -68,7 +69,8 @@ class HandoverComponents
                 ])
                 ->columns(['default' => 1, 'sm' => 3])
                 ->defaultItems(0)->reorderable(false)
-                ->addActionLabel('Tambah kelengkapan'),
+                ->addActionLabel('Tambah kelengkapan')
+                ->addActionAlignment(Alignment::Start),
         ];
     }
 
@@ -116,7 +118,8 @@ class HandoverComponents
                 ])
                 ->columns(['default' => 1, 'sm' => 2])
                 ->defaultItems(0)->reorderable(false)
-                ->addActionLabel('Tambah catatan'),
+                ->addActionLabel('Tambah catatan')
+                ->addActionAlignment(Alignment::Start),
         ];
     }
 

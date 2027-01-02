@@ -140,7 +140,7 @@ class Katalog extends Page
         $this->resetPage();
     }
 
-    /** Keluar dari sesi PC loket/kiosk secara resmi setelah siswa menekan "Selesai & Keluar Akun" atau saat hitung mundur habis. */
+    /** Keluar dari sesi PC meja Toolman/kiosk secara resmi setelah siswa menekan "Selesai & Keluar Akun" atau saat hitung mundur habis. */
     public function keluarKiosk(): void
     {
         Filament::auth()->logout();
@@ -380,11 +380,13 @@ class Katalog extends Page
             'peminjam' => $minta ? [] : app(CatalogStatus::class)->borrowers($barang->getCollection(), $pengguna),
             'isiKeranjang' => $minta ? [] : $this->isiKeranjang(),
             'daftarKategori' => Category::where('is_active', true)->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))->orderBy('name')->pluck('name', 'id'),
-            'daftarTipe' => AssetType::query()->with('category')
-                ->when(ctype_digit($this->kategori), fn (Builder $query) => $query->where('category_id', (int) $this->kategori))
-                ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))
-                ->orderBy('name')->orderBy('id')->get()
-                ->mapWithKeys(fn (AssetType $type): array => [$type->id => ctype_digit($this->kategori) ? $type->name : "{$type->name} ({$type->category->name})"]),
+            'daftarTipe' => ctype_digit($this->kategori)
+                ? AssetType::query()
+                    ->where('category_id', (int) $this->kategori)
+                    ->whereHas('catalogItems', fn ($items) => $minta ? $items->requestable() : $items->listed($pengguna))
+                    ->orderBy('name')->orderBy('id')
+                    ->pluck('name', 'id')
+                : collect(),
             'totalKeranjang' => array_sum($this->isiKeranjang()),
             'totalMinta' => count(Keranjang::bersihkan($this->keranjangMinta)),
             'barisKeranjang' => $minta ? collect() : $this->barisKeranjang(),

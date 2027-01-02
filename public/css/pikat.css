@@ -178,6 +178,14 @@
     .pikat-pilih-unit.is-panjang { max-height: clamp(104px, calc(100dvh - 624px), 320px); overflow-y: auto; padding: 8px 12px; border: 1px solid var(--pk-line); border-radius: 8px; }
 }
 @media (max-width: 1023px) { .pikat-pilih-unit .fi-fo-checkbox-list-option { min-height: 44px; } }
+
+/* Tombol penambah Repeater & catatan di modal transaksi rata kiri sejajar label dan input. */
+.fi-fo-repeater-add.fi-align-start { justify-content: flex-start; }
+.pikat-catatan-ringkas { display: grid; gap: 8px; justify-items: start; }
+.pikat-catatan-label { color: var(--pk-text); line-height: 1.4; }
+@media (max-width: 1023px) {
+    :is(.fi-fo-repeater-add, .pikat-catatan-ringkas) .fi-btn { min-height: 44px; }
+}
 .fi-fo-radio > .fi-fo-radio-label:has(.fi-radio-input:disabled) > .fi-fo-radio-label-text { color: var(--pk-text-2); font-weight: 400; }
 .fi-fo-radio > .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description { color: var(--pk-bad); }
 .fi-radio-input:disabled { background: #E2E8F0; }
@@ -523,15 +531,30 @@
     .pikat-meja-filter .pikat-segmen-btn { min-height: 44px; }
 }
 
-/* Ringkasan hitungan datar di sisi kanan toolbar tanpa kotak dekoratif. */
+/* Status pill badges counter di sisi kanan toolbar Meja Toolman (WCAG AA >= 4,5:1 teks, >= 3:1 batas). */
 .pikat-meja-ringkas {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
-    margin: 0; padding-bottom: 8px; font-size: 13px; line-height: 1.4; color: var(--pk-text-2);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+    margin: 0; padding-bottom: 4px;
 }
-.pikat-meja-ringkas strong {
-    color: var(--pk-text); font-weight: 700; font-variant-numeric: tabular-nums;
+.pikat-ringkas-pil {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 9999px; border: 1px solid #7B8B9E;
+    background: var(--pk-surface); color: var(--pk-text-2);
+    font-size: 13px; font-weight: 500; line-height: 1.35; white-space: nowrap;
 }
-.pikat-meja-titik { color: #94A3B8; }
+.pikat-ringkas-pil strong {
+    color: #334155; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.pikat-ringkas-pil.is-tunggu { background: #FFFBEB; border-color: #B45309; color: var(--pk-warn); }
+.pikat-ringkas-pil.is-tunggu strong { color: var(--pk-warn); }
+.pikat-ringkas-pil.is-siap { background: var(--pk-tint); border-color: var(--pk-primary); color: var(--pk-deep); }
+.pikat-ringkas-pil.is-siap strong { color: var(--pk-deep); }
+.pikat-ringkas-pil.is-pinjam { background: #F0F9FF; border-color: #5B7894; color: var(--pk-run); }
+.pikat-ringkas-pil.is-pinjam strong { color: var(--pk-run); }
+.pikat-ringkas-pil.is-pinjam.is-terlambat { border-color: #B91C1C; }
+.pikat-ringkas-terlambat { color: var(--pk-bad); font-weight: 700; }
+.pikat-ringkas-pil.is-periksa { background: var(--pk-deep); border-color: var(--pk-deep); color: #FFFFFF; }
+.pikat-ringkas-pil.is-periksa strong { color: #FFFFFF; }
 
 .pikat-meja { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (min-width: 1200px) {
@@ -811,7 +834,7 @@ body:has(.pikat-atm-wrap) .fi-header { display: none; }
 /* Horizontal Filter Chips (Kategori & Tipe) */
 .pikat-chip-wrap { display: grid; gap: 8px; min-width: 0; }
 .pikat-chip-bar { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.pikat-chip-bar.is-tipe { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.pikat-chip-bar.is-tipe { flex-wrap: wrap; gap: 6px 8px; }
 .pikat-chip {
     display: inline-flex; align-items: center; justify-content: center;
     min-height: 36px; padding: 0 13px; border-radius: 6px;

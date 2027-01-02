@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    {{-- Ringkasan toolbar diperbarui lewat polling & sinyal real-time (App\Filament\Support\Polling). Tertahan saat modal terbuka atau mengetik di #cari-meja. --}}
+    <div hidden data-pikat-segar @if ($jedaPoll = \App\Filament\Support\Polling::bila($this)) wire:poll.{{ $jedaPoll }} @endif></div>
+
     @if (\App\Support\Push::ajakan())
         @include('filament.partials.ajakan-push', ['judul' => 'Mau dikabari di HP saat ada pengajuan?'])
     @endif
@@ -29,25 +32,35 @@
             </div>
         </div>
 
-        <p class="pikat-meja-ringkas" aria-live="polite">
-            <span><strong class="pikat-nomor">{{ $ringkasan['menunggu'] }}</strong> Menunggu</span>
-            <span class="pikat-meja-titik" aria-hidden="true">·</span>
-            <span><strong class="pikat-nomor">{{ $ringkasan['siap'] }}</strong> Siap Ambil</span>
-            <span class="pikat-meja-titik" aria-hidden="true">·</span>
-            <span>
-                <strong class="pikat-nomor">{{ $ringkasan['dipinjam'] }}</strong> Dipinjam
+        <div class="pikat-meja-ringkas" role="status" aria-live="polite">
+            <span @class(['pikat-ringkas-pil', 'is-tunggu' => $ringkasan['menunggu'] > 0, 'is-nol' => $ringkasan['menunggu'] === 0])>
+                <strong class="pikat-nomor">{{ $ringkasan['menunggu'] }}</strong>
+                <span>Menunggu</span>
+            </span>
+            <span @class(['pikat-ringkas-pil', 'is-siap' => $ringkasan['siap'] > 0, 'is-nol' => $ringkasan['siap'] === 0])>
+                <strong class="pikat-nomor">{{ $ringkasan['siap'] }}</strong>
+                <span>Siap Ambil</span>
+            </span>
+            <span @class([
+                'pikat-ringkas-pil',
+                'is-pinjam' => $ringkasan['dipinjam'] > 0,
+                'is-terlambat' => $ringkasan['terlambat'] > 0,
+                'is-nol' => $ringkasan['dipinjam'] === 0,
+            ])>
+                <strong class="pikat-nomor">{{ $ringkasan['dipinjam'] }}</strong>
+                <span>Dipinjam</span>
                 @if ($ringkasan['terlambat'] > 0)
-                    <span class="pikat-bahaya">({{ $ringkasan['terlambat'] }} Terlambat)</span>
+                    <span class="pikat-ringkas-terlambat">({{ $ringkasan['terlambat'] }} Terlambat)</span>
                 @endif
             </span>
-            @if ($ringkasan['periksa'] > 0)
-                <span class="pikat-meja-titik" aria-hidden="true">·</span>
-                <span><strong class="pikat-nomor">{{ $ringkasan['periksa'] }}</strong> Periksa</span>
-            @endif
-        </p>
+            <span @class(['pikat-ringkas-pil', 'is-periksa' => $ringkasan['periksa'] > 0, 'is-nol' => $ringkasan['periksa'] === 0])>
+                <strong class="pikat-nomor">{{ $ringkasan['periksa'] }}</strong>
+                <span>Periksa</span>
+            </span>
+        </div>
     </div>
 
-    {{-- Kiri: antrean aktif yang ditunggu orang. Kanan: pekerjaan sela saat loket sepi. --}}
+    {{-- Kiri: antrean aktif yang ditunggu orang. Kanan: pekerjaan sela saat meja Toolman sepi. --}}
     <div class="pikat-meja">
         <div class="pikat-antrean pikat-meja-utama">
             <div class="pikat-meja-kolom" aria-hidden="true">
