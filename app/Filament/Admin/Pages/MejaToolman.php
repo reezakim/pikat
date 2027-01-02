@@ -127,7 +127,11 @@ class MejaToolman extends Page
             ];
         }
 
-        $this->mountAction('kartuAsetCepat', ['asset_id' => $aset->id]);
+        if ($this->mountedActions !== [] && $this->getMountedAction()?->getName() === 'kartuAsetCepat') {
+            $this->replaceMountedAction('kartuAsetCepat', ['asset_id' => $aset->id]);
+        } else {
+            $this->mountAction('kartuAsetCepat', ['asset_id' => $aset->id]);
+        }
 
         return [
             'ditemukan' => true,

@@ -30,6 +30,19 @@ class LabelActions
             ->actionJs('void 0');
     }
 
+    /** Tombol header di ManageAssets untuk menghubungkan HP sebagai pemindai QR nirkabel. */
+    public static function hubungkanHpHeader(): Action
+    {
+        return Action::make('hubungkanHp')
+            ->label('Hubungkan HP')
+            ->icon(Heroicon::OutlinedDevicePhoneMobile)
+            ->color('gray')
+            ->outlined()
+            ->visible(fn (): bool => Gate::allows('manageLabels', Asset::class))
+            ->extraAttributes(['data-pikat-hp-trigger' => 'manage-assets'])
+            ->actionJs('void 0');
+    }
+
     /** Tombol header di ManageAssets untuk membuka halaman cetak seluruh antrean label. */
     public static function antreanHeader(): Action
     {

@@ -1,5 +1,15 @@
 <?php
 
+$appUrl = (string) env('APP_URL');
+$appHost = parse_url($appUrl, PHP_URL_HOST);
+$appScheme = strtolower((string) parse_url($appUrl, PHP_URL_SCHEME));
+$allowedOrigins = array_values(array_filter([$appHost]));
+
+// Pada instalasi HTTP lokal (LAN / uji kabel USB adb reverse lewat localhost), izinkan juga origin localhost.
+if ($appScheme !== 'https' && $appHost !== null) {
+    $allowedOrigins = array_values(array_unique([...$allowedOrigins, 'localhost', '127.0.0.1']));
+}
+
 // Server WebSocket di container "reverb" (docker-compose, profil realtime). Alamat untuk browser ada di config/pikat.php.
 return [
     'default' => 'reverb',
@@ -28,7 +38,7 @@ return [
                 'app_id' => env('REVERB_APP_ID'),
                 'options' => [],
                 // Hanya halaman PIKAT sendiri. Nama host tanpa port, sesuai cara Reverb membandingkannya.
-                'allowed_origins' => array_values(array_filter([parse_url((string) env('APP_URL'), PHP_URL_HOST)])),
+                'allowed_origins' => $allowedOrigins,
                 'ping_interval' => 60,
                 'activity_timeout' => 30,
                 'max_connections' => null,

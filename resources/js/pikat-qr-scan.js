@@ -4,12 +4,27 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 let pemindaiAktif = null;
 let sedangBerhenti = false;
 
-/** Mulai kamera belakang pada elemen target dan hentikan otomatis setelah satu QR sah terbaca. */
-export async function mulaiKameraQr(elementId, { onDecode, onError }) {
+function periksaDukunganSenter(instance) {
+    try {
+        const kamera = instance.getRunningTrackCameraCapabilities?.();
+        if (kamera?.torchFeature?.().isSupported?.()) {
+            return true;
+        }
+
+        const kapabilitas = instance.getRunningTrackCapabilities?.();
+        return Boolean(kapabilitas?.torch);
+    } catch {
+        return false;
+    }
+}
+
+/** Mulai kamera belakang dengan kotak bidik QR persegi proporsional dan detektor native bila didukung. */
+export async function mulaiKameraQr(elementId, { onDecode, onError, onReady }) {
     await hentikanKameraQr();
 
     const instance = new Html5Qrcode(elementId, {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        useBarCodeDetectorIfSupported: true,
         verbose: false,
     });
     pemindaiAktif = instance;
@@ -18,13 +33,13 @@ export async function mulaiKameraQr(elementId, { onDecode, onError }) {
         await instance.start(
             { facingMode: 'environment' },
             {
-                fps: 10,
+                fps: 15,
                 qrbox: (lebar, tinggi) => {
-                    const sisi = Math.max(160, Math.min(260, Math.floor(Math.min(lebar, tinggi) * 0.72)));
+                    const dasar = Math.min(lebar, tinggi);
+                    const sisi = Math.max(150, Math.min(280, Math.floor(dasar * 0.72)));
                     return { width: sisi, height: sisi };
                 },
-                aspectRatio: 1.333,
-                disableFlip: false,
+                disableFlip: true,
             },
             (teksTerbaca) => {
                 if (typeof onDecode === 'function') {
@@ -35,6 +50,10 @@ export async function mulaiKameraQr(elementId, { onDecode, onError }) {
                 // Frame tanpa QR diabaikan agar tidak membanjiri konsol.
             },
         );
+
+        if (typeof onReady === 'function') {
+            onReady({ dukunganSenter: periksaDukunganSenter(instance) });
+        }
     } catch (galat) {
         if (pemindaiAktif === instance) {
             await hentikanKameraQr();
@@ -43,6 +62,23 @@ export async function mulaiKameraQr(elementId, { onDecode, onError }) {
             onError(galat);
         }
     }
+}
+
+/** Nyalakan atau matikan lampu senter (torch) pada track kamera yang sedang berjalan. */
+export async function aturSenterQr(aktif) {
+    const instance = pemindaiAktif;
+    if (!instance || !instance.isScanning) {
+        return false;
+    }
+
+    const fiturSenter = instance.getRunningTrackCameraCapabilities?.()?.torchFeature?.();
+    if (fiturSenter?.isSupported?.()) {
+        await fiturSenter.apply(Boolean(aktif));
+        return Boolean(fiturSenter.value?.() ?? aktif);
+    }
+
+    await instance.applyVideoConstraints({ advanced: [{ torch: Boolean(aktif) }] });
+    return Boolean(aktif);
 }
 
 /** Hentikan stream kamera dan bersihkan DOM pratinjau dengan aman. */

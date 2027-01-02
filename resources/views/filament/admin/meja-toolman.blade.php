@@ -29,6 +29,25 @@
                             <x-filament::icon icon="heroicon-o-qr-code" class="pikat-ikon" aria-hidden="true" />
                             <span>Scan QR</span>
                         </button>
+                        <button
+                            type="button"
+                            class="pikat-qr-btn pikat-hp-btn"
+                            data-pikat-hp-trigger="meja-toolman"
+                        >
+                            <x-filament::icon icon="heroicon-o-device-phone-mobile" class="pikat-ikon" aria-hidden="true" />
+                            <span>Hubungkan HP</span>
+                        </button>
+                        <button
+                            type="button"
+                            wire:ignore
+                            class="pikat-hp-indikator"
+                            data-pikat-hp-indikator
+                            data-pikat-hp-trigger="meja-toolman"
+                            hidden
+                        >
+                            <span class="pikat-hp-indikator-ikon" aria-hidden="true"></span>
+                            <span>HP terhubung</span>
+                        </button>
                     @endcan
                 </div>
                 <p

@@ -72,6 +72,10 @@ class ManageAssets extends ManageRecords
             session()->put(self::SESI_TAB, self::TAB_SEMUA);
         }
 
+        if ($this->mountedActions !== []) {
+            $this->unmountAction();
+        }
+
         $this->mountTableAction('detail', (string) $aset->getKey());
 
         return [
@@ -133,6 +137,7 @@ class ManageAssets extends ManageRecords
             RekapActions::unduh(),
             RekapActions::aturPenandaTangan(),
             LabelActions::scanHeader(),
+            LabelActions::hubungkanHpHeader(),
             LabelActions::antreanHeader(),
         ];
     }

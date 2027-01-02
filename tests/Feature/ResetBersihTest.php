@@ -56,6 +56,9 @@ beforeEach(function () {
     DB::table('photos')->insert(['disk' => 'public', 'path' => 'photos/tes.jpg', 'catalog_item_id' => $unit->catalog_item_id, 'uploaded_by' => $this->toolman->id]);
     DB::table('catalog_items')->where('id', $unit->catalog_item_id)->update(['photo_id' => DB::table('photos')->value('id')]);
     DB::table('sessions')->insert(['id' => 'sesi-tes', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => 0]);
+    DB::table('scanner_sessions')->insert([
+        'user_id' => $this->admin->id, 'token_hash' => str_repeat('b', 64), 'channel_key' => str_repeat('c', 48), 'expires_at' => now()->addHours(8),
+    ]);
     DB::table('cache')->insert(['key' => 'kunci', 'value' => 'x', 'expiration' => 0]);
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(), 'type' => 'tes', 'notifiable_type' => User::class, 'notifiable_id' => $this->kaprog->id, 'data' => '{}',

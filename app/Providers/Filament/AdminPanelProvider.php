@@ -36,6 +36,8 @@ class AdminPanelProvider extends PikatPanelProvider
                 url('/admin/aset/cetak-label'),
                 url('/admin/aset/cetak-label').'/*',
                 url('/admin/aset/scan-tercatat'),
+                url('/admin/scanner-hp'),
+                url('/admin/scanner-hp').'/*',
                 url('/admin/peminjaman').'/*',
                 url('/demo').'/*',
             ])
@@ -68,7 +70,15 @@ class AdminPanelProvider extends PikatPanelProvider
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View|string => Filament::auth()->check() && Gate::allows('manageLabels', Asset::class) ? view('filament.partials.qr-scanner') : '')
             ->renderHook(
                 TablesRenderHook::TOOLBAR_BEFORE,
-                fn (): HtmlString => new HtmlString('<p wire:ignore class="pikat-qr-umpan pikat-qr-umpan-aset" data-pikat-qr-status="manage-assets" role="status" aria-live="polite" hidden></p>'),
+                fn (): HtmlString => new HtmlString(
+                    '<div wire:ignore class="pikat-qr-toolbar-aset">'
+                    .'<button type="button" class="pikat-hp-indikator" data-pikat-hp-indikator data-pikat-hp-trigger hidden>'
+                    .'<span class="pikat-hp-indikator-ikon" aria-hidden="true"></span>'
+                    .'<span>HP terhubung</span>'
+                    .'</button>'
+                    .'<p class="pikat-qr-umpan pikat-qr-umpan-aset" data-pikat-qr-status="manage-assets" role="status" aria-live="polite" hidden></p>'
+                    .'</div>',
+                ),
                 scopes: ManageAssets::class,
             )
             ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\\Filament\\Admin\\Clusters')

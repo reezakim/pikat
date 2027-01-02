@@ -13,6 +13,7 @@ export default defineConfig({
                 'resources/js/pikat-tur.js',
                 'resources/js/pikat-pengenalan.js',
                 'resources/js/pikat-qr-pemicu.js',
+                'resources/js/pikat-scanner-hp.js',
             ],
             refresh: false,
         }),

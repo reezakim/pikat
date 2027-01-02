@@ -46,7 +46,7 @@ class FreshReset
     ];
 
     /** Dikosongkan setelah transaksi selesai. */
-    public const TEMPORARY = ['sessions', 'cache', 'cache_locks', 'jobs', 'failed_jobs'];
+    public const TEMPORARY = ['sessions', 'scanner_sessions', 'cache', 'cache_locks', 'jobs', 'failed_jobs'];
 
     public const AUDIT_ACTION = 'reset-bersih dijalankan';
 

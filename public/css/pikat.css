@@ -616,20 +616,16 @@
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px;
     flex: 1 1 480px; min-width: 0;
 }
-.pikat-meja-cari { flex: 1 1 300px; max-width: 460px; min-width: 0; }
+.pikat-meja-cari { flex: 1 1 380px; max-width: 640px; min-width: 0; }
 .pikat-meja-cari label {
     display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--pk-text-2);
 }
-.pikat-meja-cari-baris { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
-.pikat-meja-cari-baris .fi-input-wrp { flex: 1 1 0; min-width: 0; }
+.pikat-meja-cari-baris { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
+.pikat-meja-cari-baris .fi-input-wrp { flex: 1 1 220px; min-width: 0; }
 .pikat-meja-cari .fi-input { min-height: 40px; font-size: 14px !important; }
 @media (max-width: 1023px) {
     .pikat-meja-cari { max-width: none; }
     .pikat-meja-cari .fi-input { min-height: 44px; font-size: 16px !important; }
-}
-@media (max-width: 479px) {
-    .pikat-meja-cari-baris { flex-wrap: wrap; }
-    .pikat-meja-cari-baris .fi-input-wrp { flex: 1 1 200px; }
 }
 
 .pikat-meja-filter { padding: 3px; border-radius: 8px; }
@@ -1589,13 +1585,19 @@ body:has(.pikat-atm-wrap) .fi-header { display: none; }
 }
 
 .pikat-qr-pratinjau {
-    width: 100%; aspect-ratio: 4 / 3; min-height: 220px;
+    position: relative; width: 100%;
     border: 1px solid var(--pk-line); border-radius: 8px;
     background: #0F172A; overflow: hidden;
+}
+.pikat-qr-pratinjau[data-keadaan="siap"],
+.pikat-qr-pratinjau[data-keadaan="galat"] {
+    aspect-ratio: 4 / 3; min-height: 220px;
     display: grid; place-items: center;
 }
+.pikat-qr-pratinjau[data-keadaan="memuat"] { min-height: 240px; }
+.pikat-qr-pratinjau[data-keadaan="aktif"] { display: block; }
 .pikat-qr-pratinjau[data-keadaan="non-https"] { display: none; }
-.pikat-qr-pratinjau video { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+.pikat-qr-pratinjau video { width: 100% !important; height: auto !important; display: block; }
 
 .pikat-qr-pesan {
     margin: 0; padding: 10px 12px;
@@ -1727,8 +1729,97 @@ body:has(.pikat-atm-wrap) .fi-header { display: none; }
     .pikat-kartu-scan-meta > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
+/* Mode HP Remote Scanner (P8): indikator toolbar & modal pairing di PC Toolman. */
+.pikat-qr-toolbar-aset {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: 12px 16px 0;
+}
+.pikat-qr-toolbar-aset .pikat-qr-umpan-aset { margin: 0; }
+.pikat-qr-toolbar-aset:not(:has(:not([hidden]))) { display: none; }
+
+.pikat-hp-indikator {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 40px; padding: 4px 12px;
+    border: 1px solid #15803D; border-radius: 9999px;
+    background: #F0FDF4; color: #166534;
+    font-size: 13px; font-weight: 700; line-height: 1.3;
+    white-space: nowrap; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+@media (max-width: 1023px) {
+    .pikat-hp-indikator { min-height: 44px; padding: 4px 14px; font-size: 14px; }
+}
+.pikat-hp-indikator[hidden] { display: none !important; }
+.pikat-hp-indikator:hover { background: #DCFCE7; border-color: #166534; }
+.pikat-hp-indikator:focus-visible { outline: 2px solid var(--pk-primary); outline-offset: 2px; }
+.pikat-hp-indikator-ikon {
+    width: 8px; height: 8px; border-radius: 9999px;
+    background: #166534; flex-shrink: 0;
+}
+
+.pikat-hp-dialog { width: min(440px, 100%); }
+.pikat-hp-status[data-nada="ok"] {
+    background: #F0FDF4; border-color: #166534; color: #166534;
+}
+
+.pikat-hp-qr-seksi {
+    display: grid; justify-items: center; gap: 12px;
+    text-align: center;
+}
+.pikat-hp-qr-seksi[hidden],
+.pikat-hp-terhubung-info[hidden],
+.pikat-hp-berlaku[hidden] { display: none !important; }
+
+.pikat-hp-qr-bingkai {
+    width: 224px; height: 224px; padding: 12px;
+    border: 1px solid var(--pk-line); border-radius: 8px;
+    background: #FFFFFF;
+    display: grid; place-items: center;
+}
+.pikat-hp-qr-bingkai svg {
+    width: 100%; height: 100%; display: block;
+}
+.pikat-hp-qr-muat {
+    font-size: 13px; font-weight: 600; color: var(--pk-text-2);
+}
+
+.pikat-hp-petunjuk {
+    margin: 0; font-size: 14px; line-height: 1.5; color: var(--pk-text-2);
+}
+.pikat-hp-berlaku {
+    margin: 0; font-size: 13px; font-weight: 600; color: var(--pk-text-2);
+    text-align: center;
+}
+
+.pikat-hp-kaki { flex-wrap: wrap; justify-content: flex-end; }
+.pikat-hp-aksi-bahaya {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 16px;
+    border: 1px solid #B91C1C; border-radius: 6px;
+    background: #FEF2F2; color: #991B1B;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.pikat-hp-aksi-bahaya[hidden] { display: none !important; }
+.pikat-hp-aksi-bahaya:hover { background: #FEE2E2; border-color: #991B1B; }
+.pikat-hp-aksi-bahaya:focus-visible { outline: 2px solid #991B1B; outline-offset: 2px; }
+.pikat-hp-aksi-bahaya:disabled,
+.pikat-qr-aksi-utama:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.pikat-hp-toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 65;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 12px 16px; border: 1px solid #15803D; border-radius: 8px;
+    background: #F0FDF4; color: #166534;
+    font-size: 14px; font-weight: 600; line-height: 1.45;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+}
+.pikat-hp-toast[hidden] { display: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
     .pikat-qr-btn,
     .pikat-qr-aksi-utama,
-    .pikat-qr-aksi-sekunder { transition: none; }
+    .pikat-qr-aksi-sekunder,
+    .pikat-hp-indikator,
+    .pikat-hp-aksi-bahaya { transition: none; }
 }
